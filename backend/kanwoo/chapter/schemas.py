@@ -2,6 +2,7 @@ import json
 
 from dependency_injector.wiring import Provide, inject
 
+from kanwoo import file_storage
 from kanwoo.file_storage import CHAPTER_OBJECT_PREFIX, LEGACY_CHAPTER_OBJECT_PREFIX, S3Storage
 
 from kanwoo.schemas import PrivacySchema, RefAttrSchema
@@ -16,11 +17,8 @@ class GetPageSchema(Schema):
     width = fields.Integer()
     height = fields.Integer()
 
-    @inject
-    def get_link(self, obj, storage: S3Storage | None = Provide["object_storage"]):
-        if obj.path and obj.path.startswith((CHAPTER_OBJECT_PREFIX, LEGACY_CHAPTER_OBJECT_PREFIX)):
-            return storage.get_url(obj.path) if storage is not None else None
-        return str(obj)
+    def get_link(self, obj):
+        return file_storage.get_url(obj.pat)
 
 
 class GetChapterSchemaMini(Schema):

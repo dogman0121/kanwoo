@@ -22,7 +22,6 @@ class ChapterContainer(containers.DeclarativeContainer):
     image_service_factory = providers.Dependency()
 
     file_storage = providers.Dependency()
-    object_storage = providers.Dependency()
 
     chapter_repo = providers.Singleton(
         ChapterRepository,
@@ -35,7 +34,7 @@ class ChapterContainer(containers.DeclarativeContainer):
 
     chapter_pages_optimization_service = providers.Factory(
         ChapterPagesOptimizationService,
-        storage=object_storage,
+        file_storage=file_storage,
         image_service_factory=image_service_factory,
         chapter_repo=chapter_repo,
     )

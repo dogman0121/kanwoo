@@ -293,11 +293,11 @@ class ChapterContextService:
 class ChapterPagesOptimizationService:
     def __init__(
         self,
-        storage: S3Storage | None,
+        file_storage: S3Storage | None,
         image_service_factory: ImageServiceFactory,
         chapter_repo: ChapterRepository,
     ):
-        self.storage = storage
+        self.storage = file_storage
         self.image_service_factory = image_service_factory
         self.chapter_repo = chapter_repo
 

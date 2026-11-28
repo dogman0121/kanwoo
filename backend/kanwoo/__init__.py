@@ -7,7 +7,7 @@ from flask_cors import CORS
 from flask_jwt_extended import JWTManager
 
 from kanwoo.utils import respond
-from kanwoo.file_storage import LocalStorage
+from kanwoo.file_storage import S3Storage
 from kanwoo.cache import RedisCache
 
 migrate = Migrate()
@@ -34,7 +34,7 @@ cors = CORS(
     allow_headers=["Content-Type", "Authorization", "X-CSRF-TOKEN", "Idempotency-Key"],
     methods=["GET", "POST", "PUT", "DELETE", "OPTIONS"])
 
-file_storage = LocalStorage()
+file_storage = S3Storage()
 
 cache = RedisCache()
 

@@ -44,14 +44,14 @@ class StudioChapterService:
         chapter_repo: ChapterRepository,
         chapter_policy: ChapterPolicy,
         unit_of_work: UnitOfWork,
-        storage: S3Storage | None,
+        file_storage: S3Storage | None,
         translation_service: TranslationService,
         optimization_service: ChapterPagesOptimizationService,
     ):
         self.chapter_repo = chapter_repo
         self.chapter_policy = chapter_policy
         self.unit_of_work = unit_of_work
-        self.storage = storage
+        self.storage = file_storage
         self.translation_service = translation_service
         self.optimization_service = optimization_service
 

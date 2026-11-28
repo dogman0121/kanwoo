@@ -36,7 +36,6 @@ class AppContainer(containers.DeclarativeContainer):
     unit_of_work = providers.Factory(UnitOfWork, db_session=db_session)
 
     file_storage = providers.Dependency()
-    object_storage = providers.Object(None)
     cache = providers.Dependency()
 
     email_service = providers.Factory(
@@ -105,7 +104,6 @@ class AppContainer(containers.DeclarativeContainer):
 
     chapter_container = providers.Container(
         ChapterContainer,
-        object_storage=object_storage,
         image_service_factory=image_service_factory,
         file_storage=file_storage,
         db_session=db_session,
@@ -135,7 +133,7 @@ class AppContainer(containers.DeclarativeContainer):
         chapter_repo=chapter_container.chapter_repo,
         chapter_policy=chapter_container.chapter_policy,
         unit_of_work=unit_of_work,
-        storage=object_storage,
+        file_storage=file_storage,
         translation_service=translation_container.translation_service,
         optimization_service=chapter_container.chapter_pages_optimization_service,
     )

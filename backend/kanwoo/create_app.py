@@ -33,8 +33,6 @@ def create_app(config):
     jwt_manager.init_app(app)
     cors.init_app(app)
     file_storage.init_app(app)
-    if app.config.get("S3_BUCKET_NAME"):
-        container.object_storage.override(S3Storage(app))
     limiter.init_app(app)
     cache.init_app(app)
 

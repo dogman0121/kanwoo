@@ -18,7 +18,7 @@ class GetPageSchema(Schema):
     height = fields.Integer()
 
     def get_link(self, obj):
-        return file_storage.get_url(obj.pat)
+        return file_storage.get_url(obj.path)
 
 
 class GetChapterSchemaMini(Schema):

@@ -16,7 +16,7 @@ from kanwoo.unit_of_work import UnitOfWork
 @inject
 def get_upload_urls_handler(
     current_profile,
-    storage: S3Storage | None = Provide[AppContainer.object_storage],
+    storage: S3Storage | None = Provide[AppContainer.file_storage],
     uow: UnitOfWork = Provide[AppContainer.unit_of_work],
 ):
     try:

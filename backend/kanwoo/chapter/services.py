@@ -2,8 +2,8 @@ from typing import Iterator, TYPE_CHECKING
 import time
 from flask import current_app
 from kombu.exceptions import OperationalError
-from kanwoo import db
-from kanwoo.file_storage import OPTIMIZED_CHAPTER_OBJECT_PREFIX, FileStorageMixin, S3Storage
+
+from kanwoo.file_storage import CHAPTER_OBJECT_PREFIX, FileStorageMixin, S3Storage
 from kanwoo.uuid import UUIDGenerator
 from kanwoo.image import ImageServiceFactory, Img
 from kanwoo.models import FileModel
@@ -361,7 +361,7 @@ class ChapterPagesOptimizationService:
         """ Сохраняет изображение в хранилище файлов """
         
         page_uuid = UUIDGenerator.generate_uuid_v4()
-        path = f"{OPTIMIZED_CHAPTER_OBJECT_PREFIX}{page_uuid}"
+        path = f"{CHAPTER_OBJECT_PREFIX}{page_uuid}"
 
         self.storage.save(part.file, path)
 

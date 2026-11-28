@@ -405,7 +405,7 @@ export default function EditMultipleFilesInput({
 }) {
     const items = value.map(file => file.uuid)
 
-    const [zoomablePreviewURL, setZoomablePreviewURL] = useState<string | null>("")
+    const [zoomablePreviewURL, setZoomablePreviewURL] = useState<string | null>(null)
     
     const sensors = useSensors(
         useSensor(PointerSensor),

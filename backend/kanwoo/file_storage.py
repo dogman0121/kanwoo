@@ -7,8 +7,7 @@ from botocore.config import Config
 
 from kanwoo.entities import File
 
-CHAPTER_OBJECT_PREFIX = "chapters/"
-OPTIMIZED_CHAPTER_OBJECT_PREFIX = f"{CHAPTER_OBJECT_PREFIX}optimized/"
+CHAPTER_OBJECT_PREFIX = "pages/"
 LEGACY_CHAPTER_OBJECT_PREFIX = "chapter-originals/"
 
 class FileExistException(Exception):

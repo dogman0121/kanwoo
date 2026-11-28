@@ -85,7 +85,15 @@ export async function proxy(request: NextRequest) {
                             headers.set("X-CSRF-TOKEN", newCSRF)
                     }
                 } else {
-                    setCookieHeaders = cleanAuthCredentials(request, headers)
+                    const refreshResponseJson = await refreshResponse.json()
+
+                    if (
+                        'error' in refreshResponseJson && 
+                        (refreshResponseJson.error?.code == "invalid_token" ||
+                            refreshResponseJson.error?.code == "token_expired"
+                        )
+                    )
+                        setCookieHeaders = cleanAuthCredentials(request, headers)
                 }
             }
         } catch (e) {

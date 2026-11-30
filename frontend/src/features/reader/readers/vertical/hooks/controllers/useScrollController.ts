@@ -141,9 +141,7 @@ export default function useScrollController({
         } = calculatePage(pagesOffsets.get(chapter.id) || [], chapter.pages, scrollY - chapterOffset.top)
 
 
-        if (chapterIdx != currChapterIndex || pageIdx != currPageNumber) {
-            onProgressChanged?.(chapterIdx, pageIdx, calculateChapterReadingProcent(chapterOffset, scrollY))
-        }
+        onProgressChanged?.(chapterIdx, pageIdx, calculateChapterReadingProcent(chapterOffset, scrollY))
     }, [dispatch, onProgressChanged, currPageNumber, currChapterIndex])
 
     const handleNav = (scrollY: number) => {      

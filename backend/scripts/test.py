@@ -21,9 +21,9 @@ def main():
 
         sys.exit(-1)
 
-    run_pytest()
+    test_process = run_pytest()
 
     compose_down(COMPOSE_FILE_PATH)
 
-    
+    return sys.exit(test_process.returncode)
 

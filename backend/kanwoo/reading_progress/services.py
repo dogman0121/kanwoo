@@ -198,7 +198,8 @@ class ReadingSessionService:
         with self.db_transaction:
             if last_history_item and last_history_item.chapter_id == update_dto.chapter_id:
                 history_update_dto = UpdateHistoryItemDTO(
-                    page = update_dto.page
+                    page = update_dto.page,
+                    procent=update_dto.procent
                 )
 
                 self.history_service.system_update_history(last_history_item, history_update_dto)

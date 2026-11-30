@@ -42,6 +42,7 @@ class GetReadingBookmarkContextSchema(Schema):
 
 class GetChapterProgressSchema(Schema):
     page = fields.Integer()
+    procent = fields.Float()
 
 class GetReadingStartSchema(Schema):
     start_type = fields.Enum(ReadingStartTypeEnum, by_value=True)

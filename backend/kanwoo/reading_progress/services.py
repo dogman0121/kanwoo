@@ -306,6 +306,6 @@ class ChapterProgressService:
 
         return ChapterProgressDTO(
             page=progress.page,
-            progress=progress.procent
+            procent=progress.procent
         )
 

@@ -89,7 +89,7 @@ class ReadingBookmarkRepository(BaseRepository):
 
         update_stmt = insert_stmt.on_conflict_do_update(
             constraint="uq_reading_bookmark",
-            set_={"translation_id": translation_id, "chapter_number": chapter_id, "page_number": page}
+            set_={"translation_id": translation_id, "chapter_number": chapter_id, "page_number": page, "procent": procent}
         )
 
         self.db_session.execute(update_stmt)

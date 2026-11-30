@@ -34,17 +34,20 @@ export const kanwooReaderSlice = createSlice({
             state: KanwooReaderState, 
             action: PayloadAction<{
                 pageNumber: number,
+                procent: number,
                 chapter: Entity<Chapter, ChapterContext>
             }>
         ) => {
-            const {chapter, pageNumber} = action.payload
+            const {chapter, pageNumber, procent} = action.payload
 
             state.currChapterInd = 0
             state.currPageNumber = 0
+            state.currProcent = 0
 
             chaptersAdapter.setAll(state, [chapter])
 
             state.currPageNumber = pageNumber 
+            state.currProcent = procent
             state.initialized = true
         },
         addChapter: (

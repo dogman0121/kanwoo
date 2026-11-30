@@ -5,7 +5,7 @@ import { Chapter } from "@/types/chapter"
 import Page from "@/types/chapter/page"
 import { throttle } from "lodash"
 import { useCallback, useEffect, useRef } from "react"
-import { selectChapters, selectCurrentChapterIndex, selectCurrentPageNumber } from "../../../../states/reader/selectors"
+import { selectChapters, selectCurrentChapterIndex, selectCurrentPageNumber, selectReadingProcent } from "../../../../states/reader/selectors"
 import useWindowWidth from "@/features/reader/hooks/useWindowWidth"
 
 const calculatePagesOffsets = (pages: Page[], windowWidth: number) => {
@@ -105,6 +105,7 @@ export default function useScrollController({
     const playgroundRef = useRef<HTMLElement | null>(null)
     const chaptersElRefs = useRef(new Map<number, HTMLElement>())
 
+    const procentProgress = useAppSelector(selectReadingProcent)
     const currPageNumber = useAppSelector(selectCurrentPageNumber)
     const currChapterIndex = useAppSelector(selectCurrentChapterIndex)
     const chapters = useAppSelector(selectChapters)
@@ -214,16 +215,12 @@ export default function useScrollController({
             chaptersOffsetsRef.current = chaptersOffsets
             pagesOffsetsRef.current = pagesOffsets
 
-            if (!progressInitialized.current && chapters.length > 0) {
-                const initialOffsets = pagesOffsetsRef.current.get(chapters[0].id)
-                
-                if (initialOffsets && typeof initialOffsets[currPageNumber] !== 'undefined') {
-                    // Используем setTimeout, чтобы вытолкнуть скролл в конец макрозадач
-                    setTimeout(() => {
-                        window.scrollTo(0, initialOffsets[currPageNumber].top)
-                        progressInitialized.current = true
-                    }, 50)
-                }
+            if (!progressInitialized.current && chaptersOffsets.length > 0) {
+                // Используем setTimeout, чтобы вытолкнуть скролл в конец макрозадач
+                setTimeout(() => {
+                    window.scrollTo(0, procentProgress * (chaptersOffsets[0].bottom - chaptersOffsets[0].top))
+                    progressInitialized.current = true
+                }, 50)
                 progressInitialized.current = true
             }
         }

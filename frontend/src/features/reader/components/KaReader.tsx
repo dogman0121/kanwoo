@@ -70,7 +70,8 @@ export default function KaReader({
         
         dispatch(initReader({
             chapter: chapter,
-            pageNumber: progress?.data.page || 0
+            pageNumber: progress?.data.page || 0,
+            procent: progress?.data.procent || 0
         }))
     }
 

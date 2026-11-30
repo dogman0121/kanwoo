@@ -53,7 +53,7 @@ class ReadingSaveDTO:
 @dataclass
 class ChapterProgressDTO:
     page: int
-    progress: float
+    procent: float
 
 @dataclass
 class ReadingStartDTO:

@@ -26,14 +26,19 @@ def patch_reading_session_handler(
         session = session_service.user_get_reading_session_by_id(current_profile, session_id)
 
         page = update_data.get("page")
+        procent = update_data.get("procent")
         chapter_id = update_data.get("chapter_id")
         is_finished = update_data.get('is_finished')
 
         chapter = chapter_service.user_get_chapter_by_id(current_profile, chapter_id, by_link=True)
 
+        if procent is None:
+            procent = page / chapter.pages_count
+
         update_dto = UpdateReadingSessionDTO(
             chapter_id=chapter_id,
             page=page,
+            procent=procent,
             is_finished=is_finished
         )
 
@@ -48,11 +53,13 @@ def patch_reading_session_handler(
         translation = session.translation
         bookmark_chapter_number = chapter.chapter
         bookmark_page_number = page
+        bookmark_procent = procent
 
         # Если пользователь закончил читать главу, меняет закладку на следующую
         if is_finished:
             bookmark_chapter_number += 1
             bookmark_page_number = 0
+            bookmark_procent = 0
 
         bookmark_service.set_reading_bookmark(
             current_profile,
@@ -60,6 +67,7 @@ def patch_reading_session_handler(
             translation,
             bookmark_chapter_number,
             bookmark_page_number,
+            bookmark_procent
         )
 
     return respond(data={"success": True})

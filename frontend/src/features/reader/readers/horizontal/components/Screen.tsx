@@ -25,6 +25,8 @@ function PageContainer({sx, ...props}: BoxProps){
 
                 flexShrink: 0,
                 flexGrow: 0,
+                // Цвет заднего фона
+                backgroundColor: "#FFFFFF",
                 ...sx
             }}
             {...props} 
@@ -105,8 +107,8 @@ export interface SwiperScreen extends ReaderVariant {
 
 }
 
-export default function HorizontalReader({
-    onPageChanged,
+export default function HorizontalScreen({
+    onProgressChanged,
     onLoadNextChapter,
     onChapterReadingFinished
 }: ReaderVariant) {
@@ -118,12 +120,13 @@ export default function HorizontalReader({
     const {toggle, open, close} = useNavigationController()
 
     const handlePageChanged = useCallback((chapterIdx: number, pageNumber: number) => {
-        onPageChanged?.({
+        onProgressChanged?.({
             value: {
                 chapter: chapters[chapterIdx],
                 chapterIdx: chapterIdx,
                 page: chapters[chapterIdx].pages![pageNumber],
-                pageNumber: pageNumber
+                pageNumber: pageNumber,
+                procent: pageNumber / chapters[chapterIdx].pages!.length
             }
         })
     }, [chapters])
@@ -173,7 +176,6 @@ export default function HorizontalReader({
     return (
         <Box
             onPointerCancel = {(e) => {
-                console.log(e)
             }}
         >
             <HorizontalReaderContainer

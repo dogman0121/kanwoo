@@ -32,6 +32,7 @@ class GetHeroBlockSchema(Schema):
 class GetReadingProgressSchema(Schema):
     id = fields.Integer()
     page = fields.Integer()
+    procent = fields.Float()
     manga = fields.Nested("GetMangaSchemaMini")
     chapter = fields.Nested("GetChapterSchemaMini")
 

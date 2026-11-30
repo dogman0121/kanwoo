@@ -5,8 +5,7 @@ import Reader, { ReaderEventsType } from "../lib/reader"
 import PageLoader, { PageLoaderProps } from "../lib/page-loader"
 import ReadingSessionController, { ReadingSessionControllerProps } from "../lib/session-controller"
 import { useAppDispatch } from "@/lib/state/hooks"
-import { LoadNextChapterEvent, PageChangedEvent, ChapterReadingFinishedEvent } from "../interfaces/reader"
-import { setCurrentChapterIndex, setCurrentPageNumber } from "../states/reader/slice"
+import { LoadNextChapterEvent, ChapterReadingFinishedEvent, ProcentChangedEvent, ProgressChangedEvent } from "../interfaces/reader"
 
 
 export default function useReader({
@@ -20,18 +19,15 @@ export default function useReader({
 
     const [reader, setReader] = useState<Reader | null>(null)
 
-    const handlePageChanged = useCallback((event: PageChangedEvent) => {
+    const handleProgressChanged = useCallback((event: ProgressChangedEvent) => {
         console.log("page_changed")
         if (!reader)
             return
 
-        const {value: {chapterIdx, chapter, pageNumber}} = event
+        const {value: {chapter, pageNumber, procent}} = event
 
-        dispatch(setCurrentChapterIndex(chapterIdx))
-        dispatch(setCurrentPageNumber(pageNumber))
-
-        reader.setPage(chapter.id, pageNumber)
-    }, [dispatch, reader])
+        reader.setPage(chapter.id, pageNumber, procent)
+    }, [reader])
 
     const handleReadingChapterFinished = useCallback((event: ChapterReadingFinishedEvent) => {
         console.log("reading_finished")
@@ -40,9 +36,9 @@ export default function useReader({
 
         const {value: {chapter}} = event
 
-        reader.setPage(chapter.id, chapter.pages!.length-1, true)
+        reader.setPage(chapter.id, chapter.pages!.length-1, 100, true)
 
-    }, [dispatch, reader])
+    }, [reader])
 
     const handleLoadNextChapter = useCallback((event: LoadNextChapterEvent) => {
         console.log("next_chapter")
@@ -75,8 +71,8 @@ export default function useReader({
 
     return {
         reader,
-        handlePageChanged,
+        handleProgressChanged,
         handleReadingChapterFinished,
-        handleLoadNextChapter
+        handleLoadNextChapter,
     }
 }

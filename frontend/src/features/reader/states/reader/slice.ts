@@ -113,6 +113,9 @@ export const kanwooReaderSlice = createSlice({
             if (state.currChapterInd < state.ids.length-1)
                 state.currChapterInd = state.currChapterInd + 1
         },
+        setReadingProcent: (state: KanwooReaderState, action: PayloadAction<number>) => {
+            state.currProcent = action.payload
+        }
     },
 })
 
@@ -127,6 +130,7 @@ export const {
     switchPrevChapter,
     switchPrevPage,
     setCurrentChapterIndex,
+    setReadingProcent
 } = kanwooReaderSlice.actions
 
 

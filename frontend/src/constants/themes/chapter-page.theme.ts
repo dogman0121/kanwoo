@@ -33,7 +33,7 @@ export const chapterPageTheme = createTheme({
             main: "#353535"
         },
         background: {
-            default: "#FFFFFF",
+            default: "#141414",
             paper: "#141414"
         },
         header: palette.augmentColor({

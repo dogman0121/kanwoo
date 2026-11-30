@@ -77,6 +77,7 @@ class HomeService:
                     ReadingProgressDTO(
                         id=bookmark.id,
                         page=bookmark.page_number,
+                        procent=bookmark.procent,
                         chapter=bookmark.chapter,
                         manga=bookmark.manga
                     )

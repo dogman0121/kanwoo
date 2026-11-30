@@ -9,34 +9,44 @@ import { selectChapters, selectCurrentChapterIndex, selectCurrentPageNumber } fr
 import useWindowWidth from "@/features/reader/hooks/useWindowWidth"
 
 const calculatePagesOffsets = (pages: Page[], windowWidth: number) => {
-    const offsets = [0];
+    const offsets: offset[] = [];
 
     for (let page of pages) {
         const height = page.height * (windowWidth / page.width)
 
-        offsets.push(offsets[offsets.length-1] + height)
+        if (offsets.length == 0) {
+            offsets.push({
+                top: 0,
+                bottom: height
+            })
+        } else {
+            offsets.push({
+                top: offsets[offsets.length -1].bottom,
+                bottom: offsets[offsets.length-1].bottom + height
+            })
+        }
     }
 
     return offsets
 }
 
-const findOffset = (offsets: number[], currentScroll: number) => {
+const findOffset = (offsets: offset[], currentScroll: number) => {
     let left = 0, right = offsets.length - 1
     while (right - left > 1) {
         const mid = Math.trunc((left + right) / 2)
 
-        if (offsets[mid] > currentScroll)
+        if (offsets[mid].top > currentScroll)
             right = mid
-        else if (offsets[mid] < currentScroll)
+        else if (offsets[mid].top < currentScroll)
             left = mid
         else
             return mid
     }
 
-    return offsets[right] <= currentScroll ? right : left
+    return offsets[right].top <= currentScroll ? right : left
 }
 
-const calculateChapter = (chapters: Chapter[], chaptersOffsets: number[], scrollY: number) => {
+const calculateChapter = (chapters: Chapter[], chaptersOffsets: offset[], scrollY: number) => {
     const resultIdx = findOffset(chaptersOffsets, scrollY)
 
     return { 
@@ -46,7 +56,7 @@ const calculateChapter = (chapters: Chapter[], chaptersOffsets: number[], scroll
     }
 }
 
-const calculatePage = (pageOffsets: number[], pages: Page[], scrollY: number) => {
+const calculatePage = (pageOffsets: offset[], pages: Page[], scrollY: number) => {
     const offsetIdx = findOffset(pageOffsets, scrollY)
 
     return { 
@@ -56,8 +66,17 @@ const calculatePage = (pageOffsets: number[], pages: Page[], scrollY: number) =>
     }    
 }
 
+const calculateChapterReadingProcent = (chaptersOffset: offset, scrollY: number) => {
+    return Math.min(1, (scrollY - chaptersOffset.top) / (chaptersOffset.bottom - chaptersOffset.top))
+}
+
+export type offset = {
+    top: number,
+    bottom: number
+}
+
 export default function useScrollController({
-    onPageChanged,
+    onProgressChanged,
     onLoadNextChapter,
     onChapterEnd,
     onTopReached,
@@ -70,7 +89,7 @@ export default function useScrollController({
 }: {
     disableInfinityChapter?: boolean,
     onLoadNextChapter?: (chapter: Chapter) => void,
-    onPageChanged?: (chapterIdx: number, pageNumber: number) => void,
+    onProgressChanged?: (chapterIdx: number, pageNumber: number, procent: number) => void,
     onChapterEnd?: (chapter: Chapter) => void,
     onTopReached?: () => void,
     onTopLeaved?: () => void,
@@ -90,8 +109,8 @@ export default function useScrollController({
     const currChapterIndex = useAppSelector(selectCurrentChapterIndex)
     const chapters = useAppSelector(selectChapters)
 
-    const chaptersOffsetsRef = useRef<number[]>([])
-    const pagesOffsetsRef = useRef(new Map<number, number[]>());
+    const chaptersOffsetsRef = useRef<{top: number, bottom: number}[]>([])
+    const pagesOffsetsRef = useRef(new Map<number, {top: number, bottom: number}[]>());
 
     const progressInitialized = useRef(false)
 
@@ -102,8 +121,8 @@ export default function useScrollController({
 
     const handlePage = useCallback((
         chapters: Chapter[], 
-        chaptersOffsets: number[], 
-        pagesOffsets: Map<number, number[]>, 
+        chaptersOffsets: offset[], 
+        pagesOffsets: Map<number, offset[]>, 
         scrollY: number
     ) => {
         // Calculating current page position
@@ -119,12 +138,13 @@ export default function useScrollController({
         const {  
             page,
             idx: pageIdx 
-        } = calculatePage(pagesOffsets.get(chapter.id) || [], chapter.pages, scrollY - chapterOffset)
+        } = calculatePage(pagesOffsets.get(chapter.id) || [], chapter.pages, scrollY - chapterOffset.top)
+
 
         if (chapterIdx != currChapterIndex || pageIdx != currPageNumber) {
-            onPageChanged?.(chapterIdx, pageIdx)
+            onProgressChanged?.(chapterIdx, pageIdx, calculateChapterReadingProcent(chapterOffset, scrollY))
         }
-    }, [dispatch, onPageChanged, currPageNumber, currChapterIndex])
+    }, [dispatch, onProgressChanged, currPageNumber, currChapterIndex])
 
     const handleNav = (scrollY: number) => {      
         const windowHeight = window.innerHeight
@@ -173,8 +193,8 @@ export default function useScrollController({
     }
 
     useEffect(() => {
-        const chaptersOffsets: number[] = [];
-        const pagesOffsets = new Map<number, number[]>()
+        const chaptersOffsets: {top: number, bottom: number}[] = [];
+        const pagesOffsets = new Map<number, {top: number, bottom: number}[]>()
 
         const updateOffsets = () => {
             for (let chap of chapters) {
@@ -183,11 +203,16 @@ export default function useScrollController({
                 
                 const chapElRect = chapEl.getBoundingClientRect()
 
-                chaptersOffsets.push(window.scrollY + chapElRect.top)
+                chaptersOffsets.push({
+                    top: window.scrollY + chapElRect.top,
+                    bottom: -1
+                })
 
-                pagesOffsets.set(chap.id, calculatePagesOffsets(chap.pages!, width))
+                const pagesOffsetsList = calculatePagesOffsets(chap.pages!, width)
+
+                chaptersOffsets[chaptersOffsets.length-1].bottom = pagesOffsetsList[pagesOffsetsList.length-1].bottom
+                pagesOffsets.set(chap.id, pagesOffsetsList)
             }
-
             chaptersOffsetsRef.current = chaptersOffsets
             pagesOffsetsRef.current = pagesOffsets
 
@@ -197,7 +222,7 @@ export default function useScrollController({
                 if (initialOffsets && typeof initialOffsets[currPageNumber] !== 'undefined') {
                     // Используем setTimeout, чтобы вытолкнуть скролл в конец макрозадач
                     setTimeout(() => {
-                        window.scrollTo(0, initialOffsets[currPageNumber])
+                        window.scrollTo(0, initialOffsets[currPageNumber].top)
                         progressInitialized.current = true
                     }, 50)
                 }

@@ -27,11 +27,13 @@ class DeleteReadingHistorySchema(Schema):
 class UpdateReadingSessionSchema(Schema):
     chapter_id = fields.Integer()
     page = fields.Integer()
+    procent = fields.Float()
     is_finished = fields.Boolean()
 
 class GetReadingBookmarkSchema(Schema):
     id = fields.Integer()
     page = fields.Integer()
+    procent = fields.Float()
     chapter = fields.Nested("GetChapterSchemaMini")
 
 class GetReadingBookmarkContextSchema(Schema):

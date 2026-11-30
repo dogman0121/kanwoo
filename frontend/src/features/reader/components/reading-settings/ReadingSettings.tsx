@@ -2,7 +2,7 @@
 
 import { AppBackdropProps } from "@/components/app/AppBackdrop";
 import { useAppDispatch, useAppSelector } from "@/lib/state/hooks";
-import { Backdrop, Box, BoxProps, IconButton, ListItemButton, ListItemText, Modal, Paper, PaperProps, styled, SvgIcon, Switch, ToggleButton, ToggleButtonGroup, ToggleButtonGroupProps, Typography } from "@mui/material";
+import { Backdrop, Box, BoxProps, IconButton, ListItemButton, ListItemText, Modal, Paper, PaperProps, styled, SvgIcon, Switch, ToggleButton, ToggleButtonGroup, ToggleButtonGroupProps, Typography, useTheme } from "@mui/material";
 import { ChangeEvent, Children, MouseEvent, useState } from "react";
 import ReportRoundedIcon from "@mui/icons-material/ReportRounded"
 import ReplyRoundedIcon from "@mui/icons-material/ReplyRounded"
@@ -12,10 +12,12 @@ import { openReportDialog, openShareBackdrop } from "@/features/global/states/ap
 import { selectReadingSettings } from "../../states/reading-settings/selectors";
 import { selectCurrentChapter } from "../../states/reader/selectors";
 import { setAligment, setAutoSave, setInfinityChapter, setPageNumbers } from "../../states/reading-settings/slice";
-import useHorizontalCenter from "../../hooks/useHorizontalCenter";
 import { routes, toHref } from "@/constants/routes/main.routes";
 import HorizontalPreview from "./HorizontalPreview";
 import VerticalPreview from "./VerticalPreview";
+import { COMMENTS_DRAWER_WIDTH } from "@/constants/chapter-page";
+import useOffsetEnabled from "../../hooks/useOffsetEnabled";
+import useHorizontalCenter from "../../hooks/useHorizontalCenter";
 
 function BackdropBody({sx, ...props}: PaperProps) {
     return (
@@ -74,11 +76,11 @@ function ToggleSettingLabel({label}: {label:string}) {
 
 export default function ReadingSettings({open, onClose}: AppBackdropProps) {
     const dispatch = useAppDispatch()
+    const theme = useTheme()
     
     const settings = useAppSelector(selectReadingSettings)
-    const leftStyles = useHorizontalCenter()
-
     const currChapter = useAppSelector(selectCurrentChapter)
+    const leftStyle = useHorizontalCenter()
 
     const handleOpenShare = () => {
         if (!currChapter) return
@@ -105,15 +107,19 @@ export default function ReadingSettings({open, onClose}: AppBackdropProps) {
                 }}
             >
                 <Box
+                    className="mui-fixed"
                     onClick={(event) => event.stopPropagation()}
                     sx={{
                         position: "absolute",
                         maxWidth: "600px",
                         width: "100%",
                         bottom: "0",
-                        left: leftStyles,
+                        left: leftStyle,
                         transform: "translate(-50%)",
-                        transition: ".3s",
+                        transition: theme.transitions.create(["left"], {
+                            easing: theme.transitions.easing.sharp,
+                            duration: theme.transitions.duration.leavingScreen,
+                        }),
                         p: "10px",
 
                         display: "flex",
@@ -121,7 +127,11 @@ export default function ReadingSettings({open, onClose}: AppBackdropProps) {
                         gap: "10px"
                     }}
                 >
-                    <BackdropBody>
+                    <BackdropBody
+                        sx={{
+                            position: "relative"
+                        }}
+                    >
                         <Typography sx={{fontWeight: 600, textAlign: "center"}}>Настройки</Typography>
                         <Box
                             sx={{
@@ -233,8 +243,8 @@ export default function ReadingSettings({open, onClose}: AppBackdropProps) {
                         <IconButton
                             sx={{
                                 position: "absolute",
-                                right: "15px",
-                                top: "10px"
+                                right: "5px",
+                                top: "5px"
                             }}
                             onClick={onClose}   
                         >

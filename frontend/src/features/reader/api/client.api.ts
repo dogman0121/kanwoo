@@ -17,12 +17,13 @@ export const readerClientAPI = {
         return clientFetch.get<{id: number}>(`/progresses/reading-sessions?` + urlSearchParams.toString())
     },
 
-    updateSession: async(sessionID: number, chpaterID: number, pageNumber: number, isFinished: boolean) => {
+    updateSession: async(sessionID: number, chpaterID: number, pageNumber: number, procent: number, isFinished: boolean) => {
         return clientFetch.patch(`/progresses/reading-sessions/${sessionID}`, {
             body: JSON.stringify({
                 chapter_id: chpaterID,
                 page: pageNumber,
-                is_finished: isFinished
+                is_finished: isFinished,
+                procent: procent
             })
         }, {use_json: true})
     }

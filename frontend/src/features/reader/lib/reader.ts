@@ -108,9 +108,9 @@ class Reader {
         });
     }
 
-    setPage(chapterID: number, pageNumber: number, isFinished: boolean = false) {
+    setPage(chapterID: number, pageNumber: number, procent: number, isFinished: boolean = false) {
         this.pageLoader.setPage(chapterID, pageNumber)
-        this.sessionController.setProgress(chapterID, pageNumber, isFinished)
+        this.sessionController.setProgress(chapterID, pageNumber, procent, isFinished)
     }
 
     finishChapter(chapterId: number, pageNumber: number) {

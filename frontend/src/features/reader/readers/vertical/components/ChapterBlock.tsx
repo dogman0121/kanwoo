@@ -57,10 +57,6 @@ export default function ChapterBlock({
     chapter,
     ref
 }: VerticalChapterProps) {
-    const dispatch = useAppDispatch()
-
-    const { width } = useWindowWidth()
-
     const pages = chapter.pages!
 
     if (!pages) return
@@ -68,6 +64,9 @@ export default function ChapterBlock({
     return (
         <Box
             ref={ref}
+            sx={{
+                bgcolor: "#FFFFFF"
+            }}
         >
             <Box
                 sx={{
@@ -76,7 +75,9 @@ export default function ChapterBlock({
                     mx: "auto",
 
                     display: "flex",
-                    flexDirection: "column"
+                    flexDirection: "column",
+
+                    
                 }}
             >
                 {pages.map((page, ind) => (

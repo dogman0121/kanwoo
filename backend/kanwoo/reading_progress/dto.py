@@ -15,17 +15,20 @@ class CreateReadingProgressDTO:
 class UpdateReadingSessionDTO:
     chapter_id: int
     page: int
+    procent: float
     is_finished: bool
 
 @dataclass
 class UpdateHistoryItemDTO:
     page: int
+    procent: float
 
 @dataclass
 class CreateHistoryItemDTO:
     chapter_id: int
     session_id: int
     page: int
+    procent: float
 
 @dataclass
 class ReadingHistoryContextDTO:

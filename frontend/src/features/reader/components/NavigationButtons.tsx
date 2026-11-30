@@ -6,9 +6,9 @@ import ArrowBackIosRounded from "@mui/icons-material/ArrowBackIosRounded"
 import ArrowForwardIosRounded from "@mui/icons-material/ArrowForwardIosRounded"
 import { useRouter } from "next/navigation";
 import { routes, toHref } from "@/constants/routes/main.routes";
-import useHorizontalCenter from "../hooks/useHorizontalCenter";
-import { selectCommentsPanelOpen, selectEndOfChapterReached, selectNavOpen, setCommentsPanelOpen } from "../states/reader.slice";
+import { selectCommentsPanelOpen, selectEndOfChapterReached, selectNavOpen, setCommentsPanelOpen, toggleCommentsPanelOpen } from "../states/reader.slice";
 import { selectCurrentChapter } from "../states/reader/selectors";
+import useHorizontalCenter from "../hooks/useHorizontalCenter";
 
 
 export function NavigationButtonsShadow() {
@@ -49,19 +49,19 @@ function NavigationButton({sx, ...props}: IconButtonProps) {
 
 export interface NavigationButtonsProps {
     disabled?: boolean,
+    open?: boolean
 }
 
 export default function NavigationButtons({
-    disabled
+    disabled,
+    open = true
 }: NavigationButtonsProps) {
     const dispatch = useAppDispatch()
     const router = useRouter()
     const theme = useTheme()
 
-    const navOpen = useAppSelector(selectNavOpen)
-    const endReached = useAppSelector(selectEndOfChapterReached)
-    const drawerOpen = useAppSelector(selectCommentsPanelOpen)
     const currChapter = useAppSelector(selectCurrentChapter)
+
     const leftStyle = useHorizontalCenter()
 
     const handlePrev = () => {
@@ -77,10 +77,8 @@ export default function NavigationButtons({
     }
 
     const handleCommentsOpen = () => {
-        dispatch(setCommentsPanelOpen(!drawerOpen))
+        dispatch(toggleCommentsPanelOpen())
     }
-
-    const open = navOpen || endReached
 
     return (
         <>

@@ -16,6 +16,7 @@ class ReadingHistory(BaseModel):
     chapter_id: Mapped[int] = mapped_column(ForeignKey("chapter.id"))
     reading_session_id: Mapped[int] = mapped_column(ForeignKey("reading_session.id"))
     page: Mapped[int] = mapped_column()
+    procent: Mapped[float] = mapped_column()
     is_finished: Mapped[bool] = mapped_column(default=False)
     created_at: Mapped[Optional[datetime]] = mapped_column(
         DateTime(timezone=True), 
@@ -71,6 +72,7 @@ class ReadingBookmark(BaseModel):
     translation_id: Mapped[int] = mapped_column(ForeignKey("translation.id"))
     chapter_number: Mapped[int] = mapped_column()
     page_number: Mapped[int] = mapped_column()
+    procent: Mapped[float] = mapped_column()
     profile_id: Mapped[int] = mapped_column(ForeignKey("profile.id"))
     updated_at: Mapped[datetime] = mapped_column(
         DateTime, 

@@ -8,7 +8,7 @@ from kanwoo.translation.services import TranslationService
 
 from kanwoo.chapter.services import ChapterService
 from kanwoo.chapter.schemas import (
-    GetChapterSchemaFull, 
+    GetChapterSchemaMini, 
     GetChapterContextSchema
 )
 
@@ -27,5 +27,5 @@ def get_chapters_list_handler(
         raise NotImplementedError()
 
     return respond(
-        data=GetChapterSchemaFull().dump(chapters, many=True), 
+        data=GetChapterSchemaMini().dump(chapters, many=True), 
     )

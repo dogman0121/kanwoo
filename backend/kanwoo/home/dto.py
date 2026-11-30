@@ -24,6 +24,7 @@ class ReadingProgressDTO:
     page: int
     chapter: Chapter
     manga: Manga
+    procent: float
 
 @dataclass
 class LastAddedChaptersDTO:

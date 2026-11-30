@@ -77,12 +77,13 @@ class ReadingBookmarkRepository(BaseRepository):
         
         return self.db_session.execute(query).scalars().all()
 
-    def upsert_reading_bookmark(self, profile_id, manga_id, translation_id, chapter_id, page):
+    def upsert_reading_bookmark(self, profile_id, manga_id, translation_id, chapter_id, page, procent):
         insert_stmt = insert(ReadingBookmark).values(
             manga_id=manga_id, 
             translation_id=translation_id,
             chapter_number=chapter_id, 
             page_number=page, 
+            procent=procent,
             profile_id=profile_id,
         )
 

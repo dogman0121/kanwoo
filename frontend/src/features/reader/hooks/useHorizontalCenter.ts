@@ -1,17 +1,10 @@
 "use client"
 
 import { COMMENTS_DRAWER_WIDTH } from "@/constants/chapter-page"
-import { selectDeviceType } from "@/features/global/states/app/slice"
-import { useAppSelector } from "@/lib/state/hooks"
-import { selectCommentsPanelOpen } from "../states/reader.slice"
-
+import useOffsetEnabled from "./useOffsetEnabled"
 
 export default function useHorizontalCenter() {
-    const deviceType = useAppSelector(selectDeviceType)
+    const {offsetEnabled} = useOffsetEnabled()
 
-    const commentsDrawerOpen = useAppSelector(selectCommentsPanelOpen)
-
-    const offsetEnabled = commentsDrawerOpen && deviceType == "desktop"
-
-    return `calc((100% - ${offsetEnabled ? COMMENTS_DRAWER_WIDTH : 0}px)/2)`
+    return offsetEnabled ? `calc((100% - ${COMMENTS_DRAWER_WIDTH}px)/2)` : "50%"
 }

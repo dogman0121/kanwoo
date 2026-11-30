@@ -22,6 +22,7 @@ class ReadingSessionController {
     sessionID: number = -1
 
     debouncedChapterID: number = 0
+    debouncedProcent: number = 0
     debouncedPageNumber: number = 0
     debouncedIsFinished: boolean = false
     debounceTimerID: NodeJS.Timeout | null = null
@@ -80,7 +81,7 @@ class ReadingSessionController {
         return progress
     }
 
-    async setProgress(chapterID: number, pageNumber: number, isFinished: boolean = false) {
+    async setProgress(chapterID: number, pageNumber: number, procent: number, isFinished: boolean = false) {
         if (this.sessionID == -1) {
             return
         }
@@ -90,12 +91,12 @@ class ReadingSessionController {
             return
         }
 
-        this._saveProgress(chapterID, pageNumber, isFinished)
+        this._saveProgress(chapterID, pageNumber, procent, isFinished)
     }
 
-    async _saveProgress(chapterID: number, pageNumber: number, isFinished: boolean) {
+    async _saveProgress(chapterID: number, pageNumber: number, procent: number, isFinished: boolean) {
         if (this.mode == ReaderMode.AUTHORIZED) {
-            this._sendSaveRequest(chapterID, pageNumber, isFinished)
+            this._sendSaveRequest(chapterID, pageNumber, procent, isFinished)
 
             if (isFinished) {
                 this.chaptersReadingStates.set(chapterID, {readingStatus: ReadingStatus.FINISHED})
@@ -105,7 +106,12 @@ class ReadingSessionController {
         }
     }
 
-    async _sendSaveRequest(chapterID: number, pageNumber: number, isFinished: boolean) {
+    async _sendSaveRequest(
+        chapterID: number, 
+        pageNumber: number, 
+        procent: number,
+        isFinished: boolean, 
+    ) {
 
         if (this.sessionID != -1 && !this.debounceTimerID)
             this.debounceTimerID = setTimeout(() => {
@@ -113,7 +119,8 @@ class ReadingSessionController {
                     this.sessionID, 
                     this.debouncedChapterID,
                     this.debouncedPageNumber,
-                    this.debouncedIsFinished
+                    this.debouncedProcent,
+                    this.debouncedIsFinished,
                 )
 
                 this.debounceTimerID = null
@@ -122,6 +129,7 @@ class ReadingSessionController {
         this.debouncedChapterID = chapterID
         this.debouncedIsFinished = isFinished
         this.debouncedPageNumber = pageNumber
+        this.debouncedProcent = procent
     }
 }
 

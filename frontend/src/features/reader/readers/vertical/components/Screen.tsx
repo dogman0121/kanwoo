@@ -18,9 +18,9 @@ export interface VerticalOptions extends ReaderVariant {
 
 }
 
-export default function VerticalReader({
+export default function VerticalScreen({
     onLoadNextChapter,
-    onPageChanged,
+    onProgressChanged,
     onChapterReadingFinished
 }: VerticalOptions) {
     
@@ -30,13 +30,14 @@ export default function VerticalReader({
     
     const {open, close, toggle} = useNavigationController()
 
-    const handlePageChanged = useCallback((chapterIdx: number, pageIdx: number) => {
-        onPageChanged?.({
+    const handleProgressChanged = useCallback((chapterIdx: number, pageIdx: number, procent: number) => {
+        onProgressChanged?.({
             value: {
                 chapter: chapters[chapterIdx],
                 chapterIdx: chapterIdx,
                 page: chapters[chapterIdx].pages![pageIdx],
-                pageNumber: pageIdx
+                pageNumber: pageIdx,
+                procent: procent
             }
         })
     }, [chapters])
@@ -68,7 +69,6 @@ export default function VerticalReader({
         chaptersRef
     } = useScrollController({
         disableInfinityChapter: !infinityChapter,
-        onPageChanged: handlePageChanged,
         onLoadNextChapter: handleLoadNextChapter,
         onChapterEnd: handleChapterEnd,
         onTopReached: handleTopReached,
@@ -76,7 +76,8 @@ export default function VerticalReader({
         onBottomReached: handleBottomReached,
         onBottomLeaved: handleBottomLeaved,
         onClick: handleClick,
-        onScroll: handleScroll
+        onScroll: handleScroll,
+        onProgressChanged: handleProgressChanged
     })
 
     const offsetEnabled = useAppSelector(selectOffsetEnabled)

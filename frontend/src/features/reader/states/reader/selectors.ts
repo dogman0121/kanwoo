@@ -141,3 +141,5 @@ export const selectHasNextPage = createSelector(
 )
 
 export const selectInitialized = (state: RootState) => state.reader.reader.initialized
+
+export const selectReadingProcent = (state: RootState) => state.reader.reader.currProcent

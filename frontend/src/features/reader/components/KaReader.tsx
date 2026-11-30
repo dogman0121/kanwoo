@@ -4,16 +4,11 @@ import { useAppDispatch, useAppSelector } from "@/lib/state/hooks"
 import { useEffect } from "react"
 import useReader from "../hooks/useReader"
 import pageLoaderContext from "../contexts/pageLoaderContext"
-import { selectCommentsPanelOpen } from "../states/reader.slice"
 import { ReaderHeader } from "./ReaderHeader"
-import PageNumberChip from "./PageNumberChip"
 
-import { selectDeviceType } from "@/features/global/states/app/slice"
 import ReaderCommentsPanel from "./comments/ReaderCommentsPanel"
-import { addChapter, initReader } from "../states/reader/slice"
+import { addChapter, initReader, setCurrentChapterIndex, setCurrentPageNumber, setReadingProcent } from "../states/reader/slice"
 import { ReaderEventsType, InitilizedEvent, ChapterLoadedEvent, ReaderEvent } from "../lib/reader"
-import HorizontalReader from "../readers/horizontal/components/HorizontalReader"
-import VerticalReader from "../readers/vertical/components/VerticalReader"
 import NavigationButtons from "./NavigationButtons"
 import { ReaderMode } from "@/features/types/reader-mode"
 import { selectAuthProfile } from "@/features/auth/states/auth-profile"
@@ -22,6 +17,12 @@ import useReadingMode from "../hooks/useReadingMode"
 import useReadingSettings from "../hooks/useReadingSettings"
 import usePageMetadata from "../hooks/usePageMetadata"
 import { Box } from "@mui/material"
+import useOffsetEnabled from "../hooks/useOffsetEnabled"
+import VerticalReader from "../readers/vertical/Reader"
+import HorizontalReader from "../readers/horizontal/Reader"
+import { selectEndOfChapterReached, selectNavOpen } from "../states/reader.slice"
+import { Chapter } from "@/features/chapter/types/chapter.type"
+import { ProgressChangedEvent } from "../interfaces/reader"
 
 export default function KaReader({
     initChapterID,
@@ -32,8 +33,10 @@ export default function KaReader({
 }) {    
     const dispatch = useAppDispatch()
 
-    const commentsPanelOpen = useAppSelector(selectCommentsPanelOpen)
-    const deviceType = useAppSelector(selectDeviceType)
+    const {offsetEnabled} = useOffsetEnabled()
+
+    const navOpen = useAppSelector(selectNavOpen)
+    const endReached = useAppSelector(selectEndOfChapterReached)
 
     const authProfile = useAppSelector(selectAuthProfile)
 
@@ -43,9 +46,9 @@ export default function KaReader({
 
     const { 
         reader, 
-        handlePageChanged, 
         handleReadingChapterFinished, 
-        handleLoadNextChapter 
+        handleLoadNextChapter,
+        handleProgressChanged
     } = useReader({
         pageLoaderProps: {
             preloadBeforeSize: 1,
@@ -77,6 +80,16 @@ export default function KaReader({
         dispatch(addChapter(chapter))
     }
 
+    const onProgressChanged = (event: ProgressChangedEvent) => {
+        const {value: {chapterIdx, pageNumber, procent}} = event
+
+        dispatch(setCurrentChapterIndex(chapterIdx))
+        dispatch(setCurrentPageNumber(pageNumber))
+        dispatch(setReadingProcent(procent))
+
+        handleProgressChanged(event)
+    }
+
     useEffect(() => {
         if (reader) {
             reader.addEventListener(ReaderEventsType.INITIALIZED, onInitialized)
@@ -93,8 +106,6 @@ export default function KaReader({
         }
     }, [reader, initChapterID])
 
-    const offsetEnabled = commentsPanelOpen && deviceType == "desktop"
-
     if (!settingsLoaded) return null
 
     return (
@@ -103,26 +114,25 @@ export default function KaReader({
                 pageLoader: reader?.getPageLoader()
             }}
         >
-            <ReaderHeader drawerOpen={offsetEnabled}/>
-            <PageNumberChip drawerOpen={offsetEnabled}/>
+            <ReaderHeader offsetEnabled={offsetEnabled}/>
             { readingMode && (
                 <>
                     {readingMode == ReadingModeEnum.HORIZONTAL ?
-                        <HorizontalReader 
-                            onPageChanged={handlePageChanged}
+                        <HorizontalReader
+                            onProgressChanged={onProgressChanged}
                             onChapterReadingFinished={handleReadingChapterFinished}
                             onLoadNextChapter={handleLoadNextChapter}
                         />
                         :
                         <VerticalReader
-                            onPageChanged={handlePageChanged}
+                            onProgressChanged={onProgressChanged}
                             onChapterReadingFinished={handleReadingChapterFinished}
                             onLoadNextChapter={handleLoadNextChapter}
                         />
                     }
                 </>
             )}
-            <NavigationButtons />
+            <NavigationButtons open={navOpen || endReached}/>
             <ReaderCommentsPanel />
         </pageLoaderContext.Provider>
     )

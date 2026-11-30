@@ -40,6 +40,9 @@ const readerSlice = createSlice({
         setCommentsPanelOpen: (state, action) => {
             state.ui.commentsPanelOpen = action.payload
         },
+        toggleCommentsPanelOpen: (state) => {
+            state.ui.commentsPanelOpen = !state.ui.commentsPanelOpen
+        },
         toggleNavOpen: (state) => {
             state.ui.navOpen = !state.ui.navOpen
         }
@@ -51,7 +54,8 @@ export const {
     setEndOfChapterReached,
     setReadingSettingsOpen,
     setCommentsPanelOpen,
-    toggleNavOpen
+    toggleNavOpen,
+    toggleCommentsPanelOpen
 } = readerSlice.actions
 
 export const selectNavOpen = (state: RootState) => state.reader.main.ui.navOpen

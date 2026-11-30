@@ -42,9 +42,9 @@ const Toolbar = styled(MuiToolbar, {
 }));
 
 export function ReaderHeader({
-    drawerOpen
+    offsetEnabled
 }: {
-    drawerOpen?: boolean
+    offsetEnabled?: boolean
 }) {
     const [settingsOpen, setSettingsOpen] = useState(false)
 
@@ -73,7 +73,7 @@ export function ReaderHeader({
                 }}
             >
                 <Toolbar
-                    offsetEnabled={drawerOpen}
+                    offsetEnabled={offsetEnabled}
                     variant="dense"
                     sx={{
                         height: "50px"

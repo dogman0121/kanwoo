@@ -53,7 +53,8 @@ class ReadingBookmarkService:
         manga: Manga, 
         translation: Translation, 
         chapter_number: int, 
-        page_number: int
+        page_number: int,
+        procent: float
     ):
         with self.db_transaction:
             self.rb_repo.upsert_reading_bookmark(
@@ -62,6 +63,7 @@ class ReadingBookmarkService:
                 translation.id,
                 chapter_number,
                 page_number,
+                procent
             )
 
 
@@ -115,6 +117,7 @@ class ReadingHistoryService:
                 reading_session_id=create_dto.session_id,
                 chapter_id=create_dto.chapter_id,
                 page=create_dto.page,
+                procent=create_dto.procent
             )
 
             self.rh_repo.create(history_item)
@@ -128,6 +131,7 @@ class ReadingHistoryService:
                 history_item,
                 {
                     "page": update_dto.page,
+                    "procent": update_dto.procent
                 }
             )
 
@@ -202,7 +206,8 @@ class ReadingSessionService:
                 history_create_dto = CreateHistoryItemDTO(
                     chapter_id=update_dto.chapter_id,
                     session_id=session.id,
-                    page=update_dto.page
+                    page=update_dto.page,
+                    procent=update_dto.procent
                 )
 
                 self.history_service.system_create_history(history_create_dto)

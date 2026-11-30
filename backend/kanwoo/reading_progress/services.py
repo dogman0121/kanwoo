@@ -300,10 +300,12 @@ class ChapterProgressService:
 
         if progress is None or progress.is_finished:
             return ChapterProgressDTO(
-                page=0
+                page=0,
+                procent=0
             )
 
         return ChapterProgressDTO(
-            page=progress.page
+            page=progress.page,
+            progress=progress.procent
         )
 

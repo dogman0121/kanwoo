@@ -5,7 +5,7 @@ import useOffsetEnabled from "../hooks/useOffsetEnabled";
 import { useAppSelector } from "@/lib/state/hooks";
 import { selectEndOfChapterReached, selectNavOpen } from "../states/reader.slice";
 
-export interface ReaderInterface {
+export interface ReaderComposerProps {
     progressBar?: React.ReactElement
     screen?: React.ReactElement
 }
@@ -45,10 +45,10 @@ function ProgressBarWrapper({
     )
 }
 
-export default function Reader({
+export default function ReaderComposer({
     progressBar,
     screen
-}: ReaderInterface) {
+}: ReaderComposerProps) {
     const { offsetEnabled } = useOffsetEnabled()
 
     return (

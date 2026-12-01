@@ -33,7 +33,7 @@ export type LoadNextChapterEvent = ReadingEvent<{
     chapter: Chapter
 }>
 
-export default interface ReaderVariant {
+export default interface ReaderVariantProps {
     onProgressChanged?: (event: ProgressChangedEvent) => void
     onLoadNextChapter?: (event: LoadNextChapterEvent) => void
     onChapterReadingFinished?: (event: ChapterReadingFinishedEvent) => void

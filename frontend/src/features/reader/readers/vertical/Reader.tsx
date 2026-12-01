@@ -1,23 +1,19 @@
-import ReaderVariant from "../../interfaces/reader";
-import Reader from "../Reader";
+import { useAppSelector } from "@/lib/state/hooks";
+import type ReaderVariantProps from "../../interfaces/reader";
+import { selectChapters } from "../../states/reader/selectors";
+import ReaderComposer from "../ReaderComposer";
 import VerticalProgressBar from "./components/ProgressBar";
 import VerticalScreen from "./components/Screen";
+import useVerticalScreenHandlers from "./hooks/useVerticalScreenHandlers";
 
-export default function VerticalReader({
-    onChapterReadingFinished,
-    onLoadNextChapter,
-    onProgressChanged
-}: ReaderVariant) {
+export default function VerticalReader(props: ReaderVariantProps) {
+    const chapters = useAppSelector(selectChapters)
+    const screenHandlers = useVerticalScreenHandlers(chapters, props)
+
     return (
-        <Reader 
+        <ReaderComposer
             progressBar={<VerticalProgressBar />}
-            screen={
-                <VerticalScreen 
-                    onProgressChanged={onProgressChanged}
-                    onChapterReadingFinished={onChapterReadingFinished}
-                    onLoadNextChapter={onLoadNextChapter}
-                />
-            }
+            screen={<VerticalScreen chapters={chapters} {...screenHandlers} />}
         />
     )
 }

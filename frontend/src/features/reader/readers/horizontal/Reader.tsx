@@ -1,23 +1,19 @@
-import ReaderVariant from "../../interfaces/reader";
-import Reader from "../Reader";
+import { useAppSelector } from "@/lib/state/hooks";
+import type ReaderVariantProps from "../../interfaces/reader";
+import { selectChapters } from "../../states/reader/selectors";
+import ReaderComposer from "../ReaderComposer";
 import HorizontalProgressBar from "./components/ProgressBar";
 import HorizontalScreen from "./components/Screen";
+import useHorizontalScreenHandlers from "./hooks/useHorizontalScreenHandlers";
 
-export default function HorizontalReader({
-    onProgressChanged,
-    onLoadNextChapter,
-    onChapterReadingFinished
-}: ReaderVariant) {
+export default function HorizontalReader(props: ReaderVariantProps) {
+    const chapters = useAppSelector(selectChapters)
+    const screenHandlers = useHorizontalScreenHandlers(chapters, props)
+
     return (
-        <Reader 
+        <ReaderComposer
             progressBar={<HorizontalProgressBar />}
-            screen={
-                <HorizontalScreen 
-                    onProgressChanged={onProgressChanged}
-                    onLoadNextChapter={onLoadNextChapter}
-                    onChapterReadingFinished={onChapterReadingFinished}
-                />
-            }
+            screen={<HorizontalScreen chapters={chapters} {...screenHandlers} />}
         />
     )
 }

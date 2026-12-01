@@ -1,11 +1,9 @@
 "use client"
 
-import { useAppDispatch, useAppSelector } from "@/lib/state/hooks"
 import { Chapter } from "@/types/chapter"
 import Page from "@/types/chapter/page"
 import { throttle } from "lodash"
 import { useCallback, useEffect, useRef } from "react"
-import { selectChapters, selectCurrentChapterIndex, selectCurrentPageNumber, selectReadingProcent } from "../../../../states/reader/selectors"
 import useWindowWidth from "@/features/reader/hooks/useWindowWidth"
 
 const calculatePagesOffsets = (pages: Page[], windowWidth: number) => {
@@ -76,6 +74,9 @@ export type offset = {
 }
 
 export default function useScrollController({
+    chapters,
+    readerInitialized,
+    readingProcent,
     onProgressChanged,
     onLoadNextChapter,
     onChapterEnd,
@@ -87,6 +88,9 @@ export default function useScrollController({
     onScroll,
     disableInfinityChapter = false
 }: {
+    chapters: Chapter[],
+    readerInitialized: boolean,
+    readingProcent: number,
     disableInfinityChapter?: boolean,
     onLoadNextChapter?: (chapter: Chapter) => void,
     onProgressChanged?: (chapterIdx: number, pageNumber: number, procent: number) => void,
@@ -98,17 +102,11 @@ export default function useScrollController({
     onClick?: () => void,
     onScroll?: () => void,
 }) {
-    const dispatch = useAppDispatch()
-
     const scrollHandlerIsRunningRef = useRef(false)
 
     const playgroundRef = useRef<HTMLElement | null>(null)
     const chaptersElRefs = useRef(new Map<number, HTMLElement>())
 
-    const procentProgress = useAppSelector(selectReadingProcent)
-    const currPageNumber = useAppSelector(selectCurrentPageNumber)
-    const currChapterIndex = useAppSelector(selectCurrentChapterIndex)
-    const chapters = useAppSelector(selectChapters)
 
     const chaptersOffsetsRef = useRef<{top: number, bottom: number}[]>([])
     const pagesOffsetsRef = useRef(new Map<number, {top: number, bottom: number}[]>());
@@ -143,7 +141,7 @@ export default function useScrollController({
 
 
         onProgressChanged?.(chapterIdx, pageIdx, calculateChapterReadingProcent(chapterOffset, scrollY))
-    }, [dispatch, onProgressChanged, currPageNumber, currChapterIndex])
+    }, [onProgressChanged])
 
     const handleNav = (scrollY: number) => {      
         const windowHeight = window.innerHeight
@@ -215,19 +213,26 @@ export default function useScrollController({
             chaptersOffsetsRef.current = chaptersOffsets
             pagesOffsetsRef.current = pagesOffsets
 
-            if (!progressInitialized.current && chaptersOffsets.length > 0) {
-                // Используем setTimeout, чтобы вытолкнуть скролл в конец макрозадач
-                setTimeout(() => {
-                    window.scrollTo(0, procentProgress * (chaptersOffsets[0].bottom - chaptersOffsets[0].top))
-                    progressInitialized.current = true
-                }, 50)
-                progressInitialized.current = true
-            }
         }
 
         const id = requestAnimationFrame(updateOffsets)
         return () => cancelAnimationFrame(id)
-    }, [chapters, chaptersElRefs, width])
+    }, [chapters, width])
+
+    useEffect(() => {
+        if (!readerInitialized || progressInitialized.current || chapters.length === 0 || width === 0) return
+
+        // Read the offsets after the measurement frame scheduled above.
+        const frame = requestAnimationFrame(() => {
+            const firstChapter = chaptersOffsetsRef.current[0]
+            if (!firstChapter) return
+
+            progressInitialized.current = true
+            window.scrollTo(0, readingProcent * (firstChapter.bottom - firstChapter.top))
+        })
+
+        return () => cancelAnimationFrame(frame)
+    }, [chapters, readerInitialized, readingProcent, width])
 
     useEffect(() => {
         playgroundRef.current?.addEventListener("click", handleClick)
@@ -239,7 +244,7 @@ export default function useScrollController({
 
     useEffect(() => {
         const handleScroll = throttle((_event) => {
-            if (scrollHandlerIsRunningRef.current) return;
+            if (!readerInitialized || !progressInitialized.current || scrollHandlerIsRunningRef.current) return
 
             onScroll?.()
             // Блокируем обработчику следующих событий до завершения текущей
@@ -270,7 +275,7 @@ export default function useScrollController({
             window.removeEventListener("scroll", handleScroll)
             handleScroll.cancel()
         };
-    }, [handleClick, handleEnd, handleNav, handlePage]);
+    }, [handleClick, handleEnd, handleNav, handlePage, readerInitialized]);
 
     return {
         playgroundRef: playgroundRef,

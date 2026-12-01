@@ -24,7 +24,7 @@ export default function MangaGenres({onChange, ...props}: SelectProps & {onChang
                 <Box
                     sx={(theme) => ({ display: "flex", flexWrap: "wrap", gap: theme.spacing(1)})}
                 >
-                    {(selected as string[]).length !== 0 ?
+                    {(selected as string[]).length > 0 ?
                         <>
                             {(selected as string[]).map((option: string) => (
                                 <Chip

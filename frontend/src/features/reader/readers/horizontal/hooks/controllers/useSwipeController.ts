@@ -2,14 +2,17 @@
 
 import { useCallback, useEffect, useRef } from "react"
 import useSwitchPage from "./useSwitchPage"
-import { useAppDispatch, useAppSelector } from "@/lib/state/hooks"
 import { SwipeAnimation } from "../../animations/swipeAnimation"
 import useScreenWidth from "../../../../hooks/useScreenWidth"
-import { selectChapters, selectCurrentChapterIndex, selectCurrentPageNumber, selectInitialized } from "../../../../states/reader/selectors"
 import { useTheme } from "@mui/material"
 import { Chapter } from "@/features/chapter/types/chapter.type"
 
 export default function useSwipeController({
+    chapters,
+    currentChapterIndex,
+    currentPageNumber,
+    readerInitialized,
+    endReached,
     onPageChanged,
     onLoadNextChapter,
     onClick,
@@ -18,6 +21,11 @@ export default function useSwipeController({
     onChapterEndLeaved,
     disableInfinityChapter = false
 }: {
+    chapters: Chapter[],
+    currentChapterIndex: number,
+    currentPageNumber: number,
+    readerInitialized: boolean,
+    endReached: boolean,
     disableInfinityChapter: boolean,
     onPageChanged?: (chapterIdx: number, pageNumber: number) => void,
     onClick?: () => void,
@@ -28,10 +36,6 @@ export default function useSwipeController({
 }) {
     const theme = useTheme()
 
-    const chapters = useAppSelector(selectChapters)
-    const currChapterInd = useAppSelector(selectCurrentChapterIndex) 
-    const currPageNumber = useAppSelector(selectCurrentPageNumber)
-    const readerInitialized = useAppSelector(selectInitialized)
 
     // Const refs
     const playgroundRef = useRef<HTMLElement | null>(null)
@@ -53,6 +57,10 @@ export default function useSwipeController({
         hasPrevPage,
         hasNextPage
     } = useSwitchPage({
+        chapters,
+        currentChapterIndex,
+        currentPageNumber,
+        endReached,
         disableInfinityChapter
     })
 
@@ -203,11 +211,11 @@ export default function useSwipeController({
 
     useEffect(() => {
         if (readerInitialized && !progressInitialized.current) {
-            const translation = currPageNumber * -100
+            const translation = currentPageNumber * -100
             animationRef.current.setTranslation(translation)
             if (swipeableRef.current)
                 swipeableRef.current.style.transform =
-                    `translate3d(calc(${-currPageNumber} * var(--page-width)), 0, 0)`
+                    `translate3d(calc(${-currentPageNumber} * var(--page-width)), 0, 0)`
 
             progressInitialized.current = true
         }
@@ -216,11 +224,11 @@ export default function useSwipeController({
     useEffect(() => {
         if (swipeableRef.current) {
             let chaptersOffset = 0
-            for (let i = 0; i < currChapterInd; i++) {
+            for (let i = 0; i < currentChapterIndex; i++) {
                 chaptersOffset += chapters[i].pages!.length + 1
             }
             
-            const offset = chaptersOffset + currPageNumber
+            const offset = chaptersOffset + currentPageNumber
             swipeableRef.current.style.transform = `translate3d(calc(${-offset} * var(--page-width)), 0, 0)`
             swipeableRef.current.style.transition = theme.transitions.create("transform", {
                 easing: theme.transitions.easing.easeIn,

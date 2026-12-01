@@ -1,78 +1,77 @@
 "use client"
 
 import { useCallback, useEffect, useState } from "react"
-import Reader, { ReaderEventsType } from "../lib/reader"
-import PageLoader, { PageLoaderProps } from "../lib/page-loader"
-import ReadingSessionController, { ReadingSessionControllerProps } from "../lib/session-controller"
 import { useAppDispatch } from "@/lib/state/hooks"
-import { LoadNextChapterEvent, ChapterReadingFinishedEvent, ProcentChangedEvent, ProgressChangedEvent } from "../interfaces/reader"
+import { ReaderMode } from "@/features/types/reader-mode"
+import Reader, { ReaderEventsType, InitilizedEvent, ChapterLoadedEvent } from "../lib/reader"
+import PageLoader from "../lib/page-loader"
+import ReadingSessionController from "../lib/session-controller"
+import type ReaderVariantProps from "../interfaces/reader"
+import type { LoadNextChapterEvent, ChapterReadingFinishedEvent, ProgressChangedEvent } from "../interfaces/reader"
+import { addChapter, initReader, setCurrentChapterIndex, setCurrentPageNumber, setReadingProcent } from "../states/reader/slice"
+import useReadingMode from "./useReadingMode"
 
-
-export default function useReader({
-    pageLoaderProps,
-    sessionControllerProps
-}: {
-    pageLoaderProps: PageLoaderProps,
-    sessionControllerProps: ReadingSessionControllerProps
-}) {
+export default function useReader(initChapterID: number, mode: ReaderMode) {
     const dispatch = useAppDispatch()
-
     const [reader, setReader] = useState<Reader | null>(null)
-
-    const handleProgressChanged = useCallback((event: ProgressChangedEvent) => {
-        console.log("page_changed")
-        if (!reader)
-            return
-
-        const {value: {chapter, pageNumber, procent}} = event
-
-        reader.setPage(chapter.id, pageNumber, procent)
-    }, [reader])
-
-    const handleReadingChapterFinished = useCallback((event: ChapterReadingFinishedEvent) => {
-        console.log("reading_finished")
-        if (!reader)
-            return
-
-        const {value: {chapter}} = event
-
-        reader.setPage(chapter.id, chapter.pages!.length-1, 100, true)
-
-    }, [reader])
-
-    const handleLoadNextChapter = useCallback((event: LoadNextChapterEvent) => {
-        console.log("next_chapter")
-        if (!reader)
-            return
-
-        const {value: {chapter}} = event
-
-        if (chapter.next_chapter_id)
-            reader.loadChapter(chapter.next_chapter_id)
-    }, [dispatch, reader])
+    const readingMode = useReadingMode(reader)
 
     useEffect(() => {
-        if (!reader) {
-            const pageLoader = new PageLoader(pageLoaderProps)
-            const sessionController = new ReadingSessionController(sessionControllerProps)
+        setReader(null)
 
-            const reader = new Reader({
-                pageLoader: pageLoader,
-                sessionController: sessionController
-            })
+        const reader = new Reader({
+            pageLoader: new PageLoader({
+                preloadBeforeSize: 1,
+                preloadAfterSize: 2,
+                maxRetries: 3
+            }),
+            sessionController: new ReadingSessionController({})
+        })
 
+        const onInitialized = ({ value: { chapter, progress } }: InitilizedEvent) => {
+            dispatch(initReader({
+                chapter,
+                pageNumber: progress?.data.page || 0,
+                procent: progress?.data.procent || 0
+            }))
             setReader(reader)
         }
 
-        return () => {
-            reader?.destroy()
+        const onChapterLoaded = ({ value: chapter }: ChapterLoadedEvent) => {
+            dispatch(addChapter(chapter))
         }
-    }, [])
 
-    return {
-        reader,
-        handleProgressChanged,
-        handleReadingChapterFinished,
-        handleLoadNextChapter,
+        reader.addEventListener(ReaderEventsType.INITIALIZED, onInitialized)
+        reader.addEventListener(ReaderEventsType.CHAPTER_LOADED, onChapterLoaded)
+        void reader.initialize({ chapterID: initChapterID, mode })
+
+        return () => reader.destroy()
+    }, [dispatch, initChapterID, mode])
+
+    const onProgressChanged = useCallback(({ value }: ProgressChangedEvent) => {
+        const { chapter, chapterIdx, pageNumber, procent } = value
+
+        dispatch(setCurrentChapterIndex(chapterIdx))
+        dispatch(setCurrentPageNumber(pageNumber))
+        dispatch(setReadingProcent(procent))
+        reader?.setPage(chapter.id, pageNumber, procent)
+    }, [dispatch, reader])
+
+    const onChapterReadingFinished = useCallback(({ value: { chapter } }: ChapterReadingFinishedEvent) => {
+        reader?.setPage(chapter.id, chapter.pages!.length - 1, 100, true)
+    }, [reader])
+
+    const onLoadNextChapter = useCallback(({ value: { chapter } }: LoadNextChapterEvent) => {
+        if (chapter.next_chapter_id) {
+            void reader?.loadChapter(chapter.next_chapter_id)
+        }
+    }, [reader])
+
+    const variantHandlers: ReaderVariantProps = {
+        onProgressChanged,
+        onChapterReadingFinished,
+        onLoadNextChapter
     }
+
+    return { reader, readingMode, variantHandlers }
 }

@@ -7,12 +7,18 @@ export default function CreateMangaDialog({
     onClose
 }: {
     open: boolean,
-    onCreate?: (data: MangaCreateFormSchema) => void,
+    onCreate?: (data: MangaCreateFormSchema) => Promise<void>,
     onClose?: () => void
 }) {
     const methods = useCreateMangaForm()
 
     const {formState} = methods
+
+    const handleCreate = async (data: MangaCreateFormSchema) => {
+        await onCreate?.(data)
+        onClose?.()
+        methods.reset()
+    }
 
     return (
         <>
@@ -29,7 +35,7 @@ export default function CreateMangaDialog({
                 <DialogTitle>Создание тайтла</DialogTitle>
                 <DialogContent>
                     <CreateMangaForm 
-                        onCreate={onCreate}
+                        onCreate={handleCreate}
                         methods={methods}
                     />
                 </DialogContent>

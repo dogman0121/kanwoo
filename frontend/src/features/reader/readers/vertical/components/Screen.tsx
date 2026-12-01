@@ -1,83 +1,52 @@
 "use client"
 
 import { useAppSelector } from "@/lib/state/hooks"
+import { selectInitialized, selectReadingProcent } from "@/features/reader/states/reader/selectors"
 import ChapterBlock from "./ChapterBlock"
 import { Box } from "@mui/material"
 import useScrollController from "../hooks/controllers/useScrollController"
-import ReaderVariant from "../../../interfaces/reader"
-import { selectChapters } from "@/features/reader/states/reader/selectors"
 import OffsetContainer from "@/features/reader/components/ui/OffsetContainer"
 import { NavigationButtonsShadow } from "@/features/reader/components/NavigationButtons"
 import { selectOffsetEnabled } from "@/features/reader/states/reader.slice"
-import { Chapter } from "@/features/chapter/types/chapter.type"
+import type { Chapter } from "@/types/chapter"
 import useNavigationController from "@/features/reader/hooks/controllers/useNavOpen"
-import { useCallback } from "react"
 import { selectInfinityChapter } from "@/features/reader/states/reading-settings/selectors"
 
-export interface VerticalOptions extends ReaderVariant {
-
+export interface VerticalScreenProps {
+    chapters: Chapter[]
+    onProgressChanged: (chapterIdx: number, pageNumber: number, procent: number) => void
+    onLoadNextChapter: (chapter: Chapter) => void
+    onChapterEnd: (chapter: Chapter) => void
 }
 
 export default function VerticalScreen({
-    onLoadNextChapter,
+    chapters,
     onProgressChanged,
-    onChapterReadingFinished
-}: VerticalOptions) {
-    
-    const chapters = useAppSelector(selectChapters)
-
+    onLoadNextChapter,
+    onChapterEnd
+}: VerticalScreenProps) {
+    const readerInitialized = useAppSelector(selectInitialized)
+    const readingProcent = useAppSelector(selectReadingProcent)
     const infinityChapter = useAppSelector(selectInfinityChapter)
-    
-    const {open, close, toggle} = useNavigationController()
-
-    const handleProgressChanged = useCallback((chapterIdx: number, pageIdx: number, procent: number) => {
-        onProgressChanged?.({
-            value: {
-                chapter: chapters[chapterIdx],
-                chapterIdx: chapterIdx,
-                page: chapters[chapterIdx].pages![pageIdx],
-                pageNumber: pageIdx,
-                procent: procent
-            }
-        })
-    }, [chapters])
-
-    const handleChapterEnd = (chapter: Chapter) => {
-        onChapterReadingFinished?.({
-            value: {
-                chapter: chapter
-            }
-        })
-    }
-    const handleLoadNextChapter = (chapter: Chapter) => {
-        onLoadNextChapter?.({
-            value: {
-                chapter: chapter
-            }
-        })
-    }
-
-    const handleTopReached = useCallback(() => open(), [open])
-    const handleTopLeaved = useCallback(() => open(), [close])
-    const handleBottomReached = useCallback(() => open(), [open])
-    const handleBottomLeaved = useCallback(() => open(), [close])
-    const handleClick = useCallback(() => toggle(), [toggle])
-    const handleScroll = useCallback(() => close(), [close])
+    const { open, close, toggle } = useNavigationController()
 
     const {
         playgroundRef,
         chaptersRef
     } = useScrollController({
+        chapters,
+        readerInitialized,
+        readingProcent,
         disableInfinityChapter: !infinityChapter,
-        onLoadNextChapter: handleLoadNextChapter,
-        onChapterEnd: handleChapterEnd,
-        onTopReached: handleTopReached,
-        onTopLeaved: handleTopLeaved,
-        onBottomReached: handleBottomReached,
-        onBottomLeaved: handleBottomLeaved,
-        onClick: handleClick,
-        onScroll: handleScroll,
-        onProgressChanged: handleProgressChanged
+        onLoadNextChapter,
+        onChapterEnd,
+        onTopReached: open,
+        onTopLeaved: open,
+        onBottomReached: open,
+        onBottomLeaved: open,
+        onClick: toggle,
+        onScroll: close,
+        onProgressChanged
     })
 
     const offsetEnabled = useAppSelector(selectOffsetEnabled)

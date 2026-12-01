@@ -48,6 +48,7 @@ class Reader {
     defaultReadingMode?: ReadingModeEnum
     currPageNumber?: number
     currChapterID?: number
+    private destroyed = false
 
     // Внутри храним как any — снаружи всё типизировано
     private eventsHandlers: Map<
@@ -85,11 +86,14 @@ class Reader {
         mode: ReaderMode
     }) {
         const chapter = await this._fetchChapter(chapterID)
+        if (this.destroyed) return
+
         const progress = await this.sessionController.initialize({
             mode: mode,
             chapterID: chapterID,
             translationID: chapter.context.translation.id
         })
+        if (this.destroyed) return
 
         this.pageLoader.initialize({
             mode: mode,
@@ -119,6 +123,7 @@ class Reader {
 
     async loadChapter(chapterID: number) {
         const chapter = await this._fetchChapter(chapterID)
+        if (this.destroyed) return
 
         this.pageLoader?.addChapter(chapter.data.id, chapter.data.pages!)
 
@@ -164,6 +169,7 @@ class Reader {
     }
 
     destroy() {
+        this.destroyed = true;
         this.pageLoader?.destroy();
         this.eventsHandlers.clear();
     }

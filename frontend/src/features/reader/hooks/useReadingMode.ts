@@ -2,43 +2,22 @@
 
 import { ReadingModeEnum } from "@/features/translations/entities/reading-mode.enum"
 import { useAppSelector } from "@/lib/state/hooks"
-import { useEffect, useState } from "react"
 import { selectAligment } from "../states/reading-settings/selectors"
-import Reader from "../lib/reader"
+import type Reader from "../lib/reader"
 
-export default function useReadingMode(reader: Reader | null) {
+export default function useReadingMode(reader: Reader | null): ReadingModeEnum | null {
     const aligment = useAppSelector(selectAligment)
 
-    const [readingMode, setReadingMode] = useState<ReadingModeEnum | null>(null)
+    if (!reader) return null
 
-    const getReadingMode = (): ReadingModeEnum | null => {
-        if (!reader || !aligment) {
-            return null
-        }
-
-        if (aligment == "auto") {
+    switch (aligment) {
+        case "auto":
             return reader.getReadingMode()
-        }
-        else {
-            if (aligment == "horizontal")
-                return ReadingModeEnum.HORIZONTAL
-            if (aligment == "vertical")
-                return ReadingModeEnum.VERTICAL            
-        }
-
-        return null
-    }   
-
-    const resetReadingMode = () => {
-        setReadingMode(getReadingMode())
-    }
-
-    useEffect(() => {
-        setReadingMode(getReadingMode())
-    }, [aligment])
-
-    return {
-        readingMode,
-        resetReadingMode
+        case "horizontal":
+            return ReadingModeEnum.HORIZONTAL
+        case "vertical":
+            return ReadingModeEnum.VERTICAL
+        default:
+            return null
     }
 }

@@ -185,10 +185,6 @@ export default function useScrollController({
         }
     }
 
-    const handleClick = () => {
-        onClick?.()
-    }
-
     useEffect(() => {
         const chaptersOffsets: {top: number, bottom: number}[] = [];
         const pagesOffsets = new Map<number, {top: number, bottom: number}[]>()
@@ -235,12 +231,12 @@ export default function useScrollController({
     }, [chapters, readerInitialized, readingProcent, width])
 
     useEffect(() => {
-        playgroundRef.current?.addEventListener("click", handleClick)
+        const playground = playgroundRef.current
+        if (!playground || !onClick) return
 
-        return () => {
-            playgroundRef.current?.removeEventListener("click", handleClick)
-        }
-    }, [playgroundRef.current])
+        playground.addEventListener("click", onClick)
+        return () => playground.removeEventListener("click", onClick)
+    }, [onClick])
 
     useEffect(() => {
         const handleScroll = throttle((_event) => {
@@ -275,10 +271,10 @@ export default function useScrollController({
             window.removeEventListener("scroll", handleScroll)
             handleScroll.cancel()
         };
-    }, [handleClick, handleEnd, handleNav, handlePage, readerInitialized]);
+    }, [handleEnd, handleNav, handlePage, onScroll, readerInitialized]);
 
     return {
-        playgroundRef: playgroundRef,
+        playgroundRef,
         chaptersRef: chaptersElRefs
     }
 }

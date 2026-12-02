@@ -24,7 +24,8 @@ def get_chapter_handler(
     chapter_context = chapter_context_service.get(
         current_profile,
         chapter,
-        include_translation=True
+        include_translation=True,
+        include_manga=True
     )
 
     return respond(

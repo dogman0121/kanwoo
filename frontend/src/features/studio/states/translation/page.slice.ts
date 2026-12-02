@@ -1,3 +1,5 @@
+import type { ChapterCreateFormSchema } from "../../forms/CreateChapterForm";
+import type { ChapterUploadStatus } from "../../hooks/useChapterUploads";
 import { createAsyncThunk, createSlice } from "@reduxjs/toolkit";
 import { StudioTranslation } from "../../types/studio-translation.type";
 import { Entity } from "@/lib/types/Entity.type";
@@ -26,12 +28,36 @@ type RootState = {
     studio: {translation: {page: StudioTranslationState}}
 }
 
+export function serializeCreateChapter(form: ChapterCreateFormSchema, uploads: Record<string, ChapterUploadStatus>) {
+    return JSON.stringify({
+        name: form.name.trim() || null,
+        chapter: Number(form.chapter),
+        privacy_id: Number(form.privacyId),
+        extra_number: form.isExtra ? Number(form.extraNumber) : null,
+        pages: form.pages.map(page => {
+            const upload = uploads[page.uuid]
+            if (upload?.state !== "ready" || !upload.dimensions) {
+                throw new Error("Chapter page upload is incomplete")
+            }
+            const {width, height} = upload.dimensions
+            return {uuid: page.uuid, width, height}
+        }),
+    })
+}
+
 export const createChapter = createAsyncThunk(
     "studioTranslation/createChapterStatus",
-    async (data: {translationId: number, body: string, idempotencyKey: string}, thunkAPI) => {
-        const {translationId, body, idempotencyKey} = data
+    async (data: {
+        translationId: number,
+        form: ChapterCreateFormSchema,
+        uploads: Record<string, ChapterUploadStatus>,
+        getIdempotencyKey: (body: string) => string,
+    }, thunkAPI) => {
+        const {translationId, form, uploads, getIdempotencyKey} = data
 
         try {
+            const body = serializeCreateChapter(form, uploads)
+            const idempotencyKey = getIdempotencyKey(body)
             const response = await studioClientAPI.createChapter(translationId, body, idempotencyKey)
 
             thunkAPI.dispatch(openSnackbar({type: 'success', message: "Глава добавлена успешно"}))

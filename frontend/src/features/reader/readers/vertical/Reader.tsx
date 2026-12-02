@@ -12,8 +12,19 @@ export default function VerticalReader(props: ReaderVariantProps) {
 
     return (
         <ReaderComposer
+            progressBarDisabled={!props.pageNumbers}
             progressBar={<VerticalProgressBar />}
-            screen={<VerticalScreen chapters={chapters} {...screenHandlers} />}
+            screen={
+                <VerticalScreen
+                    chapters={chapters}
+                    infinityChapter={props.infinityChapter}
+                    autoScrollEnabled={props.autoScrollEnabled}
+                    autoScrollRunning={props.autoScrollRunning}
+                    autoScrollSpeed={props.autoScrollSpeed}
+                    onAutoScrollEnd={props.onAutoScrollEnd}
+                    {...screenHandlers}
+                />
+            }
         />
     )
 }

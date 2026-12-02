@@ -13,6 +13,7 @@ from kanwoo.chapter.entity import ChapterPagesOptimizationStatus
 from kanwoo.chapter.models import Chapter, ChapterPage, OptimizedPage, Page
 from kanwoo.chapter.tasks import optimize_chapter_pages
 from kanwoo.entities import File
+from kanwoo.file_storage import CHAPTER_OBJECT_PREFIX
 from kanwoo.manga.models import Manga
 from kanwoo.models import FileModel, Privacy
 from kanwoo.translation.models import Translation
@@ -47,7 +48,7 @@ def test_create_uploaded_chapter_and_replay(
     storage.get_upload_url.side_effect = lambda key, **_: f"https://storage.example/upload/{key}"
     storage.get_url.side_effect = lambda key: f"https://storage.example/read/{key}"
     storage.exists.return_value = False
-    app.container.object_storage.override(storage)
+    app.container.file_storage.override(storage)
 
     headers = {"X-CSRF-TOKEN": csrf_access_token, "Idempotency-Key": str(uuid4())}
     tokens = [str(uuid4()), str(uuid4())]
@@ -63,7 +64,7 @@ def test_create_uploaded_chapter_and_replay(
     assert urls.json["data"] == [
         {
             "uuid": token,
-            "presigned_url": f"https://storage.example/upload/chapters/{token}",
+            "presigned_url": f"https://storage.example/upload/{CHAPTER_OBJECT_PREFIX}{token}",
         }
         for token in tokens
     ]
@@ -257,7 +258,7 @@ def test_create_uploaded_chapter_and_replay(
     assert [page["uuid"] for page in saved.json["data"]["pages"]] == [tokens[0], new_token]
     assert authorized_client.put(studio_url, json=update, headers=update_headers).json == saved.json
     enqueue.assert_called_once_with(chapter_id)
-    storage.exists.assert_called_once_with(f"chapters/{new_token}")
+    storage.exists.assert_called_once_with(f"{CHAPTER_OBJECT_PREFIX}{new_token}")
     pending = authorized_client.get(public_url).json["data"]
     assert [page["uuid"] for page in pending["pages"]] == [tokens[0], new_token]
     assert pending["pages_count"] == 2
@@ -292,7 +293,7 @@ def test_create_uploaded_chapter_and_replay(
         optimize_chapter_pages(chapter_id)
     storage.save.side_effect = None
 
-    storage.read.assert_called_once_with(f"chapters/{new_token}")
+    storage.read.assert_called_once_with(f"{CHAPTER_OBJECT_PREFIX}{new_token}")
     assert storage.save.call_count == 2
     storage.exists.assert_not_called()
     enqueue.assert_not_called()
@@ -360,7 +361,7 @@ def test_studio_updates_only_chapter_pages_without_object_storage(
         db.session.commit()
         chapter_id = chapter.id
 
-    app.container.object_storage.override(None)
+    app.container.file_storage.override(None)
     url = f"/v1/studio/chapters/{chapter_id}"
     before = authorized_client.get(url)
     assert before.status_code == 200

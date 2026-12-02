@@ -31,7 +31,7 @@ export class ApiError extends Error {
     code: string
     detail: Record<string, string[]>
 
-    constructor(code: string, detail: Record<string, string[]>) {
+    constructor(code: string, detail: Record<string, string[]>, readonly status?: number) {
         super(`ApiError! Error code: ${code}.`);
         this.name = "ApiError"
         this.code = code

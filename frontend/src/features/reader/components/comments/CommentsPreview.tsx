@@ -9,7 +9,7 @@ import CommentsList from "./CommentsList";
 import { MouseEvent, Suspense, useEffect, useRef, useState } from "react";
 import { Chapter } from "@/types/chapter";
 import PreviewComment from "@/features/comment/components/PreviewComment";
-import { setCommentsPanelOpen } from "../../states/reader.slice";
+import { setCommentsPanelOpen } from "../../states/ui/slice";
 import { addBlock, fetchComments, fetchCommentsPreview, selectCommentsBlockById } from "../../states/comments/slice";
 
 export interface CommentsPreviewProps {

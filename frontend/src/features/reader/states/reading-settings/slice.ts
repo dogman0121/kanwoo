@@ -1,5 +1,5 @@
-import { createSlice } from "@reduxjs/toolkit";
-import { initialState, ReadingSettings, ReadingSettingsState } from "./state";
+import { createSlice, PayloadAction } from "@reduxjs/toolkit";
+import { AUTO_SCROLL_MAX_SPEED, AUTO_SCROLL_MIN_SPEED, initialState, ReadingSettings } from "./state";
 
 // function getReadingSettings() {
 //     if (typeof window !== 'undefined') {
@@ -39,12 +39,25 @@ export const readingSettingsSlice = createSlice({
             state.settings.infinityChapter = action.payload
             saveReadingSettings(state.settings)
         },
+        setAutoScrollSpeed: (state, action: PayloadAction<number>) => {
+            if (!Number.isFinite(action.payload)) return
+
+            state.settings.autoScrollSpeed = Math.min(AUTO_SCROLL_MAX_SPEED, Math.max(AUTO_SCROLL_MIN_SPEED, action.payload))
+            saveReadingSettings(state.settings)
+        },
         loadSettings: (state) => {
             try {
                 const readingSettingsJson = localStorage.getItem("reading_settings")
 
                 if (readingSettingsJson) {
-                    state.settings = JSON.parse(readingSettingsJson) as ReadingSettings
+                    const saved = JSON.parse(readingSettingsJson) as Partial<ReadingSettings>
+
+                    state.settings = { ...initialState.settings, ...saved }
+                    
+                    const speed = state.settings.autoScrollSpeed
+                    if (!Number.isFinite(speed) || speed < AUTO_SCROLL_MIN_SPEED || speed > AUTO_SCROLL_MAX_SPEED) {
+                        state.settings.autoScrollSpeed = initialState.settings.autoScrollSpeed
+                    }
                 }
                 
                 state.isHydrated = true
@@ -62,6 +75,7 @@ export const {
     setAutoSave,
     setInfinityChapter,
     setPageNumbers,
+    setAutoScrollSpeed,
     loadSettings
 } = readingSettingsSlice.actions
 

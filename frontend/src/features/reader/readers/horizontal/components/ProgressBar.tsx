@@ -1,17 +1,14 @@
 "use client"
 
 import { useAppSelector } from "@/lib/state/hooks";
-import { Box, Chip, useTheme } from "@mui/material";
-import { selectPageNumber } from "../../../states/reading-settings/selectors";
+import { Chip } from "@mui/material";
 import { selectCurrentChapter, selectCurrentPageNumber } from "../../../states/reader/selectors";
 
 export default function HorizontalProgressBar() {
-    const enabled = useAppSelector(selectPageNumber)
-
     const currentChapter = useAppSelector(selectCurrentChapter)
     const currPageNumber = useAppSelector(selectCurrentPageNumber)
 
-    if (!enabled || !currentChapter) return
+    if (!currentChapter) return
 
     return (
         <Chip

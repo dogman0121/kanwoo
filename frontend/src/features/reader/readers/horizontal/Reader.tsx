@@ -12,8 +12,18 @@ export default function HorizontalReader(props: ReaderVariantProps) {
 
     return (
         <ReaderComposer
+            progressBarDisabled={!props.pageNumbers}
             progressBar={<HorizontalProgressBar />}
-            screen={<HorizontalScreen chapters={chapters} {...screenHandlers} />}
+            screen={
+                <HorizontalScreen
+                    chapters={chapters}
+                    infinityChapter={props.infinityChapter}
+                    autoScrollRunning={props.autoScrollRunning}
+                    autoScrollSpeed={props.autoScrollSpeed}
+                    onAutoScrollEnd={props.onAutoScrollEnd}
+                    {...screenHandlers}
+                />
+            }
         />
     )
 }

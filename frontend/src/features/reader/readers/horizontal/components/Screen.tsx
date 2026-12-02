@@ -6,8 +6,8 @@ import ReaderPage, { ReaderPageProps } from "../../../components/ReaderPage"
 import useSwipeController from "@/features/reader/readers/horizontal/hooks/controllers/useSwipeController"
 import ChapterFooter from "./ChapterFooter"
 import OffsetContainer from "@/features/reader/components/ui/OffsetContainer"
-import { selectEndOfChapterReached, selectOffsetEnabled, setEndOfChapterReached } from "@/features/reader/states/reader.slice"
-import { selectInfinityChapter } from "@/features/reader/states/reading-settings/selectors"
+import { selectEndOfChapterReached, selectOffsetEnabled, setEndOfChapterReached } from "@/features/reader/states/ui/slice"
+import type { ReaderAutoScrollProps } from "@/features/reader/interfaces/reader"
 import useNavigationController from "@/features/reader/hooks/controllers/useNavOpen"
 import { useCallback } from "react"
 import { selectCurrentChapterIndex, selectCurrentPageNumber, selectInitialized } from "@/features/reader/states/reader/selectors"
@@ -102,8 +102,9 @@ const HorizontalReaderContainer = styled(OffsetContainer)(({theme}) => ({
     ]
 }))
 
-export interface HorizontalScreenProps {
+export interface HorizontalScreenProps extends ReaderAutoScrollProps {
     chapters: Chapter[]
+    infinityChapter: boolean
     onPageChanged: (chapterIdx: number, pageNumber: number) => void
     onLoadNextChapter: (chapter: Chapter) => void
     onChapterFinished: (chapter: Chapter) => void
@@ -111,6 +112,10 @@ export interface HorizontalScreenProps {
 
 export default function HorizontalScreen({
     chapters,
+    infinityChapter,
+    autoScrollRunning,
+    autoScrollSpeed,
+    onAutoScrollEnd,
     onPageChanged,
     onLoadNextChapter,
     onChapterFinished
@@ -120,13 +125,13 @@ export default function HorizontalScreen({
     const currentPageNumber = useAppSelector(selectCurrentPageNumber)
     const readerInitialized = useAppSelector(selectInitialized)
     const endReached = useAppSelector(selectEndOfChapterReached)
-    const infinityChapter = useAppSelector(selectInfinityChapter)
     const { open, close, toggle } = useNavigationController()
 
     const handleChapterEndEntered = useCallback(() => {
         dispatch(setEndOfChapterReached(true))
+        onAutoScrollEnd()
         open()
-    }, [open, dispatch])
+    }, [open, dispatch, onAutoScrollEnd])
     const handleChapterEndLeaved = useCallback(() => {
         dispatch(setEndOfChapterReached(false))
         close()
@@ -141,6 +146,9 @@ export default function HorizontalScreen({
         currentPageNumber,
         readerInitialized,
         endReached,
+        autoScrollRunning,
+        autoScrollSpeed,
+        onAutoScrollEnd,
         disableInfinityChapter: !infinityChapter,
         onPageChanged,
         onLoadNextChapter,

@@ -3,10 +3,11 @@ import { Box, useTheme } from "@mui/material";
 import React from "react";
 import useOffsetEnabled from "../hooks/useOffsetEnabled";
 import { useAppSelector } from "@/lib/state/hooks";
-import { selectEndOfChapterReached, selectNavOpen } from "../states/reader.slice";
+import { selectEndOfChapterReached, selectNavOpen } from "../states/ui/slice";
 
 export interface ReaderComposerProps {
     progressBar?: React.ReactElement
+    progressBarDisabled: boolean
     screen?: React.ReactElement
 }
 
@@ -47,13 +48,14 @@ function ProgressBarWrapper({
 
 export default function ReaderComposer({
     progressBar,
+    progressBarDisabled,
     screen
 }: ReaderComposerProps) {
     const { offsetEnabled } = useOffsetEnabled()
 
     return (
         <Box>
-            {progressBar && (
+            {!progressBarDisabled && progressBar && (
                 <ProgressBarWrapper
                     offsetEnabled={offsetEnabled}
                 >

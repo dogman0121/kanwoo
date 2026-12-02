@@ -1,8 +1,7 @@
 import { Button, Dialog, DialogActions, DialogContent, DialogTitle } from "@mui/material"
 import { useWatch } from "react-hook-form"
 import CreateChapterForm, { ChapterCreateFormSchema, useCreateForm } from "../forms/CreateChapterForm"
-import type { ChapterCreateSubmission } from "../forms/convertFormDataIntoJSON"
-import { useChapterUploads } from "../forms/useChapterUploads"
+import { useChapterUploads, type ChapterUploadStatus } from "../hooks/useChapterUploads"
 
 export default function CreateChapterDialog({
     open,
@@ -12,7 +11,7 @@ export default function CreateChapterDialog({
 }: {
     open: boolean,
     translationID: number,
-    onSubmit: (data: ChapterCreateSubmission) => Promise<void>,
+    onSubmit: (form: ChapterCreateFormSchema, uploads: Record<string, ChapterUploadStatus>) => Promise<boolean>,
     onClose: () => void,
 }) {
     const methods = useCreateForm({translationID})
@@ -22,21 +21,9 @@ export default function CreateChapterDialog({
 
     const uploads = useChapterUploads(pages)
 
-    const submit = async (data: ChapterCreateFormSchema) => {
-        if (!uploads.ready) return
-
-        const pages = data.pages.flatMap(page => {
-            const dimensions = uploads.statuses[page.uuid]?.dimensions
-            return dimensions ? [{uuid: page.uuid, ...dimensions}] : []
-        })
-
-        if (pages.length !== data.pages.length) return
-
-        try {
-            await onSubmit({...data, pages})
-        } catch {
-            // The request reports its error through the app snackbar.
-        }
+    const submit = (data: ChapterCreateFormSchema) => {
+        if (!uploads.ready) return Promise.resolve(false)
+        return onSubmit(data, uploads.statuses)
     }
 
     return (

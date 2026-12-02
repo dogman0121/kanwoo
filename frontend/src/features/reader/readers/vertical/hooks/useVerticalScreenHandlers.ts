@@ -1,12 +1,12 @@
 import type { Chapter } from "@/types/chapter"
 import { useCallback } from "react"
-import type ReaderVariantProps from "../../../interfaces/reader"
+import type { ReaderVariantHandlers } from "../../../interfaces/reader"
 import type { VerticalScreenProps } from "../components/Screen"
 
 export default function useVerticalScreenHandlers(
     chapters: Chapter[],
-    { onProgressChanged, onLoadNextChapter, onChapterReadingFinished }: ReaderVariantProps
-): Omit<VerticalScreenProps, "chapters"> {
+    { onProgressChanged, onLoadNextChapter, onChapterReadingFinished }: ReaderVariantHandlers
+): Pick<VerticalScreenProps, "onProgressChanged" | "onLoadNextChapter" | "onChapterEnd"> {
     const handleProgress = useCallback((chapterIdx: number, pageNumber: number, procent: number) => {
         const chapter = chapters[chapterIdx]
         const page = chapter?.pages?.[pageNumber]

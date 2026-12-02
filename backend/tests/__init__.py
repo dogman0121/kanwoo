@@ -32,4 +32,10 @@ class TestConfig:
 
     CDN_URL = 'http://localhost:5000/static/'
 
+    S3_BUCKET_NAME = "kanwoo-test"
+    S3_ENDPOINT_URL = "http://127.0.0.1:9000"
+    S3_ACCESS_KEY_ID = "test"
+    S3_ACCESS_SECRET_KEY = "test"
+    S3_REGION_NAME = "us-east-1"
+
     SERVER_DOMAIN = 'localhost'

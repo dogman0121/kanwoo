@@ -1,1 +1,4 @@
 export const MAX_CHAPTER_WIDTH = 640
+
+export const AUTO_SCROLL_PIXELS_PER_SECOND = 80
+export const AUTO_SCROLL_PAGE_INTERVAL_MS = 5000

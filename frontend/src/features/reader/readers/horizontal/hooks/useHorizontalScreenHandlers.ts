@@ -1,12 +1,12 @@
 import type { Chapter } from "@/types/chapter"
 import { useCallback } from "react"
-import type ReaderVariantProps from "../../../interfaces/reader"
+import type { ReaderVariantHandlers } from "../../../interfaces/reader"
 import type { HorizontalScreenProps } from "../components/Screen"
 
 export default function useHorizontalScreenHandlers(
     chapters: Chapter[],
-    { onProgressChanged, onLoadNextChapter, onChapterReadingFinished }: ReaderVariantProps
-): Omit<HorizontalScreenProps, "chapters"> {
+    { onProgressChanged, onLoadNextChapter, onChapterReadingFinished }: ReaderVariantHandlers
+): Pick<HorizontalScreenProps, "onPageChanged" | "onLoadNextChapter" | "onChapterFinished"> {
     const handleProgress = useCallback((chapterIdx: number, pageNumber: number) => {
         const chapter = chapters[chapterIdx]
         const pages = chapter?.pages

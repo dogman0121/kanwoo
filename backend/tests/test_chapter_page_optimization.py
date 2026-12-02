@@ -15,6 +15,7 @@ from kanwoo.chapter.services import ChapterPagesOptimizationService
 from kanwoo.chapter.tasks import make_optimize_chapter_pages_tasks, optimize_chapter_pages
 from kanwoo.containers import AppContainer
 from kanwoo.entities import File
+from kanwoo.file_storage import CHAPTER_OBJECT_PREFIX
 from kanwoo.image import ImageServiceFactory
 from kanwoo.models import FileModel
 from kanwoo.unit_of_work import UnitOfWork
@@ -55,7 +56,7 @@ def test_optimize_page(source_size, expected_heights):
         file, key = saved.args
         assert key == part.path
         assert UUID(part.uuid).version == 4
-        assert key == f"chapters/optimized/{part.uuid}"
+        assert key == f"{CHAPTER_OBJECT_PREFIX}{part.uuid}"
         assert file.content_type == "image/webp"
         assert part.file.mimetype == "image/webp"
         assert part.file.file_size == len(file.bytes)
@@ -216,7 +217,7 @@ def test_task_persists_page_parts_after_retry(app, profile_id):
     storage.read.return_value = source_file
     storage.save.side_effect = [None, None, OSError("storage unavailable")]
 
-    with app.container.object_storage.override(storage):
+    with app.container.file_storage.override(storage):
         with pytest.raises(OSError, match="storage unavailable"):
             optimize_chapter_pages(chapter_id)
 

@@ -3,13 +3,12 @@ import PrivacySelect, { Privacy } from "@/components/PrivacySelect"
 import type { EditFile } from "@/components/edit/MultipleFilesInput"
 import { useAppDispatch } from "@/lib/state/hooks"
 import { fetchChapterCreateForm } from "../states/translation/chapters.slice"
-import type { useChapterUploads } from "./useChapterUploads"
+import type { useChapterUploads } from "../hooks/useChapterUploads"
 import { Box, Checkbox } from "@mui/material"
 import EditInput from "@/components/edit/Input"
 import EditLabel from "@/components/edit/Label"
 import EditCaption from "@/components/edit/Caption"
 import ChapterPagesInput from "./inputs/ChapterPagesInput"
-import { ChapterCreateSubmission } from "./convertFormDataIntoJSON"
 
 
 export function getDefaultValues() {
@@ -30,16 +29,6 @@ export type ChapterCreateFormSchema = {
     extraNumber: number,
     pages: EditFile[],
     privacyId: Privacy,
-}
-
-export function convertFormDataIntoJSON(data: ChapterCreateFormSchema) {
-    return JSON.stringify({
-        name: data.name.trim() || null,
-        chapter: Number(data.chapter),
-        privacy_id: Number(data.privacyId),
-        extra_number: data.isExtra ? Number(data.extraNumber) : null,
-        pages: data.pages,
-    })
 }
 
 export function useCreateForm({
@@ -76,14 +65,14 @@ export default function CreateChapterForm({
     methods,
     uploads,
 }: {
-    onSubmit: (data: ChapterCreateFormSchema) => Promise<void>
+    onSubmit: (data: ChapterCreateFormSchema) => Promise<boolean>
     methods: UseFormReturn<ChapterCreateFormSchema>
     uploads: ReturnType<typeof useChapterUploads>
 }) {
     const {control} = methods
 
     const onSubmitWrapper = async (data: ChapterCreateFormSchema) => {
-        await onSubmit?.(data)
+        if (!(await onSubmit(data))) return
 
         const {defaultValues} = methods.formState
         const currentChapterNumber = Number(data.chapter ?? 0);

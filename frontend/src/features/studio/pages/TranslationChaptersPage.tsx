@@ -16,7 +16,8 @@ import { fetchChapters, selectChapters } from "../states/translation/chapters.sl
 import { Entity } from "@/lib/types/Entity.type";
 import { routes, toHref } from "@/constants/routes/main.routes";
 import Link from "next/link";
-import { convertFormDataIntoJSON, type ChapterCreateSubmission } from "../forms/convertFormDataIntoJSON";
+import type { ChapterUploadStatus } from "../hooks/useChapterUploads";
+import type { ChapterCreateFormSchema } from "../forms/CreateChapterForm";
 
 const gridSizes: number[]  = [
     3,
@@ -129,16 +130,19 @@ export default function TranslationChaptersPage() {
     const createChapterDialogOpen = useAppSelector(selectCreateChapterDialogOpen)
     const {getKey, reset} = useIdempotency()
 
-    const handleCreateChapter = async (data: ChapterCreateSubmission) => {
-        if (!translation) return
+    const handleCreateChapter = async (form: ChapterCreateFormSchema, uploads: Record<string, ChapterUploadStatus>) => {
+        if (!translation) return false
 
-        const body = convertFormDataIntoJSON(data)
-        await dispatch(createChapter({
+        const result = await dispatch(createChapter({
             translationId: translation.id,
-            body,
-            idempotencyKey: getKey(body),
-        })).unwrap()
+            form,
+            uploads,
+            getIdempotencyKey: getKey,
+        }))
+        if (!createChapter.fulfilled.match(result)) return false
+
         reset()
+        return true
     }
 
     const handleCloseCreateChapter = () => {

@@ -8,16 +8,19 @@ import ReportRoundedIcon from "@mui/icons-material/ReportRounded"
 import ReplyRoundedIcon from "@mui/icons-material/ReplyRounded"
 import CloseRoundedIcon from "@mui/icons-material/CloseRounded"
 import CachedRoundedIcon from '@mui/icons-material/CachedRounded';
+import SpeedRoundedIcon from '@mui/icons-material/SpeedRounded';
+import Slider from "@mui/material/Slider";
 import { openReportDialog, openShareBackdrop } from "@/features/global/states/app/slice";
 import { selectReadingSettings } from "../../states/reading-settings/selectors";
 import { selectCurrentChapter } from "../../states/reader/selectors";
-import { setAligment, setAutoSave, setInfinityChapter, setPageNumbers } from "../../states/reading-settings/slice";
+import { setAligment, setAutoSave, setAutoScrollSpeed, setInfinityChapter, setPageNumbers } from "../../states/reading-settings/slice";
 import { routes, toHref } from "@/constants/routes/main.routes";
 import HorizontalPreview from "./HorizontalPreview";
 import VerticalPreview from "./VerticalPreview";
 import { COMMENTS_DRAWER_WIDTH } from "@/constants/chapter-page";
 import useOffsetEnabled from "../../hooks/useOffsetEnabled";
 import useHorizontalCenter from "../../hooks/useHorizontalCenter";
+import { AUTO_SCROLL_MAX_SPEED, AUTO_SCROLL_MIN_SPEED, AUTO_SCROLL_SPEED_STEP } from "../../states/reading-settings/state";
 
 function BackdropBody({sx, ...props}: PaperProps) {
     return (
@@ -219,7 +222,7 @@ export default function ReadingSettings({open, onClose}: AppBackdropProps) {
                             </SwitchSetting>
                             <SwitchSetting>
                                 <Typography>
-                                    Показывать номера страниц
+                                    Показывать прогресс
                                 </Typography>
                                 <Switch 
                                     checked={settings.pageNumbers}
@@ -239,6 +242,24 @@ export default function ReadingSettings({open, onClose}: AppBackdropProps) {
                                     }}
                                 />
                             </SwitchSetting>
+                            <Box>
+                                <Box sx={{ display: "flex", alignItems: "center", gap: 1 }}>
+                                    <SpeedRoundedIcon />
+                                    <Typography id="reader-auto-scroll-speed">Скорость автопрокрутки</Typography>
+                                    <Typography sx={{ ml: "auto" }}>{settings.autoScrollSpeed}×</Typography>
+                                </Box>
+                                <Slider
+                                    aria-labelledby="reader-auto-scroll-speed"
+                                    min={AUTO_SCROLL_MIN_SPEED}
+                                    max={AUTO_SCROLL_MAX_SPEED}
+                                    step={AUTO_SCROLL_SPEED_STEP}
+                                    value={settings.autoScrollSpeed}
+                                    getAriaValueText={(value) => `${value}×`}
+                                    onChange={(_, value) => {
+                                        if (typeof value === "number") dispatch(setAutoScrollSpeed(value))
+                                    }}
+                                />
+                            </Box>
                         </Box>
                         <IconButton
                             sx={{

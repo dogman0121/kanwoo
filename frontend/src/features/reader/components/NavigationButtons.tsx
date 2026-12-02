@@ -4,6 +4,9 @@ import { Box, IconButton, IconButtonProps, SvgIcon, useTheme } from "@mui/materi
 import ArrowBackIosRounded from "@mui/icons-material/ArrowBackIosRounded"
 import ArrowForwardIosRounded from "@mui/icons-material/ArrowForwardIosRounded"
 import useHorizontalCenter from "../hooks/useHorizontalCenter";
+import MenuRoundedIcon from '@mui/icons-material/MenuRounded';
+import PlayArrowRoundedIcon from '@mui/icons-material/PlayArrowRounded';
+import PauseRoundedIcon from '@mui/icons-material/PauseRounded';
 
 
 export function NavigationButtonsShadow() {
@@ -49,6 +52,10 @@ export interface NavigationButtonsProps {
     onPreviousChapter: () => void
     onNextChapter: () => void
     onToggleComments: () => void
+    onToggleChapters: () => void
+    onToggleAutoScroll: () => void
+    autoScrollEnabled: boolean
+    autoScrollAvailable: boolean
 }
 
 export default function NavigationButtons({
@@ -57,7 +64,11 @@ export default function NavigationButtons({
     hasNextChapter,
     onPreviousChapter,
     onNextChapter,
-    onToggleComments
+    onToggleComments,
+    onToggleChapters,
+    onToggleAutoScroll,
+    autoScrollEnabled,
+    autoScrollAvailable
 }: NavigationButtonsProps) {
     const theme = useTheme()
     const leftStyle = useHorizontalCenter()
@@ -77,7 +88,7 @@ export default function NavigationButtons({
                     visibility: open ? "visible" : "hidden",
                 
                     flexDirection: "row",
-                    gap: 4,
+                    gap: { xs: 1, sm: 4 },
                     transition: theme.transitions.create('margin', {
                         easing: theme.transitions.easing.easeOut,
                         duration: theme.transitions.duration.enteringScreen,
@@ -87,12 +98,17 @@ export default function NavigationButtons({
                 }}
             >
                 <NavigationButton
+                    aria-label="Предыдущая глава"
                     disabled={!hasPreviousChapter}
                     onClick={onPreviousChapter}
                 >
                     <ArrowBackIosRounded />
                 </NavigationButton>
+                <NavigationButton aria-label="Список глав" onClick={onToggleChapters}>
+                    <MenuRoundedIcon />
+                </NavigationButton>
                 <NavigationButton
+                    aria-label="Комментарии"
                     onClick={onToggleComments}
                 >
                     <SvgIcon>
@@ -102,6 +118,15 @@ export default function NavigationButtons({
                     </SvgIcon>
                 </NavigationButton>
                 <NavigationButton
+                    aria-label="Автопрокрутка"
+                    aria-pressed={autoScrollEnabled}
+                    disabled={!autoScrollAvailable}
+                    onClick={onToggleAutoScroll}
+                >
+                    {autoScrollEnabled ? <PauseRoundedIcon /> : <PlayArrowRoundedIcon />}
+                </NavigationButton>
+                <NavigationButton
+                    aria-label="Следующая глава"
                     disabled={!hasNextChapter}
                     onClick={onNextChapter}
                 >

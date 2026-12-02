@@ -1,6 +1,6 @@
 import { Controller, useForm, UseFormReturn, useWatch } from "react-hook-form"
 import PrivacySelect, { Privacy } from "@/components/PrivacySelect"
-import type { useChapterUploads } from "./useChapterUploads"
+import type { useChapterUploads } from "../hooks/useChapterUploads"
 import { useEffect } from "react"
 import { Chapter } from "@/features/chapter/types/chapter.type"
 import { Box, Checkbox } from "@mui/material"

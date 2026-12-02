@@ -3,24 +3,21 @@
 import CommentsPanel from "@/features/comment/components/CommentsPanel";
 import { useAppDispatch, useAppSelector } from "@/lib/state/hooks";
 import { fetchComments, selectCommentsBlockById, sendComment } from "../../states/comments/slice";
-import { selectCommentsPanelOpen, setCommentsPanelOpen } from "../../states/reader.slice";
-import { selectCurrentChapter } from "../../states/reader/selectors";
 
-export default function ReaderCommentsPanel() {
+interface ReaderCommentsPanelProps {
+    chapterId: number | undefined
+    open: boolean
+    onClose: () => void
+}
+
+export default function ReaderCommentsPanel({ chapterId, open, onClose }: ReaderCommentsPanelProps) {
     const dispatch = useAppDispatch()
 
-    const currChapter = useAppSelector(selectCurrentChapter)
-    const commentsPanelOpen = useAppSelector(selectCommentsPanelOpen)
-
     const commentsBlock = useAppSelector(state => {
-        if (!currChapter) return null
+        if (chapterId == null) return null
 
-        return selectCommentsBlockById(state, currChapter.id)
+        return selectCommentsBlockById(state, chapterId)
     })
-
-    const handleCloseComments = () => {
-        dispatch(setCommentsPanelOpen(false))
-    } 
 
     const handleLoadComments = () => {
         if (commentsBlock)
@@ -35,8 +32,8 @@ export default function ReaderCommentsPanel() {
 
     return (
         <CommentsPanel 
-            open={commentsPanelOpen}
-            onClose={handleCloseComments}
+            open={open}
+            onClose={onClose}
             commentsIds={commentsBlock?.commentsIds || []}
             hasMore={commentsBlock?.hasMore || false}
             onLoad={handleLoadComments}

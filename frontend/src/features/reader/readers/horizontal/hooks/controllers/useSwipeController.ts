@@ -1,11 +1,13 @@
 "use client"
 
+import { AUTO_SCROLL_PAGE_INTERVAL_MS } from "@/constants/reader"
 import { useCallback, useEffect, useRef } from "react"
 import useSwitchPage from "./useSwitchPage"
 import { SwipeAnimation } from "../../animations/swipeAnimation"
 import useScreenWidth from "../../../../hooks/useScreenWidth"
 import { useTheme } from "@mui/material"
 import { Chapter } from "@/features/chapter/types/chapter.type"
+import type { ReaderAutoScrollProps } from "@/features/reader/interfaces/reader"
 
 export default function useSwipeController({
     chapters,
@@ -13,6 +15,9 @@ export default function useSwipeController({
     currentPageNumber,
     readerInitialized,
     endReached,
+    autoScrollRunning,
+    autoScrollSpeed,
+    onAutoScrollEnd,
     onPageChanged,
     onLoadNextChapter,
     onClick,
@@ -20,7 +25,7 @@ export default function useSwipeController({
     onChapterEndEntered,
     onChapterEndLeaved,
     disableInfinityChapter = false
-}: {
+}: ReaderAutoScrollProps & {
     chapters: Chapter[],
     currentChapterIndex: number,
     currentPageNumber: number,
@@ -152,7 +157,38 @@ export default function useSwipeController({
         }
 
         return false
-    }, [getNextPage, getPrevPage, onPageChanged, onChapterEndEntered, onChapterEndLeaved, onLoadNextChapter])
+    }, [getNextPage, getPrevPage, disableInfinityChapter, onPageChanged, onChapterEndEntered, onChapterEndLeaved, onChapterFinished, onLoadNextChapter])
+
+    const advancePage = useCallback((disableTransition?: boolean) => {
+        if (!switchPage("next")) return false
+
+        const translation = animationRef.current.getTranslation() - 100
+        finishTranslation(translation, disableTransition)
+        animationRef.current.setTranslation(translation)
+        return true
+    }, [switchPage, finishTranslation])
+
+    const advancePageRef = useRef(advancePage)
+    useEffect(() => {
+        advancePageRef.current = advancePage
+    }, [advancePage])
+
+    useEffect(() => {
+        if (!autoScrollRunning || !readerInitialized || !chapters[currentChapterIndex]?.pages?.length) return
+        if (endReached) {
+            onAutoScrollEnd()
+            return
+        }
+
+        const timer = window.setInterval(() => {
+            if (animationMutexRef.current) return
+
+            animationMutexRef.current = true
+            if (!advancePageRef.current()) animationMutexRef.current = false
+        }, AUTO_SCROLL_PAGE_INTERVAL_MS / autoScrollSpeed)
+
+        return () => window.clearInterval(timer)
+    }, [autoScrollRunning, autoScrollSpeed, chapters, currentChapterIndex, currentPageNumber, endReached, readerInitialized, onAutoScrollEnd])
 
     const handleClick = useCallback((event: PointerEvent) => {
         if (!playgroundRef.current) return
@@ -171,16 +207,12 @@ export default function useSwipeController({
             }
         } else if (event.clientX > rightBorder) {
             // console.log("click next")
-            if (switchPage("next")) {
-                const newTranslation = animationRef.current.getTranslation() - 100
-                finishTranslation(newTranslation, true)
-                animationRef.current.setTranslation(newTranslation)
-            }
+            advancePage(true)
         } else {
             //console.log("click mid")
             onClick?.()
         }
-    }, [switchPage, finishTranslation])
+    }, [switchPage, finishTranslation, advancePage, onClick])
 
     const handlePointerUp = useCallback((event: PointerEvent) => {
         moveLockRef.current = true

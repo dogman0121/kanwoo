@@ -1,8 +1,26 @@
 import { Metadata } from "next"
 import { notFound } from "next/navigation"
 import { chapterServerApi } from "@/features/chapter/api/server.api"
-import Adapter from "./PPage"
+import { ApiError, SuccessResponse } from "@/lib/fetch/api-response.types"
 import PPage from "./PPage"
+import ChapterPage from "@/features/chapter/pages/ChapterPage"
+import { Entity } from "@/lib/types/Entity.type"
+
+function getChapterID(id: string) {
+    const chapterID = Number(id)
+    if (!/^\d+$/.test(id) || !Number.isSafeInteger(chapterID) || chapterID < 1) 
+        notFound()
+    return chapterID
+}
+
+async function loadChapterData<T>(load: () => Promise<T>): Promise<T> {
+    try {
+        return await load()
+    } catch (error) {
+        if (error instanceof ApiError && error.status === 404) notFound()
+        throw error
+    }
+}
 
 export async function generateMetadata({ 
     params 
@@ -11,9 +29,11 @@ export async function generateMetadata({
 }): Promise<Metadata>  {
     const {id} = await params;
 
-    const chapterID = parseInt(id)
+    const chapterID = getChapterID(id)
 
-    const {data: metadata} = await chapterServerApi.getChapterMetadata(chapterID)
+    const {data: metadata} = await loadChapterData(
+        () => chapterServerApi.getChapterMetadata(chapterID)
+    )
 
     return {
         title: metadata.title,
@@ -31,15 +51,15 @@ export default async function Page({
 }) {
     const { id } = await params;
 
-    try {
-        const chapterID = parseInt(id)
+    const chapterID = getChapterID(id)
+    const chapter = await loadChapterData(
+        () => chapterServerApi.getChapter(chapterID)
+    )
 
-        return (
-            <PPage 
-                chapterID={chapterID}
-            />
-        )
-    } catch(e) {
-        notFound()
+    const chapterEntity = {
+        data: chapter.data,
+        context: chapter.context,
     }
+
+    return <ChapterPage chapter={chapterEntity} />
 }

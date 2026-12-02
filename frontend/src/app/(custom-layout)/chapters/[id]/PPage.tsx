@@ -1,16 +1,17 @@
 "use client"
 
-import ChapterPage from "./ChapterPage";
+import type { ReaderChapter } from "@/features/reader/lib/reader"
+import ChapterPage from "@/features/chapter/pages/ChapterPage";
 
 export default function PPage({
-    chapterID
+    chapter
 }: {
-    chapterID: number
+    chapter: ReaderChapter
 }) {
 
     return (
         <ChapterPage 
-            chapterID={chapterID}
+            chapter={chapter}
         />
     )
 }

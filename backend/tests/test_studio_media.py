@@ -2,11 +2,13 @@ import json
 from importlib import import_module
 from io import BytesIO
 
+import pytest
 from alembic.migration import MigrationContext
 from alembic.operations import Operations
 from PIL import Image
 
-from kanwoo import db, file_storage
+from kanwoo import db
+from kanwoo.file_storage import LocalStorage
 from kanwoo.manga.models import Adult, Genre, Manga, Status, Type
 from kanwoo.models import FileModel, Language
 from kanwoo.moderation.models import ModerationStatusType
@@ -31,8 +33,16 @@ def write(client, method, path, csrf_token, data, **files):
     )
 
 
-def test_studio_manga_media(app, authorized_client, csrf_access_token, privacy_id, monkeypatch, tmp_path):
-    monkeypatch.setattr(file_storage, "upload_dir", tmp_path)
+@pytest.fixture
+def local_media_storage(app, tmp_path):
+    storage = LocalStorage(app)
+    storage.upload_dir = tmp_path
+    with app.container.file_storage.override(storage):
+        yield tmp_path
+
+
+def test_studio_manga_media(app, authorized_client, csrf_access_token, privacy_id, local_media_storage):
+    tmp_path = local_media_storage
     with app.app_context():
         db.session.add_all([
             Adult(id=1, name="Adult"),
@@ -85,8 +95,8 @@ def test_studio_manga_media(app, authorized_client, csrf_access_token, privacy_i
     assert len(list((tmp_path / "manga").iterdir())) == 6
 
 
-def test_studio_profile_avatar(app, authorized_client, csrf_access_token, profile_id, monkeypatch, tmp_path):
-    monkeypatch.setattr(file_storage, "upload_dir", tmp_path)
+def test_studio_profile_avatar(app, authorized_client, csrf_access_token, profile_id, local_media_storage):
+    tmp_path = local_media_storage
     path = "/v1/studio/profiles/test"
     details = {"name": "Test profile", "slug": "test", "links": [{"name": "Site", "link": "https://example.com"}]}
 

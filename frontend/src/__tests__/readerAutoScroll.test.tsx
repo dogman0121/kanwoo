@@ -19,6 +19,7 @@ const noop = () => {}
 function AutoScrollScreen() {
     const autoScrollEnabled = useSelector(selectAutoScrollEnabled)
     const autoScrollRunning = useSelector(selectAutoScrollRunning)
+    useToggleAutoScrollOnSpace(true)
 
     return (
         <VerticalScreen
@@ -71,6 +72,49 @@ test("a delayed scroll event leaves navigation open until the next tap", () => {
         expect(selectNavOpen(store.getState())).toBe(false)
     } finally {
         unmount()
+        scrollTo.mockRestore()
+        scrollBy.mockRestore()
+        scrollHeight.mockRestore()
+        jest.useRealTimers()
+    }
+})
+
+test("the second Space keeps navigation open after the last automatic scroll event", () => {
+    jest.useFakeTimers()
+    const scrollY = jest.replaceProperty(window, "scrollY", 0)
+    const scrollTo = jest.spyOn(window, "scrollTo").mockImplementation(noop)
+    const scrollBy = jest.spyOn(window, "scrollBy").mockImplementation((options: ScrollToOptions | number, y?: number) => {
+        const distance = typeof options === "number" ? y : options.top
+        scrollY.replaceValue(window.scrollY + (distance ?? 0))
+    })
+    const scrollHeight = jest.spyOn(document.documentElement, "scrollHeight", "get").mockReturnValue(2000)
+    const store = makeStore()
+    store.dispatch(initReader({ chapter: { data: chapter }, pageNumber: 0, procent: 0 }))
+    const { unmount } = render(<Provider store={store}><AutoScrollScreen /></Provider>)
+
+    try {
+        jest.spyOn(screen.getByText("Page"), "getBoundingClientRect").mockReturnValue({ top: 0, bottom: 2000 } as DOMRect)
+        act(() => jest.advanceTimersToNextFrame())
+        fireEvent.keyDown(document.body, { key: " " })
+        act(() => jest.advanceTimersByTime(48))
+        expect(window.scrollY).toBeGreaterThan(0)
+
+        fireEvent.keyDown(document.body, { key: " " })
+        expect(selectAutoScrollEnabled(store.getState())).toBe(false)
+        expect(selectNavOpen(store.getState())).toBe(true)
+
+        const stoppedAt = window.scrollY
+        fireEvent.scroll(window)
+        act(() => jest.advanceTimersByTime(200))
+        expect(window.scrollY).toBe(stoppedAt)
+        expect(selectNavOpen(store.getState())).toBe(true)
+
+        scrollY.replaceValue(stoppedAt + 100)
+        fireEvent.scroll(window)
+        expect(selectNavOpen(store.getState())).toBe(false)
+    } finally {
+        unmount()
+        scrollY.restore()
         scrollTo.mockRestore()
         scrollBy.mockRestore()
         scrollHeight.mockRestore()

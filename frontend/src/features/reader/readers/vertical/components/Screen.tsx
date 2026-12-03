@@ -12,7 +12,7 @@ import { selectOffsetEnabled } from "@/features/reader/states/ui/slice"
 import type { Chapter } from "@/types/chapter"
 import useNavigationController from "@/features/reader/hooks/controllers/useNavOpen"
 import type { ReaderAutoScrollProps } from "@/features/reader/interfaces/reader"
-import { useEffect } from "react"
+import { useEffect, useRef } from "react"
 
 export interface VerticalScreenProps extends ReaderAutoScrollProps {
     chapters: Chapter[]
@@ -38,9 +38,17 @@ export default function VerticalScreen({
     const readingProcent = useAppSelector(selectReadingProcent)
     const currentChapterId = useAppSelector(selectCurrentChapterId)
     const { open, close, toggle } = useNavigationController()
+    const lastAutoScrollY = useRef<number | null>(null)
 
     const handleClick = () => {
         toggle()
+    }
+
+    const handleScroll = () => {
+        if (window.scrollY === lastAutoScrollY.current) return
+
+        lastAutoScrollY.current = null
+        close()
     }
 
     const { playgroundRef, chaptersRef } = useScrollController({
@@ -55,7 +63,7 @@ export default function VerticalScreen({
         onBottomReached: open,
         onBottomLeaved: autoScrollEnabled ? undefined : open,
         onClick: handleClick,
-        onScroll: autoScrollEnabled ? undefined : close,
+        onScroll: autoScrollEnabled ? undefined : handleScroll,
         onProgressChanged
     })
 
@@ -84,7 +92,9 @@ export default function VerticalScreen({
             previousTime = time
             const distance = Math.min(Math.floor(pendingDistance), remaining)
             if (distance >= 1) {
+                const previousScrollY = window.scrollY
                 window.scrollBy({ top: distance, behavior: "instant" })
+                if (window.scrollY !== previousScrollY) lastAutoScrollY.current = window.scrollY
                 pendingDistance -= distance
             }
 

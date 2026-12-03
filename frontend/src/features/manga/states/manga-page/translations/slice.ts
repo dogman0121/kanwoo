@@ -5,10 +5,6 @@ import { mangaClientApi } from "@/lib/fetch/features/manga/client.api"
 import { translationClientApi } from "@/lib/fetch/features/translation/client.api"
 import { ApiError } from "@/lib/fetch/api-response.types"
 
-const sleep = (ms: number): Promise<void> => {
-  return new Promise((resolve) => setTimeout(resolve, ms));
-};
-
 export const fetchTranslations = createAsyncThunk(
     "manga_page_translation/fetchTranslationsState",
     async (mangaSlug: string, thunkAPI) => {
@@ -21,7 +17,7 @@ export const fetchTranslations = createAsyncThunk(
             }
         } catch (e) {
             if (e instanceof ApiError) {
-                thunkAPI.rejectWithValue(e)
+                return thunkAPI.rejectWithValue(e.code)
             }
 
             throw e
@@ -41,7 +37,7 @@ export const fetchChapters = createAsyncThunk(
             }
         } catch (e) {
             if (e instanceof ApiError) {
-                thunkAPI.rejectWithValue(e)
+                return thunkAPI.rejectWithValue(e.code)
             } 
 
             throw e
@@ -71,9 +67,8 @@ export const translationSlice = createSlice({
             state.currTranslationId = action.payload
         },
         reverseChapters: (state, action: PayloadAction<number>) => {
-            const chapters = state.entities[action.payload].chapters
-            if (chapters != undefined)
-                chapters.reverse()
+            const translation = state.entities[action.payload]
+            if (translation) translation.reverse = !translation.reverse
         },
         setTranslationsLoadingError: (state, action: PayloadAction<"no_internet_error" | "api_error" | null>) => {
             state.error = action.payload
@@ -111,22 +106,26 @@ export const translationSlice = createSlice({
         .addCase(fetchChapters.fulfilled, (state, action) => {
             const {translationId, response} = action.payload
 
-            const chaptersBlocks: ChapterEntity[] = response.data.map((c, idx) => ({
+            const translation = state.entities[translationId]
+            if (!translation) return
+
+            const chaptersBlocks: ChapterEntity[] = response.data.map(c => ({
                 data: c,
             }))
 
-            state.entities[translationId].loaded = true
-            state.entities[translationId].error = null
-
-            state.entities[translationId].chapters = chaptersBlocks
+            translation.loaded = true
+            translation.error = null
+            translation.chapters = chaptersBlocks
         })
         .addCase(fetchChapters.rejected, (state, action) => {
             const translationId = action.meta.arg
+            const translation = state.entities[translationId]
+            if (!translation || translation.loaded) return
 
             if (action.meta.rejectedWithValue) {
-                state.entities[translationId].error = "api_error"
+                translation.error = "api_error"
             } else {
-                state.entities[translationId].error = "no_internet_error"
+                translation.error = "no_internet_error"
             }
         })
     )

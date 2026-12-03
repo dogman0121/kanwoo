@@ -105,7 +105,6 @@ export default function KaReader({
             <ReaderChaptersPanel
                 open={openedDrawer === DrawersEnum.Chapters}
                 translationId={currentChapter?.context?.translation.id}
-                currentChapterId={currentChapter?.data.id}
                 onClose={() => dispatch(closeChaptersPanel())}
                 onSelectChapter={(chapterId) => {
                     if (chapterId === currentChapter?.data.id) {

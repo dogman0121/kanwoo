@@ -10,13 +10,13 @@ export type ChapterShort = {
     chapter: number,
     name: string,
     pages_count: number,
-    extra_number: null | number
+    extra_number: null | number,
+    created_at: string,
 }
 
 export type Chapter = ChapterShort & {
     privacy: Privacy,
     pages?: Page[],
-    created_at: string,
     creator: Profile,
     prev_chapter_id: number,
     next_chapter_id: number,

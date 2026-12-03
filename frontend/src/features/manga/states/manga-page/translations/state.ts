@@ -10,6 +10,7 @@ export type TranslationEntity = Entity<Translation, TranslationContext>
 export type TranslationBlock = {
     translation: TranslationEntity,
     chapters?: ChapterEntity[],
+    reverse?: boolean,
     loaded: boolean, // Загружены ли главы
     error: "no_internet_error" | "api_error" | null
 }

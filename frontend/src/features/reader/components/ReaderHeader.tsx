@@ -1,17 +1,17 @@
 "use client"
 
-import { useAppSelector } from "@/lib/state/hooks"
+import { useAppDispatch, useAppSelector } from "@/lib/state/hooks"
 import MuiToolbar, { ToolbarProps as MuiToolbarProps } from "@mui/material/Toolbar"
 import { AppBar, Box, IconButton, Skeleton, styled, Typography } from "@mui/material"
 import WestRoundedIcon from "@mui/icons-material/WestRounded"
 import TuneRoundedIcon from "@mui/icons-material/TuneRounded"
-import { useState } from "react"
+import { useEffect } from "react"
 import { useRouter } from "next/navigation"
 import { MAX_CHAPTER_WIDTH } from "@/constants/reader"
 import { COMMENTS_DRAWER_WIDTH } from "@/constants/chapter-page"
 import WrappedText from "@/components/WrapperTypography"
 import ReadingSettings from "./reading-settings/ReadingSettings"
-import { selectEndOfChapterReached, selectNavOpen } from "../states/reader.slice"
+import { selectEndOfChapterReached, selectNavOpen, selectReadingSettingsOpen, setReadingSettingsOpen } from "../states/ui/slice"
 import { selectCurrentChapter } from "../states/reader/selectors"
 
 interface ToolBarProps extends MuiToolbarProps {
@@ -46,7 +46,12 @@ export function ReaderHeader({
 }: {
     offsetEnabled?: boolean
 }) {
-    const [settingsOpen, setSettingsOpen] = useState(false)
+    const dispatch = useAppDispatch()
+    const settingsOpen = useAppSelector(selectReadingSettingsOpen)
+
+    useEffect(() => {
+        return () => { dispatch(setReadingSettingsOpen(false)) }
+    }, [dispatch])
 
     const navOpen = useAppSelector(selectNavOpen)
     const endReached = useAppSelector(selectEndOfChapterReached)
@@ -125,7 +130,7 @@ export function ReaderHeader({
                         }
                         <IconButton
                             disableRipple
-                            onClick={() => {setSettingsOpen(true)}}
+                            onClick={() => dispatch(setReadingSettingsOpen(true))}
                         >
                             <TuneRoundedIcon />
                         </IconButton>
@@ -134,7 +139,7 @@ export function ReaderHeader({
             </AppBar>
             <ReadingSettings
                 open={settingsOpen}
-                onClose={() => setSettingsOpen(false)}
+                onClose={() => dispatch(setReadingSettingsOpen(false))}
             />
         </>
     )

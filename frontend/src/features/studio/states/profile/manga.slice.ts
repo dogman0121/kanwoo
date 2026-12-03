@@ -49,7 +49,7 @@ export const createManga = createAsyncThunk(
         try {
             const response = await studioClientAPI.createManga(profileSlug, formData, idempotencyKey)
 
-            thunkAPI.dispatch(openSnackbar({type: 'success', message: "Глава добавлена успешно"}))
+            thunkAPI.dispatch(openSnackbar({type: 'success', message: "Манга добавлена успешно"}))
 
             return {
                 response: response

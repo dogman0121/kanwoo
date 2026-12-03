@@ -20,7 +20,7 @@ def create_manga_handler(
     create_data_schema = CreateStudioMangaDataSchema().loads(request.form.get("data"))
     create_files_schema = CreateStudioMangaFileSchema().load({
         "poster": request.files.get("poster"),
-        "backgound": request.files.get("background")
+        "background": request.files.get("background")
     })
 
     create_dto = CreateMangaDTO(

@@ -1,28 +1,30 @@
 "use client"
 
 import { useAppSelector } from "@/lib/state/hooks"
-import Head from "next/head"
 import { selectCurrentChapter } from "../states/reader/selectors"
 import { useEffect } from "react"
 import { routes, toHref } from "@/constants/routes/main.routes"
 
 export default function usePageMetadata({
+    enabled = true,
     pathDisabled = false,
     metadataDisabled = false
 }: {
+    enabled?: boolean,
     pathDisabled?: boolean
     metadataDisabled?: boolean
 }) {
     const currChapter = useAppSelector(selectCurrentChapter)
 
     useEffect(() => {
-        if (!currChapter)
+        if (!enabled || !currChapter)
             return
 
-        if (!pathDisabled)
-            window.history.replaceState({}, "", toHref(routes.chapters.item, {id: currChapter.id.toString()}))
+        const chapterPath = toHref(routes.chapters.item, { id: currChapter.id.toString() }).split("?")[0]
+        if (!pathDisabled && window.location.pathname !== chapterPath)
+            window.history.replaceState(null, "", chapterPath + window.location.search)
 
         if (!metadataDisabled)
             document.title = `Глава ${currChapter.chapter} ${currChapter.name || "Нет названия"} | Kanwoo`
-    }, [currChapter])    
+    }, [currChapter, enabled, pathDisabled, metadataDisabled])
 }

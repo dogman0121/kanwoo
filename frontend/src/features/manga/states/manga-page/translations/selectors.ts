@@ -1,13 +1,15 @@
 import { createSelector } from "@reduxjs/toolkit"
 import { translationsAdapter } from "./adapters"
 import { RootState, TranslationBlock } from "./state"
-import { Translation } from "@/types/translation"
-import { useAppSelector } from "@/lib/state/hooks"
 
 export const {
     selectAll: selectTranslationsBlocks,
     selectById: selectTranslationBlockById
 } = translationsAdapter.getSelectors((state: RootState) => state.mangaPage.translations)
+
+export const selectTranslationsBlocksMap = (state: RootState) => {
+    return state.mangaPage.translations.entities
+}
 
 export const selectTranslationsError = (state: RootState) => {
     return state.mangaPage.translations.error

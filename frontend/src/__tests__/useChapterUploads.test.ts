@@ -4,7 +4,7 @@ import { createElement, type PropsWithChildren } from "react"
 import { Provider } from "react-redux"
 import type { EditFile } from "@/components/edit/MultipleFilesInput"
 import { requestFileUploadUrls } from "@/lib/file-uploads"
-import { useChapterUploads } from "@/features/studio/forms/useChapterUploads"
+import { useChapterUploads } from "@/features/studio/hooks/useChapterUploads"
 
 jest.mock("@/lib/file-uploads", () => ({
     requestFileUploadUrls: jest.fn(),

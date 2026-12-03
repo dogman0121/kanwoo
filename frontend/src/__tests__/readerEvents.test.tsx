@@ -1,0 +1,248 @@
+import { act, fireEvent, render, renderHook, screen, waitFor } from "@testing-library/react"
+import type { Chapter } from "@/types/chapter"
+import type Page from "@/types/chapter/page"
+import NavigationButtons from "@/features/reader/components/NavigationButtons"
+import useReaderNavigation from "@/features/reader/hooks/useReaderNavigation"
+import readerUiReducer, { closeChaptersPanel, DrawersEnum, selectAutoScrollRunning, setNavOpen, startAutoScroll, stopAutoScroll, toggleChaptersPanelOpen, toggleCommentsPanelOpen, toggleNavOpen } from "@/features/reader/states/ui/slice"
+import useHorizontalScreenHandlers from "@/features/reader/readers/horizontal/hooks/useHorizontalScreenHandlers"
+import useVerticalScreenHandlers from "@/features/reader/readers/vertical/hooks/useVerticalScreenHandlers"
+import Reader, { ReaderEventsType, type ReaderProps } from "@/features/reader/lib/reader"
+import { ReaderMode } from "@/features/types/reader-mode"
+import useReader from "@/features/reader/hooks/useReader"
+import { readerClientAPI } from "@/features/reader/api/client.api"
+import type { ReaderChapter } from "@/features/reader/lib/reader"
+import ReadingSessionController from "@/features/reader/lib/session-controller"
+import { initReader } from "@/features/reader/states/reader/slice"
+import usePageMetadata from "@/features/reader/hooks/usePageMetadata"
+import { ReadingModeEnum } from "@/features/translations/entities/reading-mode.enum"
+
+const mockInitializeNextChapter = jest.fn()
+const mockReplace = jest.fn()
+const mockDispatch = jest.fn()
+let mockCurrentChapter: Chapter | undefined
+
+jest.mock("next/navigation", () => ({
+    useRouter: () => ({ replace: mockReplace })
+}))
+
+jest.mock("@/lib/state/hooks", () => ({
+    useAppDispatch: () => mockDispatch,
+    useAppSelector: () => mockCurrentChapter
+}))
+
+jest.mock("@/features/reader/hooks/useReadingMode", () => ({
+    __esModule: true,
+    default: () => null
+}))
+
+jest.mock("@/features/reader/hooks/useHorizontalCenter", () => ({
+    __esModule: true,
+    default: () => "50%"
+}))
+
+function Navigation({ previous, next, autoScrollEnabled = false, onToggleAutoScroll = jest.fn() }: {
+    previous?: number
+    next?: number
+    autoScrollEnabled?: boolean
+    onToggleAutoScroll?: () => void
+}) {
+    const navigation = useReaderNavigation(previous, next, mockInitializeNextChapter)
+    return (
+        <NavigationButtons
+            {...navigation}
+            autoScrollAvailable
+            autoScrollEnabled={autoScrollEnabled}
+            onToggleAutoScroll={onToggleAutoScroll}
+            onToggleChapters={() => mockDispatch(toggleChaptersPanelOpen())}
+        />
+    )
+}
+
+test("chapter navigation and comments are handled through button callbacks", () => {
+    const { rerender } = render(<Navigation next={20} />)
+
+    const previousButton = screen.getByRole<HTMLButtonElement>("button", { name: "Предыдущая глава" })
+    const commentsButton = screen.getByRole("button", { name: "Комментарии" })
+    const nextButton = screen.getByRole<HTMLButtonElement>("button", { name: "Следующая глава" })
+    expect(previousButton.disabled).toBe(true)
+    fireEvent.click(previousButton)
+    expect(mockReplace).not.toHaveBeenCalled()
+
+    fireEvent.click(nextButton)
+    expect(mockInitializeNextChapter).toHaveBeenCalledWith(20)
+    expect(mockReplace).not.toHaveBeenCalled()
+    fireEvent.click(commentsButton)
+    expect(mockDispatch).toHaveBeenCalledWith(toggleCommentsPanelOpen())
+
+    rerender(<Navigation previous={10} />)
+    expect(nextButton.disabled).toBe(true)
+    fireEvent.click(nextButton)
+    fireEvent.click(previousButton)
+    expect(mockReplace.mock.calls).toEqual([["/chapters/10?"]])
+})
+
+test("chapter and auto-scroll buttons call their handlers", () => {
+    const onToggleAutoScroll = jest.fn()
+    const { rerender } = render(<Navigation onToggleAutoScroll={onToggleAutoScroll} />)
+
+    fireEvent.click(screen.getByRole("button", { name: "Список глав" }))
+    expect(mockDispatch).toHaveBeenLastCalledWith(toggleChaptersPanelOpen())
+
+    const autoScrollButton = screen.getByRole("button", { name: "Автопрокрутка", pressed: false })
+    fireEvent.click(autoScrollButton)
+    expect(onToggleAutoScroll).toHaveBeenCalledTimes(1)
+
+    rerender(<Navigation autoScrollEnabled onToggleAutoScroll={onToggleAutoScroll} />)
+    expect(screen.getByRole("button", { name: "Автопрокрутка", pressed: true })).toBe(autoScrollButton)
+})
+
+test("opening comments replaces the chapter drawer and its late close keeps comments open", () => {
+    const chapters = readerUiReducer(undefined, toggleChaptersPanelOpen())
+    expect(chapters.openedDrawer).toBe(DrawersEnum.Chapters)
+
+    const comments = readerUiReducer(chapters, toggleCommentsPanelOpen())
+    expect(readerUiReducer(comments, closeChaptersPanel()).openedDrawer).toBe(DrawersEnum.Comments)
+})
+
+test.each([setNavOpen(true), toggleNavOpen()])("opening navigation via $type preserves the auto-scroll toggle", action => {
+    const reading = readerUiReducer(undefined, startAutoScroll())
+    expect(reading).toMatchObject({ navOpen: false, autoScrollEnabled: true })
+    expect(selectAutoScrollRunning({ reader: { ui: reading } })).toBe(true)
+
+    const paused = readerUiReducer(reading, action)
+    expect(paused).toMatchObject({ navOpen: true, autoScrollEnabled: true })
+    expect(selectAutoScrollRunning({ reader: { ui: paused } })).toBe(false)
+    const resumed = readerUiReducer(paused, setNavOpen(false))
+    expect(selectAutoScrollRunning({ reader: { ui: resumed } })).toBe(true)
+
+    const stopped = readerUiReducer(paused, stopAutoScroll())
+    expect(readerUiReducer(stopped, setNavOpen(false)).autoScrollEnabled).toBe(false)
+})
+
+const pages = [{ uuid: "first" }, { uuid: "second" }] as Page[]
+const chapter = { id: 1, pages } as Chapter
+
+test("reading modes convert screen callbacks into the reader event contract", () => {
+    const callbacks = {
+        onProgressChanged: jest.fn(),
+        onChapterReadingFinished: jest.fn(),
+        onLoadNextChapter: jest.fn()
+    }
+
+    const { result: vertical, rerender } = renderHook(
+        ({ onProgressChanged }) => useVerticalScreenHandlers([chapter], { ...callbacks, onProgressChanged }),
+        { initialProps: { onProgressChanged: callbacks.onProgressChanged } }
+    )
+    const { result: horizontal } = renderHook(() => useHorizontalScreenHandlers([chapter], callbacks))
+
+    vertical.current.onProgressChanged(0, 1, 25)
+    horizontal.current.onPageChanged(0, 1)
+    const value = { chapter, chapterIdx: 0, page: pages[1], pageNumber: 1 }
+    expect(callbacks.onProgressChanged.mock.calls).toEqual([
+        [{ value: { ...value, procent: 25 } }],
+        [{ value: { ...value, procent: 0.5 } }]
+    ])
+
+    vertical.current.onChapterEnd(chapter)
+    horizontal.current.onChapterFinished(chapter)
+    vertical.current.onLoadNextChapter(chapter)
+    horizontal.current.onLoadNextChapter(chapter)
+    const chapterEvents = [[{ value: { chapter } }], [{ value: { chapter } }]]
+    expect(callbacks.onChapterReadingFinished.mock.calls).toEqual(chapterEvents)
+    expect(callbacks.onLoadNextChapter.mock.calls).toEqual(chapterEvents)
+
+    const newCallback = jest.fn()
+    rerender({ onProgressChanged: newCallback })
+    vertical.current.onProgressChanged(0, 1, 30)
+    expect(newCallback).toHaveBeenCalledWith({ value: { ...value, procent: 30 } })
+})
+
+test("a destroyed reader skips chapter setup when an in-flight fetch completes", async () => {
+    const fetchChapter = jest.spyOn(readerClientAPI, "getChapter").mockResolvedValue({
+        data: chapter,
+        context: {} as NonNullable<ReaderChapter["context"]>,
+        metadata: null,
+        pagination: null,
+        permission: null
+    })
+    const initializeLoader = jest.fn()
+    const initializeSession = jest.fn()
+    const reader = new Reader({
+        pageLoader: { initialize: initializeLoader, destroy: jest.fn() } as unknown as ReaderProps["pageLoader"],
+        sessionController: { initialize: initializeSession } as unknown as ReaderProps["sessionController"]
+    })
+    const onInitialized = jest.fn()
+    reader.addEventListener(ReaderEventsType.INITIALIZED, onInitialized)
+
+    const initialization = reader.initializeWithChapterID({ chapterID: chapter.id, mode: ReaderMode.ANONYMUS })
+    reader.destroy()
+    await initialization
+    fetchChapter.mockRestore()
+
+    expect(initializeSession).not.toHaveBeenCalled()
+    expect(initializeLoader).not.toHaveBeenCalled()
+    expect(onInitialized).not.toHaveBeenCalled()
+})
+
+test("initializes from the server chapter and commits a client transition only after initialization", async () => {
+    const initialChapter = {
+        data: { ...chapter, pages: [] },
+        context: {
+            translation: { id: 1, default_reading_mode: { id: ReadingModeEnum.VERTICAL } }
+        } as NonNullable<ReaderChapter["context"]>
+    }
+    const nextChapter = { ...initialChapter, data: { ...initialChapter.data, id: 2 } }
+    let rejectRequest!: (error: Error) => void
+    const pendingRequest = new Promise<never>((_, reject) => {
+        rejectRequest = reject
+    })
+    const fetchNextChapter = jest.spyOn(readerClientAPI, "getChapter")
+        .mockReturnValueOnce(pendingRequest)
+        .mockResolvedValueOnce({ ...nextChapter, metadata: null, pagination: null, permission: null })
+    const session = jest.spyOn(ReadingSessionController.prototype, "initialize").mockResolvedValue(null)
+    mockReplace.mockClear()
+    const previousUrl = window.location.href
+    window.history.replaceState(null, "", "/chapters/1?viewport=desktop")
+    mockDispatch.mockImplementation(action => {
+        if (initReader.match(action)) mockCurrentChapter = action.payload.chapter.data
+    })
+
+    try {
+        const { result } = renderHook(() => {
+            const state = useReader(initialChapter, ReaderMode.ANONYMUS)
+            usePageMetadata({ enabled: !!state.reader })
+            return state
+        })
+
+        await waitFor(() => expect(result.current.reader?.currChapterID).toBe(1))
+        expect(fetchNextChapter).not.toHaveBeenCalled()
+
+        act(() => {
+            result.current.initialize(2)
+            result.current.initialize(2)
+        })
+        expect(result.current.initializing).toBe(true)
+        expect(result.current.reader?.currChapterID).toBe(1)
+        await act(async () => {
+            rejectRequest(new Error("unavailable"))
+        })
+        expect(result.current.initializationFailed).toBe(true)
+        expect(result.current.initializing).toBe(false)
+        expect(fetchNextChapter).toHaveBeenCalledTimes(1)
+        expect(result.current.reader?.currChapterID).toBe(1)
+        expect(window.location.pathname).toBe("/chapters/1")
+
+        act(() => result.current.initialize(2))
+        await waitFor(() => expect(result.current.reader?.currChapterID).toBe(2))
+        expect(result.current.initializing).toBe(false)
+        expect(fetchNextChapter.mock.calls).toEqual([[2], [2]])
+        expect(window.location.pathname + window.location.search).toBe("/chapters/2?viewport=desktop")
+        expect(mockReplace).not.toHaveBeenCalled()
+    } finally {
+        fetchNextChapter.mockRestore()
+        session.mockRestore()
+        mockDispatch.mockReset()
+        mockCurrentChapter = undefined
+        window.history.replaceState(null, "", previousUrl)
+    }
+})

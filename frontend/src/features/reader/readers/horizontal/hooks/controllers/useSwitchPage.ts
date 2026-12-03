@@ -1,9 +1,5 @@
 "use client"
 
-import { useAppDispatch, useAppSelector } from "@/lib/state/hooks"
-import { useCallback, useEffect, useRef } from "react"
-import { selectEndOfChapterReached } from "../../../../states/reader.slice"
-import { selectChapters, selectCurrentChapterIndex, selectCurrentPageNumber } from "../../../../states/reader/selectors"
 import { Chapter } from "@/types/chapter"
 import Page from "@/types/chapter/page"
 
@@ -16,17 +12,18 @@ export type GetPageResult = {
 }
 
 export default function useSwitchPage({
+    chapters,
+    currentChapterIndex,
+    currentPageNumber,
+    endReached,
     disableInfinityChapter
 }: {
+    chapters: Chapter[]
+    currentChapterIndex: number
+    currentPageNumber: number
+    endReached: boolean
     disableInfinityChapter: boolean
 }) {
-    const endReached = useAppSelector(selectEndOfChapterReached)
-
-    const chapters = useAppSelector(selectChapters)
-    const currChapterIdx = useAppSelector(selectCurrentChapterIndex)
-
-    const currPageNum = useAppSelector(selectCurrentPageNumber)
-
     const getNextPage = (
         chapters: Chapter[], 
         currChapterIdx: number, 
@@ -115,8 +112,8 @@ export default function useSwitchPage({
     const handleGetNextPage = () => {
         return getNextPage(
             chapters,
-            currChapterIdx,
-            currPageNum,
+            currentChapterIndex,
+            currentPageNumber,
             endReached
         )
     }
@@ -124,8 +121,8 @@ export default function useSwitchPage({
     const handleGetPrevPage = () => {
         return getPrevPage(
             chapters,
-            currChapterIdx,
-            currPageNum,
+            currentChapterIndex,
+            currentPageNumber,
             endReached
         )
     }
@@ -133,7 +130,7 @@ export default function useSwitchPage({
     return {
         getPrevPage: handleGetPrevPage,
         getNextPage: handleGetNextPage,
-        hasNextPage: currChapterIdx < chapters.length - 1 || !endReached,
-        hasPrevPage: currChapterIdx > 0 || currPageNum > 0
+        hasNextPage: currentChapterIndex < chapters.length - 1 || !endReached,
+        hasPrevPage: currentChapterIndex > 0 || currentPageNumber > 0
     }
 }

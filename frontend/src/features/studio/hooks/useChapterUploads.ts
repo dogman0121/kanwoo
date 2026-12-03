@@ -27,6 +27,7 @@ function sendToStorage(
         signal.addEventListener("abort", abort, {once: true})
         xhr.onloadend = () => signal.removeEventListener("abort", abort)
         xhr.onload = () => {
+            // A retry can find the object already stored under this UUID.
             if ((xhr.status >= 200 && xhr.status < 300) || xhr.status === 412) resolve()
             else reject(new Error("Object storage rejected the upload"))
         }
@@ -41,13 +42,22 @@ function sendToStorage(
     })
 }
 
+async function readDimensions(file: File) {
+    if (!file.size || file.size > MAX_FILE_SIZE) throw new Error("Invalid file size")
+    if (!ALLOWED_FILE_TYPES.has(file.type) || !file.name || [...file.name].length > 255) {
+        throw new Error("Invalid file metadata")
+    }
+    const bitmap = await createImageBitmap(file)
+    const dimensions = {width: bitmap.width, height: bitmap.height}
+    bitmap.close()
+    return dimensions
+}
+
 const EMPTY_PAGES: EditFile[] = []
 
 export function useChapterUploads(pages = EMPTY_PAGES) {
     const dispatch = useAppDispatch()
     const [statuses, setStatuses] = useState<Record<string, ChapterUploadStatus>>({})
-    const [queueVersion, setQueueVersion] = useState(0)
-    const finished = useRef(new Set<string>())
     const active = useRef(new Map<string, AbortController>())
     const previews = useRef(new Map<string, string>())
 
@@ -63,17 +73,15 @@ export function useChapterUploads(pages = EMPTY_PAGES) {
     }, [])
 
     useEffect(() => {
-        const present = new Set(pages.flatMap(page => page.file ? [page.uuid] : []))
+        const present = new Set(pages.filter(page => page.file).map(page => page.uuid))
         const removed: string[] = []
         for (const [uuid, link] of previews.current) {
-            if (!present.has(uuid)) {
-                active.current.get(uuid)?.abort()
-                active.current.delete(uuid)
-                previews.current.delete(uuid)
-                finished.current.delete(uuid)
-                URL.revokeObjectURL(link)
-                removed.push(uuid)
-            }
+            if (present.has(uuid)) continue
+            active.current.get(uuid)?.abort()
+            active.current.delete(uuid)
+            previews.current.delete(uuid)
+            URL.revokeObjectURL(link)
+            removed.push(uuid)
         }
         if (removed.length) {
             setStatuses(current => {
@@ -83,40 +91,36 @@ export function useChapterUploads(pages = EMPTY_PAGES) {
             })
         }
 
-        const batch: {uuid: string, file: File, controller: AbortController}[] = []
-        for (const page of pages) {
-            const {uuid, file} = page
+        const batch: {
+            uuid: string,
+            file: File,
+            controller: AbortController,
+            dimensions: ReturnType<typeof readDimensions>,
+        }[] = []
+        for (const {uuid, file, previewLink} of pages) {
             if (!file) continue
-            previews.current.set(uuid, page.previewLink)
-            if (active.current.size >= MAX_PARALLEL_UPLOADS) continue
-            if (active.current.has(uuid) || finished.current.has(uuid)) continue
+            previews.current.set(uuid, previewLink)
+            if (active.current.size >= MAX_PARALLEL_UPLOADS || active.current.has(uuid)) continue
+            const state = statuses[uuid]?.state
+            if (state === "ready" || state === "error") continue
 
             const controller = new AbortController()
             active.current.set(uuid, controller)
-            batch.push({uuid, file, controller})
+            batch.push({uuid, file, controller, dimensions: readDimensions(file)})
         }
-
         if (!batch.length) return
+
         const batchController = new AbortController()
-        const pending = new Set(batch.map(({controller}) => controller))
-        const cancelBatchIfEmpty = () => {
+        const pending = new Set(batch.map(page => page.controller))
+        const abortSigning = () => {
             if ([...pending].every(controller => controller.signal.aborted)) batchController.abort()
         }
+        for (const {controller} of batch) {
+            controller.signal.addEventListener("abort", abortSigning, {once: true})
+        }
 
-        const prepared = batch.map(async ({file, controller}) => {
-            controller.signal.addEventListener("abort", cancelBatchIfEmpty, {once: true})
-            if (!file.size || file.size > MAX_FILE_SIZE) throw new Error("Invalid file size")
-            if (!ALLOWED_FILE_TYPES.has(file.type) || !file.name || [...file.name].length > 255) {
-                throw new Error("Invalid file metadata")
-            }
-            const bitmap = await createImageBitmap(file)
-            const dimensions = {width: bitmap.width, height: bitmap.height}
-            bitmap.close()
-            return dimensions
-        })
-
-        const signedUrls = Promise.allSettled(prepared).then(results => {
-            const metadata = batch.flatMap(({uuid, file, controller}, index) => {
+        const signedUrls = Promise.allSettled(batch.map(page => page.dimensions)).then(results => {
+            const files = batch.flatMap(({uuid, file, controller}, index) => {
                 if (results[index].status === "rejected" || controller.signal.aborted) return []
                 return [{
                     uuid,
@@ -126,50 +130,44 @@ export function useChapterUploads(pages = EMPTY_PAGES) {
                     file_size: file.size,
                 }]
             })
-            return metadata.length
-                ? dispatch(fetchFileUploadUrls(metadata, {signal: batchController.signal})).unwrap()
+            return files.length
+                ? dispatch(fetchFileUploadUrls(files, {signal: batchController.signal})).unwrap()
                 : []
         })
 
-        batch.forEach(({uuid, file, controller}, index) => {
-            const updateStatus = (status: ChapterUploadStatus) => {
-                if (controller.signal.aborted) return
-                setStatuses(current => {
-                    const previous = current[uuid]
-                    if (status.state === "uploading" &&
-                        previous?.state === "uploading" && previous.progress === status.progress) {
-                        return current
-                    }
-                    return {...current, [uuid]: status}
-                })
+        for (const {uuid, file, controller, dimensions} of batch) {
+            const {signal} = controller
+            const setStatus = (status: ChapterUploadStatus) => {
+                if (!signal.aborted) setStatuses(current => ({...current, [uuid]: status}))
             }
 
             const uploadPage = async () => {
+                let status: ChapterUploadStatus = {state: "error"}
                 try {
-                    updateStatus({state: "uploading", progress: 0})
-                    const [links, dimensions] = await Promise.all([signedUrls, prepared[index]])
-                    controller.signal.throwIfAborted()
+                    setStatus({state: "uploading", progress: 0})
+                    const [links, size] = await Promise.all([signedUrls, dimensions])
+                    signal.throwIfAborted()
                     const upload = links.find(link => link.uuid === uuid)
                     if (!upload) throw new Error("Missing signed chapter upload")
-                    await sendToStorage(upload, file, controller.signal, progress => {
-                        updateStatus({state: "uploading", progress})
+
+                    await sendToStorage(upload, file, signal, progress => {
+                        setStatus({state: "uploading", progress})
                     })
-                    updateStatus({state: "ready", dimensions})
+                    status = {state: "ready", dimensions: size}
                 } catch {
-                    updateStatus({state: "error"})
+                    // A failed page can be retried with the same UUID.
                 } finally {
-                    controller.signal.removeEventListener("abort", cancelBatchIfEmpty)
+                    controller.signal.removeEventListener("abort", abortSigning)
                     pending.delete(controller)
-                    if (active.current.get(uuid) === controller) {
-                        active.current.delete(uuid)
-                        if (!controller.signal.aborted) finished.current.add(uuid)
-                        setQueueVersion(version => version + 1)
-                    }
+                    abortSigning()
+                    if (active.current.get(uuid) === controller) active.current.delete(uuid)
+                    setStatus(status)
                 }
             }
+
             void uploadPage()
-        })
-    }, [dispatch, pages, queueVersion])
+        }
+    }, [dispatch, pages, statuses])
 
     const pageStatuses: Record<string, ChapterUploadStatus> = {}
     for (const page of pages) {
@@ -180,9 +178,9 @@ export function useChapterUploads(pages = EMPTY_PAGES) {
     return {
         statuses: pageStatuses,
         retry: (uuid: string) => {
-            if (statuses[uuid]?.state !== "error" || !finished.current.delete(uuid)) return
-            setStatuses(current => ({...current, [uuid]: {state: "queued"}}))
-            setQueueVersion(version => version + 1)
+            setStatuses(current => current[uuid]?.state === "error"
+                ? {...current, [uuid]: {state: "queued"}}
+                : current)
         },
         ready: pages.length > 0 && pages.every(page => {
             const state = pageStatuses[page.uuid]?.state

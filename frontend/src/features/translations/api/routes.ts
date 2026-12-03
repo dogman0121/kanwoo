@@ -13,14 +13,14 @@ export const translationApiConfig: ApiConfig = {
             url: "/translations/:id"
         }
     },
-    "/translations/:id/subscribtions": {
+    "/translations/:id/subscriptions": {
         POST: {
             mode: "proxy",
-            url: "/translations/:id/subscribtions"
+            url: "/translations/:id/subscriptions"
         },
         DELETE: {
             mode: "proxy",
-            url: "/translations/:id/subscribtions"
+            url: "/translations/:id/subscriptions"
         }
     },
     "/translations/:id/chapters": {

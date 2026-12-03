@@ -114,6 +114,7 @@ class PageLoader {
 
     callbacks: Map<string, Function[]>
 
+    private destroyed = false
     tasks: PriorityQueue<PageLoadingTask>
     workersPool: PageLoaderWorker[]
 
@@ -239,7 +240,7 @@ class PageLoader {
     }
 
     async _loadingLoop() {
-        while (true) {
+        while (!this.destroyed) {
             for (let worker of this.workersPool) {
                 if (worker.isBusy)
                     continue
@@ -260,12 +261,15 @@ class PageLoader {
 
                     worker.execute(plannedTask)
                     .then((imageBlob: Blob) => {
+                        if (this.destroyed) return
+
                         this.blobCache.set(plannedTask.page.uuid, imageBlob)
 
                         this._setPageLoadingStatus(plannedTask.page.uuid, {status: "loaded"})
                         this._notify(plannedTask.page.uuid, imageBlob)
                     })
                     .catch((e) => {
+                        if (this.destroyed) return
                         if (e.name == "WorkerTaskInterrupted")
                             this._setPageLoadingStatus(plannedTask.page.uuid, {status: "interrupted"})
                     })
@@ -333,6 +337,7 @@ class PageLoader {
     }
 
     destroy() {
+        this.destroyed = true
         for (let worker of this.workersPool)
             worker.cancel()
         

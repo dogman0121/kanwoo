@@ -16,10 +16,10 @@ export function getDefaultValues() {
     return {
         name: "",
         description: "",
-        type: 1,
-        status: 1,
-        adult: 1,
-        genres: [],
+        typeId: 1,
+        statusId: 1,
+        adultId: 1,
+        genresIds: [],
         year: new Date().getFullYear()
     }
 }

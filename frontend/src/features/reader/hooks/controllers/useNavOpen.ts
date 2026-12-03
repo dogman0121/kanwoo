@@ -2,7 +2,7 @@
 
 import { useAppDispatch, useAppSelector } from "@/lib/state/hooks"
 import { useCallback } from "react"
-import { selectNavOpen, setNavOpen, toggleNavOpen } from "../../states/reader.slice"
+import { selectNavOpen, setNavOpen, toggleNavOpen } from "../../states/ui/slice"
 
 
 export default function useNavigationController() {

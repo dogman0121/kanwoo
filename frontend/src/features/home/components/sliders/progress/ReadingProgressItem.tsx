@@ -81,7 +81,7 @@ export default function ReadingProgressItem({
                         </Typography>
                     </Box>
                     <Box>
-                        <Typography variant="caption">Страница {progress.page+1} из {progress.chapter.pages_count}</Typography>
+                        {/* <Typography variant="caption">Страница {progress.page+1} из {progress.chapter.pages_count}</Typography> */}
                         <LinearProgress 
                             variant="determinate"
                             value={progress.procent * 100} 

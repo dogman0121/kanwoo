@@ -1,14 +1,12 @@
 "use client"
 
-import { useAppDispatch, useAppSelector } from "@/lib/state/hooks";
 import { Box, IconButton, IconButtonProps, SvgIcon, useTheme } from "@mui/material";
 import ArrowBackIosRounded from "@mui/icons-material/ArrowBackIosRounded"
 import ArrowForwardIosRounded from "@mui/icons-material/ArrowForwardIosRounded"
-import { useRouter } from "next/navigation";
-import { routes, toHref } from "@/constants/routes/main.routes";
-import { selectCommentsPanelOpen, selectEndOfChapterReached, selectNavOpen, setCommentsPanelOpen, toggleCommentsPanelOpen } from "../states/reader.slice";
-import { selectCurrentChapter } from "../states/reader/selectors";
 import useHorizontalCenter from "../hooks/useHorizontalCenter";
+import MenuRoundedIcon from '@mui/icons-material/MenuRounded';
+import PlayArrowRoundedIcon from '@mui/icons-material/PlayArrowRounded';
+import PauseRoundedIcon from '@mui/icons-material/PauseRounded';
 
 
 export function NavigationButtonsShadow() {
@@ -48,37 +46,32 @@ function NavigationButton({sx, ...props}: IconButtonProps) {
 }
 
 export interface NavigationButtonsProps {
-    disabled?: boolean,
     open?: boolean
+    hasPreviousChapter: boolean
+    hasNextChapter: boolean
+    onPreviousChapter: () => void
+    onNextChapter: () => void
+    onToggleComments: () => void
+    onToggleChapters: () => void
+    onToggleAutoScroll: () => void
+    autoScrollEnabled: boolean
+    autoScrollAvailable: boolean
 }
 
 export default function NavigationButtons({
-    disabled,
-    open = true
+    open = true,
+    hasPreviousChapter,
+    hasNextChapter,
+    onPreviousChapter,
+    onNextChapter,
+    onToggleComments,
+    onToggleChapters,
+    onToggleAutoScroll,
+    autoScrollEnabled,
+    autoScrollAvailable
 }: NavigationButtonsProps) {
-    const dispatch = useAppDispatch()
-    const router = useRouter()
     const theme = useTheme()
-
-    const currChapter = useAppSelector(selectCurrentChapter)
-
     const leftStyle = useHorizontalCenter()
-
-    const handlePrev = () => {
-        if (!currChapter?.prev_chapter_id) return 
-
-        router.replace(toHref(routes.chapters.item, {id: currChapter.prev_chapter_id.toString()}))
-    }
-
-    const handleNext = () => {
-        if (!currChapter?.next_chapter_id) return 
-
-        router.replace(toHref(routes.chapters.item, {id: currChapter.next_chapter_id.toString()}))
-    }
-
-    const handleCommentsOpen = () => {
-        dispatch(toggleCommentsPanelOpen())
-    }
 
     return (
         <>
@@ -95,7 +88,7 @@ export default function NavigationButtons({
                     visibility: open ? "visible" : "hidden",
                 
                     flexDirection: "row",
-                    gap: 4,
+                    gap: { xs: 1, sm: 4 },
                     transition: theme.transitions.create('margin', {
                         easing: theme.transitions.easing.easeOut,
                         duration: theme.transitions.duration.enteringScreen,
@@ -105,13 +98,18 @@ export default function NavigationButtons({
                 }}
             >
                 <NavigationButton
-                    disabled={currChapter?.prev_chapter_id == undefined}
-                    onClick={handlePrev}
+                    aria-label="Предыдущая глава"
+                    disabled={!hasPreviousChapter}
+                    onClick={onPreviousChapter}
                 >
                     <ArrowBackIosRounded />
                 </NavigationButton>
+                <NavigationButton aria-label="Список глав" onClick={onToggleChapters}>
+                    <MenuRoundedIcon />
+                </NavigationButton>
                 <NavigationButton
-                    onClick={handleCommentsOpen}
+                    aria-label="Комментарии"
+                    onClick={onToggleComments}
                 >
                     <SvgIcon>
                         <svg width="800px" height="800px" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg">
@@ -120,8 +118,17 @@ export default function NavigationButtons({
                     </SvgIcon>
                 </NavigationButton>
                 <NavigationButton
-                    disabled={currChapter?.next_chapter_id == undefined}
-                    onClick={handleNext}
+                    aria-label="Автопрокрутка"
+                    aria-pressed={autoScrollEnabled}
+                    disabled={!autoScrollAvailable}
+                    onClick={onToggleAutoScroll}
+                >
+                    {autoScrollEnabled ? <PauseRoundedIcon /> : <PlayArrowRoundedIcon />}
+                </NavigationButton>
+                <NavigationButton
+                    aria-label="Следующая глава"
+                    disabled={!hasNextChapter}
+                    onClick={onNextChapter}
                 >
                     <ArrowForwardIosRounded />
                 </NavigationButton>

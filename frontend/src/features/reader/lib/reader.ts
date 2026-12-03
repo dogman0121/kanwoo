@@ -1,12 +1,14 @@
-import { Chapter, ChapterContext } from "@/types/chapter";
 import PageLoader from "./page-loader";
 import { readerClientAPI } from "../api/client.api";
 import { ReaderMode } from "@/features/types/reader-mode";
-import { ApiError } from "@/lib/fetch/api-response.types";
 import { ReadingProgress, ReadingProgressContext } from "@/types/reading-progress";
 import { Entity } from "@/lib/types/Entity.type";
 import { ReadingModeEnum } from "@/features/translations/entities/reading-mode.enum";
 import ReadingSessionController from "./session-controller";
+import { Chapter } from "@/features/chapter/types/chapter.type";
+import { ChapterContext } from "@/features/chapter/types";
+
+export type ReaderChapter = Entity<Chapter, ChapterContext>
 
 export interface ReaderProps {
     pageLoader: PageLoader;
@@ -48,6 +50,7 @@ class Reader {
     defaultReadingMode?: ReadingModeEnum
     currPageNumber?: number
     currChapterID?: number
+    private destroyed = false
 
     // Внутри храним как any — снаружи всё типизировано
     private eventsHandlers: Map<
@@ -60,46 +63,34 @@ class Reader {
         this.sessionController = sessionController
     }
 
-    async _fetchChapter(chapterID: number) {
-        try{
-            const response = await readerClientAPI.getChapter(chapterID);
-
-            return {
-                data: response.data,
-                metadata: response.metadata,
-                context: response.context,
-            };
-        } catch (e) {
-            if (e instanceof ApiError)
-                throw new Error("Failed to fetch chapter")
-
-            throw e
-        }
+    async initializeWithChapterID({ chapterID, mode }: { chapterID: number, mode: ReaderMode }) {
+        const chapter = await readerClientAPI.getChapter(chapterID)
+        await this.initializeWithChapter({ chapter, mode })
     }
 
-    async initialize({
-        chapterID,
-        mode
-    }: {
-        chapterID: number,
-        mode: ReaderMode
-    }) {
-        const chapter = await this._fetchChapter(chapterID)
+    async initializeWithChapter({ chapter, mode }: { chapter: ReaderChapter, mode: ReaderMode }) {
+        if (this.destroyed) return
+
+        const pages = chapter.data.pages
+        if (!pages) throw new Error("Missing chapter pages")
+
         const progress = await this.sessionController.initialize({
             mode: mode,
-            chapterID: chapterID,
-            translationID: chapter.context.translation.id
+            chapterID: chapter.data.id,
+            translationID: chapter.context?.translation.id!
         })
+        if (this.destroyed) return
 
         this.pageLoader.initialize({
             mode: mode,
             chapterID: chapter.data.id,
-            pages: chapter.data.pages!,
+            pages,
         })
 
 
         this.pageLoader.setPage(chapter.data.id, progress?.data.page || 0)
-        this.defaultReadingMode = chapter.context.translation.default_reading_mode.id
+        this.currChapterID = chapter.data.id
+        this.defaultReadingMode = chapter.context?.translation.default_reading_mode.id!
 
         // TS проверит, что value соответствует ReaderEventsType.INITIALIZED
         this.dispatchEvent(ReaderEventsType.INITIALIZED, {
@@ -118,7 +109,8 @@ class Reader {
     }
 
     async loadChapter(chapterID: number) {
-        const chapter = await this._fetchChapter(chapterID)
+        const chapter = await readerClientAPI.getChapter(chapterID)
+        if (this.destroyed) return
 
         this.pageLoader?.addChapter(chapter.data.id, chapter.data.pages!)
 
@@ -164,6 +156,7 @@ class Reader {
     }
 
     destroy() {
+        this.destroyed = true;
         this.pageLoader?.destroy();
         this.eventsHandlers.clear();
     }

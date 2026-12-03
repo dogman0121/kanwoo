@@ -3,8 +3,7 @@ import EditHeaderNav from "@/components/edit/EditHeaderNav";
 import { Button } from "@mui/material";
 import { useWatch } from "react-hook-form";
 import UpdateChapterInfoForm, { type ChapterUpdateFormSchema, useUpdateChapterInfoForm } from "../forms/UpdateChapterInfoForm";
-import { convertFormDataIntoJSON, prepareChapterUpdate } from "../forms/convertFormDataIntoJSON";
-import { useChapterUploads } from "../forms/useChapterUploads";
+import { useChapterUploads } from "../hooks/useChapterUploads";
 import { useIdempotency } from "@/lib/use-idempotency.hook";
 import { useAppDispatch, useAppSelector } from "@/lib/state/hooks";
 import { selectChapter, updateChapter } from "../states/chapter/page.slice";
@@ -26,14 +25,13 @@ export default function ChapterInfoPage() {
     if (!chapter) return
 
     const submit = async (data: ChapterUpdateFormSchema) => {
-        const submission = prepareChapterUpdate(data, uploads.statuses)
-        if (!submission) return
+        if (data.pages.length > 0 && !uploads.ready) return
 
-        const body = convertFormDataIntoJSON(submission)
         const result = await dispatch(updateChapter({
             chapterId: chapter.id,
-            body,
-            idempotencyKey: idempotency.getKey(body),
+            form: data,
+            uploads: uploads.statuses,
+            getIdempotencyKey: idempotency.getKey,
         }))
         if (updateChapter.fulfilled.match(result)) idempotency.reset()
     }

@@ -3,16 +3,15 @@
 import { Box, BoxProps, styled, useTheme } from "@mui/material"
 import { useAppDispatch, useAppSelector } from "@/lib/state/hooks"
 import ReaderPage, { ReaderPageProps } from "../../../components/ReaderPage"
-import { selectChapters } from "@/features/reader/states/reader/selectors"
 import useSwipeController from "@/features/reader/readers/horizontal/hooks/controllers/useSwipeController"
-import ReaderVariant from "@/features/reader/interfaces/reader"
 import ChapterFooter from "./ChapterFooter"
 import OffsetContainer from "@/features/reader/components/ui/OffsetContainer"
-import { selectOffsetEnabled, setEndOfChapterReached } from "@/features/reader/states/reader.slice"
-import { selectInfinityChapter } from "@/features/reader/states/reading-settings/selectors"
+import { selectEndOfChapterReached, selectOffsetEnabled, setEndOfChapterReached } from "@/features/reader/states/ui/slice"
+import type { ReaderAutoScrollProps } from "@/features/reader/interfaces/reader"
 import useNavigationController from "@/features/reader/hooks/controllers/useNavOpen"
 import { useCallback } from "react"
-import { Chapter } from "@/features/chapter/types/chapter.type"
+import { selectCurrentChapterIndex, selectCurrentPageNumber, selectInitialized } from "@/features/reader/states/reader/selectors"
+import type { Chapter } from "@/types/chapter"
 
 function PageContainer({sx, ...props}: BoxProps){
     return (
@@ -103,55 +102,36 @@ const HorizontalReaderContainer = styled(OffsetContainer)(({theme}) => ({
     ]
 }))
 
-export interface SwiperScreen extends ReaderVariant {
-
+export interface HorizontalScreenProps extends ReaderAutoScrollProps {
+    chapters: Chapter[]
+    infinityChapter: boolean
+    onPageChanged: (chapterIdx: number, pageNumber: number) => void
+    onLoadNextChapter: (chapter: Chapter) => void
+    onChapterFinished: (chapter: Chapter) => void
 }
 
 export default function HorizontalScreen({
-    onProgressChanged,
+    chapters,
+    infinityChapter,
+    autoScrollRunning,
+    autoScrollSpeed,
+    onAutoScrollEnd,
+    onPageChanged,
     onLoadNextChapter,
-    onChapterReadingFinished
-}: ReaderVariant) {
+    onChapterFinished
+}: HorizontalScreenProps) {
     const dispatch = useAppDispatch()
+    const currentChapterIndex = useAppSelector(selectCurrentChapterIndex)
+    const currentPageNumber = useAppSelector(selectCurrentPageNumber)
+    const readerInitialized = useAppSelector(selectInitialized)
+    const endReached = useAppSelector(selectEndOfChapterReached)
+    const { open, close, toggle } = useNavigationController()
 
-    const chapters = useAppSelector(selectChapters)
-    const infinityChapter = useAppSelector(selectInfinityChapter)
-
-    const {toggle, open, close} = useNavigationController()
-
-    const handlePageChanged = useCallback((chapterIdx: number, pageNumber: number) => {
-        onProgressChanged?.({
-            value: {
-                chapter: chapters[chapterIdx],
-                chapterIdx: chapterIdx,
-                page: chapters[chapterIdx].pages![pageNumber],
-                pageNumber: pageNumber,
-                procent: pageNumber / chapters[chapterIdx].pages!.length
-            }
-        })
-    }, [chapters])
-
-    const handleLoadNextChapter = useCallback((chapter: Chapter) => {
-        onLoadNextChapter?.({
-            value: {
-                chapter: chapter
-            }
-        })
-    }, [onLoadNextChapter])
-
-    const handleChapterFinished = useCallback((chapter: Chapter) => {
-        onChapterReadingFinished?.({
-            value: {
-                chapter: chapter
-            }
-        })
-    }, [onChapterReadingFinished])
-
-    const handleClick = useCallback(() => toggle(), [toggle])
     const handleChapterEndEntered = useCallback(() => {
         dispatch(setEndOfChapterReached(true))
+        onAutoScrollEnd()
         open()
-    }, [open, dispatch])
+    }, [open, dispatch, onAutoScrollEnd])
     const handleChapterEndLeaved = useCallback(() => {
         dispatch(setEndOfChapterReached(false))
         close()
@@ -161,13 +141,21 @@ export default function HorizontalScreen({
         playgroundRef,
         swipeableRef
     } = useSwipeController({
+        chapters,
+        currentChapterIndex,
+        currentPageNumber,
+        readerInitialized,
+        endReached,
+        autoScrollRunning,
+        autoScrollSpeed,
+        onAutoScrollEnd,
         disableInfinityChapter: !infinityChapter,
-        onPageChanged: handlePageChanged,
-        onLoadNextChapter: handleLoadNextChapter,
-        onClick: handleClick,
+        onPageChanged,
+        onLoadNextChapter,
+        onClick: toggle,
         onChapterEndEntered: handleChapterEndEntered,
         onChapterEndLeaved: handleChapterEndLeaved,
-        onChapterFinished: handleChapterFinished
+        onChapterFinished
     })
 
 

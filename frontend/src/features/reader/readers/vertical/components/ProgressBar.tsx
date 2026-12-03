@@ -15,7 +15,8 @@ export default function VerticalProgressBar() {
         <Box
             sx={{
                 bgcolor: "rgba(0, 0, 0, 0.6)",
-                px: 2,
+                pr: 2,
+                pl: 3,
                 py: 1,
 
                 borderRadius: 4,

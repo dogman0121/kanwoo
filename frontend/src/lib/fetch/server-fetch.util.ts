@@ -53,7 +53,7 @@ export const serverFetch = {
             return apiData as SuccessResponse<D, M, C, PAG, PERM>;
         }
 
-        throw new ApiError(apiData.error.code, apiData.error.detail)
+        throw new ApiError(apiData.error.code, apiData.error.detail, response.status)
     },
 
 };

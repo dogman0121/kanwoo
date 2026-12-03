@@ -2,7 +2,7 @@
 
 import { useAppSelector } from "@/lib/state/hooks"
 import { Box, BoxProps, styled } from "@mui/material"
-import { selectOffsetEnabled } from "../../states/reader.slice"
+import { selectOffsetEnabled } from "../../states/ui/slice"
 import React, { Children, RefObject } from "react"
 
 const OffsetContainer = styled(Box, {

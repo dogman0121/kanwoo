@@ -8,7 +8,7 @@ import { selectCurrTranslation, selectTranslations, selectTranslationsBlocksMap,
 import { fetchChapters, fetchTranslations, reverseChapters, setCurrTranslation, subscribeTranslation } from "@/features/manga/states/manga-page/translations/slice"
 import { useAppDispatch, useAppSelector } from "@/lib/state/hooks"
 import { useRouter } from "next/navigation"
-import { useCallback, useEffect, useId, useTransition } from "react"
+import { useCallback, useEffect, useId, useState } from "react"
 
 const connectionError = "Произошла ошибка. Проверьте соединение с интернетом и нажмите 'Обновить'"
 
@@ -22,29 +22,32 @@ export default function ChaptersSection() {
     const error = useAppSelector(selectTranslationsError)
     const blocks = useAppSelector(selectTranslationsBlocksMap)
 
-    const [translationsLoading, startLoadingTranslations] = useTransition()
-    const [chaptersLoading, startLoadingChapters] = useTransition()
+    const [translationsLoading, setTranslationsLoading] = useState(false)
+    const [chaptersLoading, setChaptersLoading] = useState<Record<number, boolean>>({})
 
     const panelId = useId()
 
-    const loadTranslations = useCallback(() => {
+    const loadTranslations = useCallback(async () => {
         if (!mangaSlug) return
 
-        startLoadingTranslations(async () => {
+        setTranslationsLoading(true)
+        try {
             await dispatch(fetchTranslations(mangaSlug))
-        })
+        } finally {
+            setTranslationsLoading(false)
+        }
     }, [dispatch, mangaSlug])
 
-    const loadChapters = useCallback(() => {
-        if (!currentTranslation) return
+    const loadChapters = useCallback(async (translationId: number) => {
+        if (chaptersLoading[translationId]) return
 
-        startLoadingChapters(async () => {
-            await dispatch(
-                fetchChapters(currentTranslation.id)
-            )
-        })
-
-    }, [dispatch, currentTranslation])
+        setChaptersLoading(previous => ({ ...previous, [translationId]: true }))
+        try {
+            await dispatch(fetchChapters(translationId))
+        } finally {
+            setChaptersLoading(previous => ({ ...previous, [translationId]: false }))
+        }
+    }, [chaptersLoading, dispatch])
 
     useEffect(() => {
         if (!loaded) loadTranslations()
@@ -53,9 +56,10 @@ export default function ChaptersSection() {
     useEffect(() => {
         if (!currentTranslation) return
 
-        if (blocks[currentTranslation.id].loaded) return
+        const block = blocks[currentTranslation.id]
+        if (block.loaded || block.error) return
 
-        loadChapters()
+        loadChapters(currentTranslation.id)
     }, [blocks, loadChapters, currentTranslation])
 
     if (!mangaSlug) return null
@@ -92,10 +96,10 @@ export default function ChaptersSection() {
                                 onReverse={() => dispatch(reverseChapters(data.id))}
                             />
                             <LoadingBox
-                                loading={chaptersLoading || (!loaded && !error)}
-                                error={Boolean(error) && !chaptersLoading}
-                                errorMessage={error === "no_internet_error" ? connectionError : undefined}
-                                onRetry={loadChapters}
+                                loading={chaptersLoading[data.id] || (!blocks[data.id].loaded && !blocks[data.id].error)}
+                                error={Boolean(blocks[data.id].error) && !chaptersLoading[data.id]}
+                                errorMessage={blocks[data.id].error === "no_internet_error" ? connectionError : undefined}
+                                onRetry={() => loadChapters(data.id)}
                             >
                                 <ChaptersList 
                                     chapters={

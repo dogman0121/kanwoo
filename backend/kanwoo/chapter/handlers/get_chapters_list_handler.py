@@ -17,8 +17,7 @@ from kanwoo.chapter.schemas import (
 @profile_required(optional=True)
 @inject
 def get_chapters_list_handler(
-    current_profile,
-    translation_public_service: TranslationPublicService = Provide[AppContainer.translation_container.translation_public_service],
+    *args,
     chapter_public_service: ChapterPublicService = Provide[AppContainer.chapter_container.chapter_public_service]
 ):
     if "translation_id" in request.args:

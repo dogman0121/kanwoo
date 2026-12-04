@@ -13,6 +13,7 @@ import WrappedText from "@/components/WrapperTypography"
 import ReadingSettings from "./reading-settings/ReadingSettings"
 import { selectEndOfChapterReached, selectNavOpen, selectReadingSettingsOpen, setReadingSettingsOpen } from "../states/ui/slice"
 import { selectCurrentChapter } from "../states/reader/selectors"
+import { routes, toHref } from "@/constants/routes/main.routes"
 
 interface ToolBarProps extends MuiToolbarProps {
   offsetEnabled?: boolean;
@@ -100,7 +101,11 @@ export function ReaderHeader({
                     >
                         <IconButton
                             disableRipple
-                            onClick={() => router.back()}
+                            onClick={() => {
+                                if (window.history.length > 1)
+                                    return router.back()
+                                return router.push(toHref(routes.index))
+                            }}
                         >
                             <WestRoundedIcon />
                         </IconButton>

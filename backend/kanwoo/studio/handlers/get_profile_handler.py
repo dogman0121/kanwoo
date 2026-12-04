@@ -5,9 +5,8 @@ from kanwoo import AppContainer
 from kanwoo.exceptions import ApiBadRequest
 from kanwoo.utils import respond
 from kanwoo.profile.middleware import profile_required
-from kanwoo.profile.services import ProfileService
-from kanwoo.manga.services import MangaService
 from kanwoo.studio.schemas import GetStudioProfileSchema, GetStudioProfilePermissionSchema
+from kanwoo.studio.services import StudioProfileService
 
 
 @profile_required()
@@ -15,11 +14,11 @@ from kanwoo.studio.schemas import GetStudioProfileSchema, GetStudioProfilePermis
 def get_profile_handler(
     current_profile,
     profile_slug,
-    profile_service: ProfileService = Provide[AppContainer.profile_container.profile_service],
+    profile_service: StudioProfileService = Provide[AppContainer.studio_container.studio_profile_service],
 ):
-    profile = profile_service.user_get_profile_by_slug(current_profile, profile_slug)
+    profile = profile_service.get_profile_by_slug(current_profile, profile_slug)
 
-    profile_permission = profile_service.user_get_profile_permission(current_profile, profile)
+    profile_permission = profile_service.get_profile_permission(current_profile, profile)
 
     return respond(
         data=GetStudioProfileSchema().dump(profile),

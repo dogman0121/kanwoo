@@ -6,7 +6,6 @@ from pytils.translit import slugify
 from kanwoo.chapter.entity import ChapterPagesOptimizationStatus
 from kanwoo.chapter.exceptions import ChapterNotFoundException, ChapterUpdateNotAllowed, ChapterWithNumberAlreadyExists
 from kanwoo.chapter.models import Chapter, ChapterPage
-from kanwoo.chapter.permissions import ChapterPolicy
 from kanwoo.chapter.repositories import ChapterRepository
 from kanwoo.chapter.services import ChapterPagesOptimizationService
 from kanwoo.exceptions import ApiBadRequest, ApiException, ApiForbidden
@@ -18,46 +17,60 @@ from kanwoo.manga.exceptions import (
     MangaCreateNotAllowedException, MangaInvalidData, MangaNotFoundException, MangaUpdateNotAllowedException,
 )
 from kanwoo.manga.models import Manga, NameTranslation
-from kanwoo.manga.permissions import MangaPolicy
 from kanwoo.manga.repositories import MangaRepository
 from kanwoo.manga.services import MangaMediaService
 from kanwoo.moderation.dto import ModerationStatusUpdateDTO
 from kanwoo.moderation.entity import ModerationStatus
 from kanwoo.moderation.services import ModerationService
 from kanwoo.models import FileModel
-from kanwoo.profile.dto import CreateProfileDTO, UpdateProfileDTO
+from kanwoo.profile.dto import CreateProfileDTO, ProfilePermissionDTO, UpdateProfileDTO
 from kanwoo.profile.exceptions import ProfileUpdateNotAllowedException
 from kanwoo.profile.models import Profile, ProfileLink
-from kanwoo.profile.permissions import ProfilePolicy
 from kanwoo.profile.repositories import ProfileRepository
 from kanwoo.profile.schemas import AvatarAction
 from kanwoo.profile.services import ProfileAvatarService
-from kanwoo.translation.services import TranslationService
+from kanwoo.profile.exceptions import ProfileNotFoundException
+from kanwoo.translation.entities import ReadingModeEnum
+from kanwoo.translation.models import Translation
 from kanwoo.translation.repositories import TranslationRepository
-from kanwoo.translation.permissions import TranslationPolicy
-from kanwoo.translation.exceptions import TranslationNotFoundException
-from kanwoo.translation.dto import TranslationContextDTO
+from kanwoo.translation.exceptions import (
+    TranslationAlreadyExistsException,
+    TranslationCreateNotAllowed,
+    TranslationNotFoundException,
+    TranslationUpdateNotAllowed,
+)
+from kanwoo.translation.dto import CreateTranslationDTO, TranslationContextDTO, UpdateTranslationDTO
 from kanwoo.unit_of_work import UnitOfWork
 
 from .dto import ChapterPageDTO, CreateStudioChapterDTO, UpdateStudioChapterDTO
+from .permissions import (
+    StudioChapterPolicy,
+    StudioMangaPolicy,
+    StudioProfilePolicy,
+    StudioTranslationPolicy,
+)
 
 
 class StudioChapterService:
     def __init__(
         self,
         chapter_repo: ChapterRepository,
-        chapter_policy: ChapterPolicy,
+        chapter_policy: StudioChapterPolicy,
+        translation_policy: StudioTranslationPolicy,
         unit_of_work: UnitOfWork,
         file_storage: S3Storage | None,
         optimization_service: ChapterPagesOptimizationService,
     ):
         self.chapter_repo = chapter_repo
         self.chapter_policy = chapter_policy
+        self.translation_policy = translation_policy
         self.unit_of_work = unit_of_work
         self.storage = file_storage
         self.optimization_service = optimization_service
 
     def create_chapter(self, profile, translation, data: CreateStudioChapterDTO) -> Chapter:
+        if not self.translation_policy.can_create_chapters(profile, translation):
+            raise ApiForbidden()
 
         chapter = Chapter(
             translation_id=translation.id,
@@ -155,25 +168,58 @@ class StudioChapterService:
             raise ApiBadRequest(error="chapter_page_not_uploaded", detail={"uuid": token})
         return upload
 
-    def get_translation_chapters(self, translation):
+    def get_chapter_by_id(self, actor: Profile, chapter_id: int) -> Chapter:
+        chapter = self.chapter_repo.get_chapter_by_id_from_user(actor, chapter_id)
+        if chapter is None:
+            raise ChapterNotFoundException()
+
+        return chapter
+
+    def get_translation_last_chapter_number_for_create_form(self, actor: Profile, translation: Translation):
+        if not self.translation_policy.can_edit(actor, translation):
+            raise ApiForbidden()
+
+        return self.chapter_repo.get_translation_last_chapter_number(translation.id)
+
+    def get_translation_chapters(self, actor: Profile, translation: Translation):
+        if not self.translation_policy.can_view_chapters(actor, translation):
+            raise ApiForbidden()
+
         chapters = self.chapter_repo.get_translation_chapters(translation.id, public=False)
 
         return chapters
+
 
 class StudioMangaService:
     def __init__(
         self,
         manga_media_service: MangaMediaService,
         manga_repo: MangaRepository,
-        manga_policy: MangaPolicy,
+        manga_policy: StudioMangaPolicy,
+        profile_policy: StudioProfilePolicy,
         moderation_service: ModerationService,
         db_transaction: DBTransaction,
     ):
         self.manga_media_service = manga_media_service
         self.manga_repo = manga_repo
         self.manga_policy = manga_policy
+        self.profile_policy = profile_policy
         self.moderation_service = moderation_service
         self.db_transaction = db_transaction
+
+    def get_manga_by_id(self, actor: Profile, manga_id: int) -> Manga:
+        manga = self.manga_repo.get_manga_by_id_from_user(actor, manga_id)
+        if manga is None:
+            raise MangaNotFoundException()
+
+        return manga
+
+    def get_manga_by_slug(self, actor: Profile, slug: str) -> Manga:
+        manga = self.manga_repo.get_manga_by_slug_from_user(actor, slug)
+        if manga is None:
+            raise MangaNotFoundException()
+
+        return manga
 
     def _get_slug(self, name: str):
         base_slug = slugify(name)
@@ -193,7 +239,16 @@ class StudioMangaService:
             ) for translation in name_translations
         ]
 
+    def get_profile_manga(self, actor: Profile, profile: Profile):
+        return self.manga_repo.get_profile_manga(actor, profile.id)
+
+    def get_manga_edit_form(self, manga: Manga):
+        return manga, []
+
     def create_manga(self, creator_profile, author_profile, data: CreateMangaDTO):
+        if not self.profile_policy.can_create_manga(creator_profile, author_profile):
+            raise ApiForbidden()
+
         if not self.manga_policy.can_create(creator_profile, author_profile):
             raise MangaCreateNotAllowedException()
 
@@ -289,7 +344,7 @@ class StudioProfileService:
         self,
         profile_repo: ProfileRepository,
         profile_avatar_service: ProfileAvatarService,
-        profile_policy: ProfilePolicy,
+        profile_policy: StudioProfilePolicy,
         db_transaction: DBTransaction,
     ):
         self.profile_repo = profile_repo
@@ -323,9 +378,9 @@ class StudioProfileService:
 
             return profile
 
-    def update_profile(self, current_profile, profile: Profile, data: UpdateProfileDTO):
-        if not self.profile_policy.can_edit(current_profile, profile):
-            raise ProfileUpdateNotAllowedException
+    def update_profile(self, actor, profile: Profile, data: UpdateProfileDTO):
+        if not self.profile_policy.can_edit(actor, profile):
+            raise ProfileUpdateNotAllowedException()
 
         if data.links:
             links = [
@@ -352,15 +407,75 @@ class StudioProfileService:
 
         return profile
 
+    def get_profile_by_slug(self, actor: Profile, slug: str) -> Profile:
+        profile = self.profile_repo.get_profile_by_slug(slug)
+
+        if profile is None or not self.profile_policy.can_view(actor, profile):
+            raise ProfileNotFoundException()
+        
+        return profile
+
+    def get_profile_permission(self, actor: Profile, profile: Profile) -> ProfilePermissionDTO:
+        return ProfilePermissionDTO(
+            edit=self.profile_policy.can_edit(actor, profile),
+            delete=self.profile_policy.can_delete(actor, profile),
+        )
+
+    def get_profile_by_id(self, actor, profile_id):
+        profile = self.profile_repo.get_profile_by_id(profile_id)
+
+        if profile is None or not self.profile_policy.can_view(actor, profile):
+            raise ProfileNotFoundException()
+
+        return profile
+
 
 class StudioTranslationService:
 
     def __init__(self, 
         translation_repo: TranslationRepository,
-        translation_policy: TranslationPolicy
+        translation_policy: StudioTranslationPolicy,
+        manga_policy: StudioMangaPolicy,
+        profile_policy: StudioProfilePolicy,
+        db_transaction: DBTransaction,
     ):
         self.translation_policy = translation_policy
         self.translation_repo = translation_repo
+        self.manga_policy = manga_policy
+        self.profile_policy = profile_policy
+        self.db_transaction = db_transaction
+
+    def create_manga_translation(
+        self,
+        actor: Profile,
+        owner: Profile,
+        manga: Manga,
+        data: CreateTranslationDTO,
+    ) -> Translation:
+        if not (
+            self.profile_policy.can_create_translation(actor, owner)
+            and self.manga_policy.can_create_translation(actor, manga, official=data.is_official)
+        ):
+            raise TranslationCreateNotAllowed()
+
+        with self.db_transaction:
+            self.translation_repo.lock_manga_for_translation_creation(manga.id)
+            if self.translation_repo.check_translation_with_same_lang(owner.id, manga.id, data.lang_id):
+                raise TranslationAlreadyExistsException()
+            if data.is_official and self.translation_repo.has_official_translation(manga.id, data.lang_id):
+                raise TranslationAlreadyExistsException()
+
+            translation = Translation(
+                name=data.name,
+                lang_id=data.lang_id,
+                manga_id=manga.id,
+                privacy_id=data.privacy_id,
+                owner_id=owner.id,
+                creator_id=actor.id,
+                is_official=data.is_official,
+                default_reading_mode_id=ReadingModeEnum.VERTICAL.value,
+            )
+            return self.translation_repo.create_translation(translation, commit=False)
 
     def get_translation_by_id(self, actor, translation_id):
         translation = self.translation_repo.get_translation_by_id(translation_id, public=False)
@@ -369,6 +484,32 @@ class StudioTranslationService:
             raise TranslationNotFoundException()
 
         return translation
+
+    def get_public_translation_by_id(self, translation_id: int) -> Translation:
+        translation = self.translation_repo.get_translation_by_id(translation_id, public=True)
+        if translation is None:
+            raise TranslationNotFoundException()
+        return translation
+
+    def get_official_manga_translations(self, manga: Manga):
+        return self.translation_repo.get_manga_translations(manga.slug, official=True, public=True)
+
+    def update_translation(self, actor: Profile, translation: Translation, data: UpdateTranslationDTO) -> Translation:
+        if not self.translation_policy.can_edit(actor, translation):
+            raise TranslationUpdateNotAllowed()
+
+        self.translation_repo.update_translation(
+            translation,
+            {
+                "name": data.name,
+                "privacy_id": data.privacy_id,
+                "default_reading_mode_id": data.default_reading_mode_id.value,
+            },
+        )
+        return translation
+
+    def get_profile_translations(self, actor: Profile, profile: Profile):
+        return self.translation_repo.get_profile_translations(actor, profile)
 
     def get_translation_context(self, actor, translation):
         return TranslationContextDTO(

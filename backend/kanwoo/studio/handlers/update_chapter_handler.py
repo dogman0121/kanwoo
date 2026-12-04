@@ -16,7 +16,7 @@ from kanwoo.studio.services import StudioChapterService
 def update_chapter_handler(
     current_profile,
     chapter_id,
-    chapter_service: StudioChapterService = Provide[AppContainer.studio_chapter_service],
+    chapter_service: StudioChapterService = Provide[AppContainer.studio_container.studio_chapter_service],
 ):
     try:
         data = UpdateStudioChapterSchema().load(request.get_json())

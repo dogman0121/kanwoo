@@ -12,7 +12,7 @@ export default function Logout() {
     const handleLogout = async() => {
         await clientFetch.post("/auth/logout");
 
-        dispatch(setAuthProfile(null))
+        window.location.reload()
     }
     return (
         <MenuItem

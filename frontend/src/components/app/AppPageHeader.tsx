@@ -1,5 +1,6 @@
 "use client"
 
+import { routes, toHref } from "@/constants/routes/main.routes";
 import { selectDeviceType } from "@/features/global/states/app/slice"
 import { useAppSelector } from "@/lib/state/hooks"
 import ArrowBackRoundedIcon from '@mui/icons-material/ArrowBackRounded';
@@ -51,8 +52,16 @@ export function AppMobilePageHeader({
 export function BackButton() {
     const router = useRouter()
 
+    const handleBack = () => {
+        if (window.history.length > 1) {
+            return router.back()
+        }
+
+        return router.push(toHref(routes.index))
+    }
+
     return (
-        <IconButton onClick={() => router.back()}>
+        <IconButton onClick={handleBack}>
             <ArrowBackRoundedIcon />
         </IconButton>
     )

@@ -25,8 +25,3 @@ class TranslationPolicy:
     
     def can_delete(self, profile, translation: Translation):
         return translation.creator_id == profile.id
-
-    def can_view_chapters(self, profile, translation: Translation):
-        if profile.role >= ADMIN_ROLE: return True
-
-        return translation.creator_id == profile.id

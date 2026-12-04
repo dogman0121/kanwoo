@@ -48,8 +48,18 @@ class TranslationRepository(BaseRepository):
 
         return self.db_session.execute(stmt).unique().scalars().all()
     
-    def create_translation(self, translation: Translation):
-        translation.add(commit=True)
+    def lock_manga_for_translation_creation(self, manga_id: int) -> None:
+        self.db_session.execute(select(Manga.id).where(Manga.id == manga_id).with_for_update()).scalar_one()
+
+    def has_official_translation(self, manga_id: int, lang_id: int) -> bool:
+        return self.db_session.scalar(select(exists().where(
+            Translation.manga_id == manga_id,
+            Translation.lang_id == lang_id,
+            Translation.is_official.is_(True),
+        )))
+
+    def create_translation(self, translation: Translation, *, commit: bool = True):
+        translation.add(commit=commit)
 
         return translation
     

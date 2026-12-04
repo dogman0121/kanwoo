@@ -67,10 +67,9 @@ test.each(["desktop", "mobile"])("%s reader retries chapters and reuses the cach
     )
     const { rerender, unmount } = render(renderPanel(true))
 
-    await screen.findByRole("button", { name: /Текущая глава/ })
-
     expect(await screen.findByText("Не удалось загрузить переводы")).toBeTruthy()
     fireEvent.click(screen.getByRole("button", { name: "Обновить" }))
+    await screen.findByRole("button", { name: /Текущая глава/ })
     const otherTranslation = await screen.findByRole("button", { name: /Вторая команда/ })
     fireEvent.click(otherTranslation)
     expect(await screen.findByRole("button", { name: "Обновить" })).toBeTruthy()

@@ -1,9 +1,10 @@
 "use client"
 
+import { AUTO_SCROLL_PIXELS_PER_SECOND } from "@/constants/reader"
 import { Chapter } from "@/types/chapter"
 import Page from "@/types/chapter/page"
 import { throttle } from "lodash"
-import { useCallback, useEffect, useRef } from "react"
+import { useCallback, useEffect, useLayoutEffect, useRef } from "react"
 import useWindowWidth from "@/features/reader/hooks/useWindowWidth"
 
 const calculatePagesOffsets = (pages: Page[], windowWidth: number) => {
@@ -65,7 +66,7 @@ const calculatePage = (pageOffsets: offset[], pages: Page[], scrollY: number) =>
 }
 
 const calculateChapterReadingProcent = (chaptersOffset: offset, scrollY: number) => {
-    return Math.min(1, (scrollY - chaptersOffset.top) / (chaptersOffset.bottom - chaptersOffset.top))
+    return Math.max(0, Math.min(1, (scrollY - chaptersOffset.top) / (chaptersOffset.bottom - chaptersOffset.top)))
 }
 
 export type offset = {
@@ -77,32 +78,37 @@ export default function useScrollController({
     chapters,
     readerInitialized,
     readingProcent,
+    automaticScroll = false,
+    automaticScrollSpeed = 1,
+    onAutomaticScrollEnd,
     onProgressChanged,
-    onLoadNextChapter,
     onChapterEnd,
+    onNearDocumentEnd,
     onTopReached,
     onTopLeaved,
     onBottomReached,
     onBottomLeaved,
     onClick,
-    onScroll,
-    disableInfinityChapter = false
+    onScroll
 }: {
     chapters: Chapter[],
     readerInitialized: boolean,
     readingProcent: number,
-    disableInfinityChapter?: boolean,
-    onLoadNextChapter?: (chapter: Chapter) => void,
+    automaticScroll?: boolean,
+    automaticScrollSpeed?: number,
+    onAutomaticScrollEnd?: () => void,
     onProgressChanged?: (chapterIdx: number, pageNumber: number, procent: number) => void,
     onChapterEnd?: (chapter: Chapter) => void,
+    onNearDocumentEnd?: (chapter: Chapter) => void,
     onTopReached?: () => void,
     onTopLeaved?: () => void,
     onBottomReached?: () => void
     onBottomLeaved?: () => void,
     onClick?: () => void,
-    onScroll?: () => void,
+    onScroll?: (automatic: boolean) => void,
 }) {
     const scrollHandlerIsRunningRef = useRef(false)
+    const lastAutomaticY = useRef<number | null>(null)
 
     const playgroundRef = useRef<HTMLElement | null>(null)
     const chaptersElRefs = useRef(new Map<number, HTMLElement>())
@@ -112,9 +118,12 @@ export default function useScrollController({
     const pagesOffsetsRef = useRef(new Map<number, {top: number, bottom: number}[]>());
 
     const progressInitialized = useRef(false)
+    const restoredScrollY = useRef<number | null>(null)
 
     const topReachedRef = useRef(true)
     const bottomReachedRef = useRef(false)
+    const finishedChapters = useRef(new Set<number>())
+    const nearEndChapterRef = useRef<number | undefined>(undefined)
 
     const { width } = useWindowWidth()
 
@@ -124,7 +133,7 @@ export default function useScrollController({
         pagesOffsets: Map<number, offset[]>, 
         scrollY: number
     ) => {
-        // Calculating current page position
+        if (!chaptersOffsets.length) return
         const { 
             chapter, 
             offset: chapterOffset, 
@@ -165,71 +174,119 @@ export default function useScrollController({
     }
 
     const handleEnd = (scrollY: number) => {
-        const LOAD_NEXT_CHAPTER_OFFSET = 500      
-        const windowHeight = window.innerHeight
-
-        // Вычисляем коориднаты нижней части экрана
-        const screenBottomHeight = scrollY + windowHeight
-        // Находим нижнюю отсечку для
-        const  bottomChapterBorder = document.documentElement.scrollHeight - LOAD_NEXT_CHAPTER_OFFSET
-        const inCriticalSection = screenBottomHeight >= bottomChapterBorder
-
-        if (inCriticalSection) {
-            const lastChapterInd = chapters.length - 1;
-
-            const lastChapter = chapters[lastChapterInd]
-            if (!disableInfinityChapter && lastChapter.next_chapter_id) {
-                onLoadNextChapter?.(lastChapter)
-            }
-            onChapterEnd?.(lastChapter)
-        }
+        const LOAD_NEXT_CHAPTER_OFFSET = 500
+        const nearEnd = scrollY + window.innerHeight >= document.documentElement.scrollHeight - LOAD_NEXT_CHAPTER_OFFSET
+        const chapter = nearEnd ? chapters[chapters.length - 1] : undefined
+        const entered = chapter && chapter.id !== nearEndChapterRef.current
+        nearEndChapterRef.current = chapter?.id
+        if (entered) onNearDocumentEnd?.(chapter)
     }
 
-    useEffect(() => {
-        const chaptersOffsets: {top: number, bottom: number}[] = [];
-        const pagesOffsets = new Map<number, {top: number, bottom: number}[]>()
-
-        const updateOffsets = () => {
-            for (let chap of chapters) {
-                const chapEl = chaptersElRefs.current.get(chap.id)
-                if (!chapEl) throw Error("Failed to get chapter el")
-                
-                const chapElRect = chapEl.getBoundingClientRect()
-
-                chaptersOffsets.push({
-                    top: window.scrollY + chapElRect.top,
-                    bottom: -1
-                })
-
-                const pagesOffsetsList = calculatePagesOffsets(chap.pages!, width)
-
-                chaptersOffsets[chaptersOffsets.length-1].bottom = pagesOffsetsList[pagesOffsetsList.length-1].bottom
-                pagesOffsets.set(chap.id, pagesOffsetsList)
+    const processScroll = (scrollY: number) => {
+        const restored = scrollY === restoredScrollY.current
+        if (!restored) {
+            restoredScrollY.current = null
+            const viewportBottom = scrollY + window.innerHeight
+            const offsets = chaptersOffsetsRef.current
+            const chapterIndex = offsets.length ? findOffset(offsets, scrollY) : -1
+            for (const index of [chapterIndex - 1, chapterIndex]) {
+                const chapter = chapters[index]
+                const offset = offsets[index]
+                if (chapter && offset && viewportBottom >= offset.bottom && !finishedChapters.current.has(chapter.id)) {
+                    finishedChapters.current.add(chapter.id)
+                    onChapterEnd?.(chapter)
+                }
             }
-            chaptersOffsetsRef.current = chaptersOffsets
-            pagesOffsetsRef.current = pagesOffsets
-
         }
 
-        const id = requestAnimationFrame(updateOffsets)
-        return () => cancelAnimationFrame(id)
-    }, [chapters, width])
+        handlePage(chapters, chaptersOffsetsRef.current, pagesOffsetsRef.current, scrollY)
+        handleNav(scrollY)
+        // PROGRESS-001: The restore scroll must not trigger infinite reading.
+        if (!restored) handleEnd(scrollY)
+    }
 
-    useEffect(() => {
-        if (!readerInitialized || progressInitialized.current || chapters.length === 0 || width === 0) return
+    const scrollCallbacks = useRef({ onScroll, processScroll, onAutomaticScrollEnd })
+    useLayoutEffect(() => {
+        scrollCallbacks.current = { onScroll, processScroll, onAutomaticScrollEnd }
+    })
 
-        // Read the offsets after the measurement frame scheduled above.
-        const frame = requestAnimationFrame(() => {
-            const firstChapter = chaptersOffsetsRef.current[0]
-            if (!firstChapter) return
+    useLayoutEffect(() => {
+        if (!automaticScroll) return
+        let previousTime: number | undefined
+        let pendingDistance = 0
 
-            progressInitialized.current = true
-            window.scrollTo(0, readingProcent * (firstChapter.bottom - firstChapter.top))
-        })
+        const tick = (time: number) => {
+            const remaining = document.documentElement.scrollHeight - window.scrollY - window.innerHeight
+            if (remaining <= 1) {
+                scrollCallbacks.current.onAutomaticScrollEnd?.()
+                return
+            }
 
-        return () => cancelAnimationFrame(frame)
+            const elapsed = Math.min(time - (previousTime ?? time), 50)
+            pendingDistance += elapsed * AUTO_SCROLL_PIXELS_PER_SECOND * automaticScrollSpeed / 1000
+            previousTime = time
+            const distance = Math.min(Math.floor(pendingDistance), remaining)
+            if (distance >= 1) {
+                window.scrollBy({ top: distance, behavior: "instant" })
+                lastAutomaticY.current = window.scrollY
+                pendingDistance -= distance
+            }
+
+            frame = window.requestAnimationFrame(tick)
+        }
+        let frame = window.requestAnimationFrame(tick)
+        return () => window.cancelAnimationFrame(frame)
+    }, [automaticScroll, automaticScrollSpeed, chapters.length])
+
+
+    useLayoutEffect(() => {
+        if (!width || !chapters.length) return
+
+        const updateOffsets = () => {
+            const chaptersOffsets: offset[] = []
+            const pagesOffsets = new Map<number, offset[]>()
+            const scrollY = window.scrollY
+
+            for (const chapter of chapters) {
+                const element = chaptersElRefs.current.get(chapter.id)
+                if (!element || !chapter.pages?.length) return
+
+                const top = scrollY + element.getBoundingClientRect().top
+                const pageWidth = element.clientWidth ? Math.min(width, element.clientWidth) : width
+                const pageOffsets = calculatePagesOffsets(chapter.pages, pageWidth)
+                const height = pageOffsets[pageOffsets.length - 1].bottom
+
+                chaptersOffsets.push({ top, bottom: top + height })
+                pagesOffsets.set(chapter.id, pageOffsets)
+            }
+
+            chaptersOffsetsRef.current = chaptersOffsets
+            pagesOffsetsRef.current = pagesOffsets
+        }
+
+        updateOffsets()
+        if (typeof ResizeObserver === "undefined") return
+
+        const observer = new ResizeObserver(updateOffsets)
+        for (const element of chaptersElRefs.current.values()) observer.observe(element)
+        return () => observer.disconnect()
+    }, [chapters, readerInitialized, width])
+
+    useLayoutEffect(() => {
+        const firstChapter = chaptersOffsetsRef.current[0]
+        if (!readerInitialized || progressInitialized.current || !firstChapter) return
+
+        progressInitialized.current = true
+        const { top, bottom } = firstChapter
+        const savedPosition = top + (bottom - top) * readingProcent
+        // At the end, align the viewport with the last page before the chapter footer.
+        // Keep short chapters anchored at their start.
+        const lastPagePosition = Math.max(top, bottom - document.documentElement.clientHeight)
+        window.scrollTo(0, Math.min(savedPosition, lastPagePosition))
+        restoredScrollY.current = window.scrollY
     }, [chapters, readerInitialized, readingProcent, width])
 
+    // CLICK HANDLERS
     useEffect(() => {
         const playground = playgroundRef.current
         if (!playground || !onClick) return
@@ -238,40 +295,43 @@ export default function useScrollController({
         return () => playground.removeEventListener("click", onClick)
     }, [onClick])
 
+    /// SCROLL HANDLERS
     useEffect(() => {
-        const handleScroll = throttle((_event) => {
-            if (!readerInitialized || !progressInitialized.current || scrollHandlerIsRunningRef.current) return
+        let frame: number | undefined
+        const handleScroll = throttle(() => {
+            if (!progressInitialized.current || scrollHandlerIsRunningRef.current) return
 
-            onScroll?.()
-            // Блокируем обработчику следующих событий до завершения текущей
             scrollHandlerIsRunningRef.current = true
-            window.requestAnimationFrame(() => {
+            frame = window.requestAnimationFrame(() => {
                 try {
-                    const scrollY = window.scrollY
-
-                    // Вычисляем текущую главу и номер страницы
-                    handlePage(chapters, chaptersOffsetsRef.current, pagesOffsetsRef.current, scrollY)
-                    // Вычисляет события открытия/закрытия навигации
-                    handleNav(scrollY)
-                    // Проверяем, стоит ли загрузить новую главу
-                    handleEnd(scrollY)
+                    scrollCallbacks.current.processScroll(window.scrollY)
                 } catch (e: unknown) {
-                    if (e instanceof Error)
-                        console.error("ScrollController error:", e.message)
+                    if (e instanceof Error) console.error("ScrollController error:", e.message)
                 } finally {
                     scrollHandlerIsRunningRef.current = false
                 }
-                scrollHandlerIsRunningRef.current = false
             })
-        }, 150, {trailing: true})
+        }, 150, { trailing: true })
 
-        window.addEventListener("scroll", handleScroll, {passive: true})
+        if (!readerInitialized) return
+
+        const emitScroll = () => {
+            if (progressInitialized.current) {
+                const automatic = window.scrollY === lastAutomaticY.current
+                if (!automatic) lastAutomaticY.current = null
+                scrollCallbacks.current.onScroll?.(automatic)
+            }
+            handleScroll()
+        }
+        window.addEventListener("scroll", emitScroll, { passive: true })
 
         return () => {
-            window.removeEventListener("scroll", handleScroll)
+            window.removeEventListener("scroll", emitScroll)
             handleScroll.cancel()
-        };
-    }, [handleEnd, handleNav, handlePage, onScroll, readerInitialized]);
+            if (frame !== undefined) window.cancelAnimationFrame(frame)
+            scrollHandlerIsRunningRef.current = false
+        }
+    }, [readerInitialized])
 
     return {
         playgroundRef,

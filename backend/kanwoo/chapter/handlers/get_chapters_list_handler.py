@@ -28,9 +28,8 @@ def get_chapters_list_handler(
                 error="invalid_translation", 
                 detail={"translation_id": ["Field translation_id must be valid integer."]}
             )
-        translation = translation_public_service.get_translation_by_id(current_profile, translation_id)
 
-        chapters = chapter_public_service.get_translation_chapters(current_profile, translation)
+        chapters = chapter_public_service.get_translation_chapters(translation_id)
     else:
         raise NotImplementedError()
 

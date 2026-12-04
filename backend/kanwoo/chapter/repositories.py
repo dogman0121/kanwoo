@@ -64,7 +64,7 @@ class ChapterRepository(BaseRepository):
 
         if public:
             stmt = stmt.where(
-                Chapter.privacy_id == Privacy.PUBLIC
+                Chapter.privacy_id == Privacy.PUBLIC.value
             )
 
         stmt = stmt.order_by(Chapter.chapter.asc(), Chapter.extra_number.asc().nulls_first())

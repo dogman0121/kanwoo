@@ -19,7 +19,7 @@ class TranslationRepository(BaseRepository):
         )
 
         if public:
-            stmt = stmt.where(Translation.privacy_id == Privacy.PUBLIC)
+            stmt = stmt.where(Translation.privacy_id == Privacy.PUBLIC.value)
 
         return self.db_session.execute(stmt).scalar()
 

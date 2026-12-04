@@ -18,10 +18,6 @@ export default function VerticalReader(props: ReaderVariantProps) {
                 <VerticalScreen
                     chapters={chapters}
                     infinityChapter={props.infinityChapter}
-                    autoScrollEnabled={props.autoScrollEnabled}
-                    autoScrollRunning={props.autoScrollRunning}
-                    autoScrollSpeed={props.autoScrollSpeed}
-                    onAutoScrollEnd={props.onAutoScrollEnd}
                     {...screenHandlers}
                 />
             }

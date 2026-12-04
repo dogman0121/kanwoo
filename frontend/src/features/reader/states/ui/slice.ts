@@ -12,7 +12,8 @@ interface ReaderUiState {
     autoScrollEnabled: boolean,
     endOfChapterReached: boolean,
     readingSettingsOpen: boolean,
-    openedDrawer: DrawersEnum | null
+    openedDrawer: DrawersEnum | null,
+    snackbar: { open: boolean; message: string }
 }
 
 const initialState: ReaderUiState = {
@@ -20,7 +21,8 @@ const initialState: ReaderUiState = {
     autoScrollEnabled: false,
     endOfChapterReached: false,
     readingSettingsOpen: false,
-    openedDrawer: null
+    openedDrawer: null,
+    snackbar: { open: false, message: "" }
 }
 
 type RootState = {
@@ -31,13 +33,18 @@ const readerUiSlice = createSlice({
     name: "reader/ui",
     initialState,
     reducers: {
+        showReaderSnackbar: (state, action: PayloadAction<string>) => {
+            state.snackbar = { open: true, message: action.payload }
+        },
+        closeReaderSnackbar: (state) => {
+            state.snackbar.open = false
+        },
         setNavOpen: (state, action: PayloadAction<boolean>) => {
             state.navOpen = action.payload
         },
         startAutoScroll: (state) => {
             if (state.openedDrawer !== null) return
 
-            state.navOpen = false
             state.autoScrollEnabled = true
         },
         stopAutoScroll: (state) => {
@@ -70,6 +77,8 @@ const readerUiSlice = createSlice({
 })
 
 export const {
+    showReaderSnackbar,
+    closeReaderSnackbar,
     setNavOpen,
     startAutoScroll,
     stopAutoScroll,
@@ -82,13 +91,14 @@ export const {
     closeChaptersPanel
 } = readerUiSlice.actions
 
+export const selectReaderSnackbar = (state: RootState) => state.reader.ui.snackbar
 export const selectNavOpen = (state: RootState) => state.reader.ui.navOpen
 export const selectAutoScrollEnabled = (state: RootState) => state.reader.ui.autoScrollEnabled
 export const selectEndOfChapterReached = (state: RootState) => state.reader.ui.endOfChapterReached
 export const selectReadingSettingsOpen = (state: RootState) => state.reader.ui.readingSettingsOpen
 export const selectOpenedDrawer = (state: RootState) => state.reader.ui.openedDrawer
 export const selectAutoScrollRunning = (state: RootState) =>
-    selectAutoScrollEnabled(state) && !selectNavOpen(state) && selectOpenedDrawer(state) === null
+    selectAutoScrollEnabled(state) && !selectNavOpen(state) && selectOpenedDrawer(state) === null && !selectReadingSettingsOpen(state)
 export const selectOffsetEnabled = (state: StoreState) => selectOpenedDrawer(state) !== null && selectDeviceType(state) === "desktop"
 
 export default readerUiSlice.reducer

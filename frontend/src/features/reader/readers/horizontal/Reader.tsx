@@ -18,9 +18,6 @@ export default function HorizontalReader(props: ReaderVariantProps) {
                 <HorizontalScreen
                     chapters={chapters}
                     infinityChapter={props.infinityChapter}
-                    autoScrollRunning={props.autoScrollRunning}
-                    autoScrollSpeed={props.autoScrollSpeed}
-                    onAutoScrollEnd={props.onAutoScrollEnd}
                     {...screenHandlers}
                 />
             }

@@ -1,10 +1,6 @@
 import { useEffect } from "react"
-import { useAppDispatch, useAppSelector } from "@/lib/state/hooks"
-import { selectAutoScrollEnabled, setNavOpen, startAutoScroll, stopAutoScroll } from "../states/ui/slice"
 
-export default function useToggleAutoScrollOnSpace(available: boolean) {
-    const dispatch = useAppDispatch()
-    const autoScrollEnabled = useAppSelector(selectAutoScrollEnabled)
+export default function useToggleAutoScrollOnSpace(available: boolean, onToggle: () => void) {
 
     useEffect(() => {
         if (!available) return
@@ -20,15 +16,10 @@ export default function useToggleAutoScrollOnSpace(available: boolean) {
             event.preventDefault()
             if (event.repeat) return
 
-            if (autoScrollEnabled) {
-                dispatch(stopAutoScroll())
-                dispatch(setNavOpen(true))
-            } else {
-                dispatch(startAutoScroll())
-            }
+            onToggle()
         }
 
         window.addEventListener("keydown", handleKeyDown)
         return () => window.removeEventListener("keydown", handleKeyDown)
-    }, [autoScrollEnabled, available, dispatch])
+    }, [available, onToggle])
 }

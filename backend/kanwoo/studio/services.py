@@ -33,6 +33,10 @@ from kanwoo.profile.repositories import ProfileRepository
 from kanwoo.profile.schemas import AvatarAction
 from kanwoo.profile.services import ProfileAvatarService
 from kanwoo.translation.services import TranslationService
+from kanwoo.translation.repositories import TranslationRepository
+from kanwoo.translation.permissions import TranslationPolicy
+from kanwoo.translation.exceptions import TranslationNotFoundException
+from kanwoo.translation.dto import TranslationContextDTO
 from kanwoo.unit_of_work import UnitOfWork
 
 from .dto import ChapterPageDTO, CreateStudioChapterDTO, UpdateStudioChapterDTO
@@ -45,20 +49,15 @@ class StudioChapterService:
         chapter_policy: ChapterPolicy,
         unit_of_work: UnitOfWork,
         file_storage: S3Storage | None,
-        translation_service: TranslationService,
         optimization_service: ChapterPagesOptimizationService,
     ):
         self.chapter_repo = chapter_repo
         self.chapter_policy = chapter_policy
         self.unit_of_work = unit_of_work
         self.storage = file_storage
-        self.translation_service = translation_service
         self.optimization_service = optimization_service
 
-    def create_chapter(self, profile, translation_id: int, data: CreateStudioChapterDTO) -> Chapter:
-        translation = self.translation_service.user_get_translation_by_id(profile, translation_id)
-        if not self.translation_service.translation_policy.can_edit(profile, translation):
-            raise ApiForbidden()
+    def create_chapter(self, profile, translation, data: CreateStudioChapterDTO) -> Chapter:
 
         chapter = Chapter(
             translation_id=translation.id,
@@ -80,6 +79,7 @@ class StudioChapterService:
                 for order, page in enumerate(data.pages)
             ],
         )
+
         with self.unit_of_work:
             self.chapter_repo.create_chapter(chapter)
             self.unit_of_work.after_commit(partial(self.optimization_service.enqueue_chapter, chapter.id))
@@ -155,6 +155,10 @@ class StudioChapterService:
             raise ApiBadRequest(error="chapter_page_not_uploaded", detail={"uuid": token})
         return upload
 
+    def get_translation_chapters(self, translation):
+        chapters = self.chapter_repo.get_translation_chapters(translation.id, public=False)
+
+        return chapters
 
 class StudioMangaService:
     def __init__(
@@ -347,3 +351,27 @@ class StudioProfileService:
             })
 
         return profile
+
+
+class StudioTranslationService:
+
+    def __init__(self, 
+        translation_repo: TranslationRepository,
+        translation_policy: TranslationPolicy
+    ):
+        self.translation_policy = translation_policy
+        self.translation_repo = translation_repo
+
+    def get_translation_by_id(self, actor, translation_id):
+        translation = self.translation_repo.get_translation_by_id(translation_id, public=False)
+
+        if translation is None or not self.translation_policy.can_view(actor, translation):
+            raise TranslationNotFoundException()
+
+        return translation
+
+    def get_translation_context(self, actor, translation):
+        return TranslationContextDTO(
+            viewer=None,
+            manga=translation.manga
+        )

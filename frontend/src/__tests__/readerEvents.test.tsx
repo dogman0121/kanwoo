@@ -105,7 +105,8 @@ test("opening comments replaces the chapter drawer and its late close keeps comm
 })
 
 test.each([setNavOpen(true), toggleNavOpen()])("opening navigation via $type preserves the auto-scroll toggle", action => {
-    const reading = readerUiReducer(undefined, startAutoScroll())
+    const closedNavigation = readerUiReducer(undefined, setNavOpen(false))
+    const reading = readerUiReducer(closedNavigation, startAutoScroll())
     expect(reading).toMatchObject({ navOpen: false, autoScrollEnabled: true })
     expect(selectAutoScrollRunning({ reader: { ui: reading } })).toBe(true)
 
@@ -244,5 +245,26 @@ test("initializes from the server chapter and commits a client transition only a
         mockDispatch.mockReset()
         mockCurrentChapter = undefined
         window.history.replaceState(null, "", previousUrl)
+    }
+})
+
+test("reading session saves both chapters in order across a fast transition", async () => {
+    jest.useFakeTimers()
+    const update = jest.spyOn(readerClientAPI, "updateSession").mockResolvedValue(
+        {} as Awaited<ReturnType<typeof readerClientAPI.updateSession>>
+    )
+    const session = new ReadingSessionController({})
+    session.sessionID = 10
+    session.mode = ReaderMode.AUTHORIZED
+
+    try {
+        await session.setProgress(1, 4, 1, true)
+        await session.setProgress(2, 0, 0)
+        await session.setProgress(2, 1, 0.25)
+        await jest.advanceTimersByTimeAsync(2000)
+        expect(update.mock.calls).toEqual([[10, 1, 4, 1, true], [10, 2, 1, 0.25, false]])
+    } finally {
+        update.mockRestore()
+        jest.useRealTimers()
     }
 })

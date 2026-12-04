@@ -30,6 +30,7 @@ function ReaderChaptersContent({
     const context = useAppSelector(selectCurrentChapterBlock)?.context
     const mangaSlug = context?.manga.slug!
     const currentTranslation = context?.translation
+    const needsTranslations = Boolean(mangaSlug) && !currentTranslation?.is_official
     const [selectedId, setSelectedId] = useState(translationId)
     const translationsRequest = useAppSelector(state => selectReaderTranslations(state, mangaSlug))
     const chaptersRequest = useAppSelector(state => (
@@ -88,8 +89,8 @@ function ReaderChaptersContent({
             </BottomPanelHeader>
             <BottomPanelBody sx={{ overflowY: "auto", flex: 1 }}>
                 <LoadingBox
-                    loading={!translationsRequest || translationsRequest.status === "loading"}
-                    error={translationsRequest?.status === "error"}
+                    loading={needsTranslations && (!translationsRequest || translationsRequest.status === "loading")}
+                    error={needsTranslations && translationsRequest?.status === "error"}
                     errorMessage="Не удалось загрузить переводы"
                     onRetry={() => dispatch(fetchReaderTranslations(mangaSlug))}
                 >

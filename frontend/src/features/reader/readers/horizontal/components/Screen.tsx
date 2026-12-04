@@ -1,16 +1,21 @@
 "use client"
 
-import { Box, BoxProps, styled, useTheme } from "@mui/material"
+import { Box, BoxProps, styled } from "@mui/material"
 import { useAppDispatch, useAppSelector } from "@/lib/state/hooks"
 import ReaderPage, { ReaderPageProps } from "../../../components/ReaderPage"
 import useSwipeController from "@/features/reader/readers/horizontal/hooks/controllers/useSwipeController"
 import ChapterFooter from "./ChapterFooter"
 import OffsetContainer from "@/features/reader/components/ui/OffsetContainer"
 import { selectEndOfChapterReached, selectOffsetEnabled, setEndOfChapterReached } from "@/features/reader/states/ui/slice"
-import type { ReaderAutoScrollProps } from "@/features/reader/interfaces/reader"
 import useNavigationController from "@/features/reader/hooks/controllers/useNavigationController"
-import { useCallback } from "react"
 import { selectCurrentChapterIndex, selectCurrentPageNumber, selectInitialized } from "@/features/reader/states/reader/selectors"
+import usePageController from "../hooks/controllers/usePageController"
+import useAutoplayController from "@/features/reader/hooks/controllers/useAutoplayController"
+import AutoplayConfirmation from "@/features/reader/components/AutoplayConfirmation"
+import useTimerController from "@/features/reader/hooks/controllers/useTimerController"
+import { AUTO_SCROLL_PAGE_INTERVAL_MS } from "@/constants/reader"
+import { selectReadingSettings } from "@/features/reader/states/reading-settings/selectors"
+import { useLayoutEffect } from "react"
 import type { Chapter } from "@/types/chapter"
 
 function PageContainer({sx, ...props}: BoxProps){
@@ -102,20 +107,17 @@ const HorizontalReaderContainer = styled(OffsetContainer)(({theme}) => ({
     ]
 }))
 
-export interface HorizontalScreenProps extends ReaderAutoScrollProps {
+export interface HorizontalScreenProps {
     chapters: Chapter[]
     infinityChapter: boolean
     onPageChanged: (chapterIdx: number, pageNumber: number) => void
-    onLoadNextChapter: (chapter: Chapter) => void
+    onLoadNextChapter: (chapter: Chapter) => void | Promise<void>
     onChapterFinished: (chapter: Chapter) => void
 }
 
 export default function HorizontalScreen({
     chapters,
     infinityChapter,
-    autoScrollRunning,
-    autoScrollSpeed,
-    onAutoScrollEnd,
     onPageChanged,
     onLoadNextChapter,
     onChapterFinished
@@ -125,48 +127,80 @@ export default function HorizontalScreen({
     const currentPageNumber = useAppSelector(selectCurrentPageNumber)
     const readerInitialized = useAppSelector(selectInitialized)
     const endReached = useAppSelector(selectEndOfChapterReached)
-    const { open, close, toggle } = useNavigationController()
+    const { navOpen, overlayOpen, open, close, toggle } = useNavigationController()
+    const pages = usePageController({ chapters, currentChapterIndex, currentPageNumber, endReached, infinityChapter })
+    const autoplay = useAutoplayController()
+    const { autoScrollSpeed } = useAppSelector(selectReadingSettings)
+    // AUTOPLAY-005. Остановка на паузу при открытии навигации
+    const running = readerInitialized && Boolean(pages.currentChapter?.pages?.length) &&
+        autoplay.enabled && !autoplay.paused && !navOpen && !overlayOpen
+    const canTurnAutomatically = running && pages.hasNextPage
+    const { schedule, cancel } = useTimerController(() => handleTurn("next"))
 
-    const handleChapterEndEntered = useCallback(() => {
-        dispatch(setEndOfChapterReached(true))
-        onAutoScrollEnd()
-        open()
-    }, [open, dispatch, onAutoScrollEnd])
-    const handleChapterEndLeaved = useCallback(() => {
-        dispatch(setEndOfChapterReached(false))
-        close()
-    }, [close, dispatch])
+    useLayoutEffect(() => {
+        if (canTurnAutomatically) schedule(AUTO_SCROLL_PAGE_INTERVAL_MS / autoScrollSpeed)
+        return cancel
+    }, [canTurnAutomatically, pages.slideIndex, autoScrollSpeed, schedule, cancel])
 
-    const {
-        playgroundRef,
-        swipeableRef
-    } = useSwipeController({
-        chapters,
-        currentChapterIndex,
-        currentPageNumber,
-        readerInitialized,
-        endReached,
-        autoScrollRunning,
-        autoScrollSpeed,
-        onAutoScrollEnd,
-        disableInfinityChapter: !infinityChapter,
-        onPageChanged,
-        onLoadNextChapter,
+    function handleTurn(direction: "next" | "prev") {
+        const destination = direction === "next" ? pages.getNextPage() : pages.getPrevPage()
+        if (!destination) return
+
+        const { chapter, chapterIdx, pageIdx, endReached: atEnd } = destination
+        if (chapterIdx !== currentChapterIndex || pageIdx !== currentPageNumber) {
+            onPageChanged(chapterIdx, pageIdx)
+        }
+        dispatch(setEndOfChapterReached(atEnd))
+
+        if (atEnd) {
+            if (direction === "next") onChapterFinished(chapter)
+            // AUTOPLAY-002. Прогрузка следующей главы
+            if (infinityChapter && chapter.next_chapter_id != null) {
+                void Promise.resolve(onLoadNextChapter(chapter)).catch(() => {
+                    autoplay.stop()
+                    open()
+                })
+                if (!autoplay.enabled) open()
+            } else {
+                // AUTOPLAY-004. Конец главы
+                autoplay.stop()
+                open()
+            }
+        } else if (endReached) {
+            close()
+        }
+    }
+
+    const { playgroundRef, swipeableRef, pointerHandlers } = useSwipeController({
+        slideIndex: pages.slideIndex,
+        hasPrevPage: pages.hasPrevPage,
+        hasNextPage: pages.hasNextPage,
+        onTurn: handleTurn,
         onClick: toggle,
-        onChapterEndEntered: handleChapterEndEntered,
-        onChapterEndLeaved: handleChapterEndLeaved,
-        onChapterFinished
+        // AUTOPLAY-001. Пауза прокрутки
+        onInteractionStart: () => {
+            cancel()
+            autoplay.pause()
+        },
+        onInteractionEnd: autoplay.resume
     })
-
 
     const offsetEnabled = useAppSelector(selectOffsetEnabled)
 
     return (
-        <Box
-            onPointerCancel = {(e) => {
-            }}
-        >
+        <>
+            <AutoplayConfirmation
+                enabled={autoplay.enabled}
+                running={running}
+                onPause={autoplay.pause}
+                onResume={autoplay.resume}
+                onStop={() => {
+                    autoplay.stop()
+                    open()
+                }}
+            />
             <HorizontalReaderContainer
+                {...pointerHandlers}
                 ref={playgroundRef}
                 id="offset-container"
                 offsetEnabled={offsetEnabled}
@@ -207,6 +241,6 @@ export default function HorizontalScreen({
                     ))}
                 </Box>
             </HorizontalReaderContainer>
-        </Box>
+        </>
     )
 }

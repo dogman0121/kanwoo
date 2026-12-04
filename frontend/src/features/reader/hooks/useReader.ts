@@ -1,5 +1,7 @@
 "use client"
 
+import { createAsyncThunk } from "@reduxjs/toolkit"
+import { readerClientAPI } from "../api/client.api"
 import { useCallback, useEffect, useRef, useState, useTransition } from "react"
 import { useAppDispatch } from "@/lib/state/hooks"
 import { ReaderMode } from "@/features/types/reader-mode"
@@ -11,7 +13,16 @@ import type { LoadNextChapterEvent, ChapterReadingFinishedEvent, ProgressChanged
 import { addChapter, initReader, setCurrentChapterIndex, setCurrentPageNumber, setReadingProcent } from "../states/reader/slice"
 import useReadingMode from "./useReadingMode"
 
-import { setEndOfChapterReached, stopAutoScroll } from "../states/ui/slice"
+import { setEndOfChapterReached } from "../states/ui/slice"
+
+const fetchReaderChapter = createAsyncThunk(
+    "reader/fetchChapter",
+    async (chapterId: number) => {
+        const chapter = await readerClientAPI.getChapter(chapterId)
+        if (!chapter.data.pages?.length) throw new Error("The next chapter has no pages")
+        return chapter
+    }
+)
 
 export default function useReader(initChapter: ReaderChapter, mode: ReaderMode) {
     const dispatch = useAppDispatch()
@@ -19,6 +30,7 @@ export default function useReader(initChapter: ReaderChapter, mode: ReaderMode) 
     const readingMode = useReadingMode(reader)
 
     const activeReader = useRef<Reader | null>(null)
+    const chapterLoads = useRef(new Map<number, Promise<void>>())
     const pendingReader = useRef<Reader | null>(null)
     const [initializing, startTransition] = useTransition()
     const [initializationFailed, setInitializationFailed] = useState(false)
@@ -39,9 +51,9 @@ export default function useReader(initChapter: ReaderChapter, mode: ReaderMode) 
 
         const onInitialized = ({ value: { chapter, progress } }: InitilizedEvent) => {
             activeReader.current?.destroy()
+            chapterLoads.current.clear()
             activeReader.current = candidate
             pendingReader.current = null
-            dispatch(stopAutoScroll())
             dispatch(setEndOfChapterReached(false))
             dispatch(initReader({
                 chapter,
@@ -84,6 +96,7 @@ export default function useReader(initChapter: ReaderChapter, mode: ReaderMode) 
         return () => {
             pendingReader.current?.destroy()
             activeReader.current?.destroy()
+            chapterLoads.current.clear()
             pendingReader.current = null
             activeReader.current = null
         }
@@ -99,14 +112,26 @@ export default function useReader(initChapter: ReaderChapter, mode: ReaderMode) 
     }, [dispatch, reader])
 
     const onChapterReadingFinished = useCallback(({ value: { chapter } }: ChapterReadingFinishedEvent) => {
-        reader?.setPage(chapter.id, chapter.pages!.length - 1, 100, true)
+        reader?.setPage(chapter.id, chapter.pages!.length - 1, 1, true)
     }, [reader])
 
     const onLoadNextChapter = useCallback(({ value: { chapter } }: LoadNextChapterEvent) => {
-        if (chapter.next_chapter_id) {
-            reader?.loadChapter(chapter.next_chapter_id)
-        }
-    }, [reader])
+        const id = chapter.next_chapter_id
+        if (!reader || id == null) return
+        const loads = chapterLoads.current
+        const existing = loads.get(id)
+        if (existing) return existing
+
+        const request = dispatch(fetchReaderChapter(id)).unwrap().then(next => {
+            reader.appendChapter(next)
+        }).catch(error => {
+            if (loads.get(id) !== request) return
+            loads.delete(id)
+            throw error
+        })
+        loads.set(id, request)
+        return request
+    }, [dispatch, reader])
 
     const variantHandlers: ReaderVariantHandlers = {
         onProgressChanged,

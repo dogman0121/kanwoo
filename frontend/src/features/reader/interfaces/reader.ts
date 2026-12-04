@@ -35,18 +35,11 @@ export type LoadNextChapterEvent = ReadingEvent<{
 
 export interface ReaderVariantHandlers {
     onProgressChanged?: (event: ProgressChangedEvent) => void
-    onLoadNextChapter?: (event: LoadNextChapterEvent) => void
+    onLoadNextChapter?: (event: LoadNextChapterEvent) => void | Promise<void>
     onChapterReadingFinished?: (event: ChapterReadingFinishedEvent) => void
 }
 
-export interface ReaderAutoScrollProps {
-    autoScrollRunning: boolean
-    autoScrollSpeed: number
-    onAutoScrollEnd: () => void
-}
-
-export default interface ReaderVariantProps extends ReaderVariantHandlers, ReaderAutoScrollProps {
-    autoScrollEnabled: boolean
+export default interface ReaderVariantProps extends ReaderVariantHandlers {
     infinityChapter: boolean
     pageNumbers: boolean
 }

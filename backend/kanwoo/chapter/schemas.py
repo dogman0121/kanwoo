@@ -25,15 +25,15 @@ class GetChapterSchemaMini(Schema):
     id = fields.Integer()
     name = fields.String()
     chapter = fields.Integer()
-    pages_count = fields.Integer()
+    created_at = fields.DateTime()
 
 class GetChapterSchemaFull(GetChapterSchemaMini):
+    # pages_count = fields.Integer()
     privacy = fields.Nested(PrivacySchema)
     next_chapter_id = fields.Integer()
     prev_chapter_id = fields.Integer()
     pages = fields.List(fields.Nested(GetPageSchema))
     creator = fields.Nested(GetProfileSchema)
-    created_at = fields.DateTime()
 
 class GetChapterContextSchema(Schema):
     translation = fields.Nested("GetTranslationSchemaFull")

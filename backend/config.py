@@ -6,6 +6,8 @@ load_dotenv()
 
 class Config:
     DEBUG = bool(int(os.getenv("DEBUG", "0")))
+    UPLOAD_DIR = "kanwoo/static"
+    LOG_DIR = "kanwoo/logs"
     
     SECRET_KEY = os.getenv('SECRET_KEY')
 
@@ -35,9 +37,6 @@ class Config:
     MAIL_USERNAME = os.environ.get("MAIL_USERNAME")
     MAIL_PASSWORD = os.environ.get("MAIL_PASSWORD")
     MAIL_DEFAULT_SENDER = os.environ.get("MAIL_DEFAULT_SENDER")
-
-    UPLOAD_DIR = "kanwoo/static"
-    LOG_DIR = "kanwoo/log"
 
     DOMAIN = os.environ.get("DOMAIN")
     CDN_URL = os.environ.get("CDN_URL")

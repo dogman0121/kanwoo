@@ -25,8 +25,8 @@ def setup_logs(app):
             "%(class_name)s | "
             "%(function_name)s | "
             "%(error_class)s | "
-            "%(error_message)s |"
-            "%(runtime_ms)s |"
+            "%(error_message)s | "
+            "%(runtime_ms)s | "
             "%(message)s"
         ),
         datefmt=r"%Y-%m-%d %H:%M:%S",

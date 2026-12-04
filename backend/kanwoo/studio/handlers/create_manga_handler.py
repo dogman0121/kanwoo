@@ -1,11 +1,10 @@
 from flask import request
 from dependency_injector.wiring import inject, Provide
 
-from kanwoo.studio.services import StudioMangaService
+from kanwoo.studio.services import StudioMangaService, StudioProfileService
 from kanwoo import AppContainer
 from kanwoo.utils import respond
 from kanwoo.profile.middleware import profile_required
-from kanwoo.profile.services import ProfileService
 from kanwoo.manga.dto import CreateMangaDTO
 from kanwoo.studio.schemas import CreateStudioMangaDataSchema, CreateStudioMangaFileSchema, GetStudioMangaSchema
 
@@ -14,8 +13,8 @@ from kanwoo.studio.schemas import CreateStudioMangaDataSchema, CreateStudioManga
 def create_manga_handler(
     current_profile,
     profile_slug,
-    studio_service: StudioMangaService = Provide[AppContainer.studio_manga_service],
-    profile_service: ProfileService = Provide[AppContainer.profile_container.profile_service]
+    manga_service: StudioMangaService = Provide[AppContainer.studio_container.studio_manga_service],
+    profile_service: StudioProfileService = Provide[AppContainer.studio_container.studio_profile_service]
 ):
     create_data_schema = CreateStudioMangaDataSchema().loads(request.form.get("data"))
     create_files_schema = CreateStudioMangaFileSchema().load({
@@ -36,10 +35,8 @@ def create_manga_handler(
         background = create_files_schema.get("background"),
     )
 
-    author = profile_service.user_get_profile_by_slug(current_profile, profile_slug)
+    author = profile_service.get_profile_by_slug(profile_slug)
 
-    manga = studio_service.create_manga(current_profile, author, create_dto)
+    manga = manga_service.create_manga(current_profile, author, create_dto)
 
-    manga_schema = GetStudioMangaSchema()
-
-    return respond(data=manga_schema.dump(manga))
+    return respond(data=GetStudioMangaSchema().dump(manga))

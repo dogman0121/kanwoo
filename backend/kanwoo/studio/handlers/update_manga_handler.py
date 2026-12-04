@@ -5,7 +5,6 @@ from kanwoo.studio.services import StudioMangaService
 from kanwoo import AppContainer
 from kanwoo.utils import respond
 from kanwoo.profile.middleware import profile_required
-from kanwoo.manga.services import MangaService
 from kanwoo.manga.dto import UpdateMangaDTO, NameTranslationDTO
 from kanwoo.studio.schemas import GetStudioMangaSchema, UpdateStudioMangaDataSchema, UpdateStudioMangaFileSchema
 
@@ -14,10 +13,9 @@ from kanwoo.studio.schemas import GetStudioMangaSchema, UpdateStudioMangaDataSch
 def update_manga_handler(
     current_profile,
     manga_slug,
-    studio_service: StudioMangaService = Provide[AppContainer.studio_manga_service],
-    manga_service: MangaService = Provide[AppContainer.manga_container.manga_service]
+    studio_service: StudioMangaService = Provide[AppContainer.studio_container.studio_manga_service],
 ):
-    manga = manga_service.user_get_manga_by_slug(current_profile, manga_slug)
+    manga = studio_service.get_manga_by_slug(current_profile, manga_slug)
 
     update_data_schema = UpdateStudioMangaDataSchema().loads(request.form.get("data"))
     update_files_schema = UpdateStudioMangaFileSchema().load({

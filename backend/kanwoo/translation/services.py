@@ -5,15 +5,12 @@ from kanwoo.manga.models import Manga
 from kanwoo.profile.models import Profile
 
 from .permissions import TranslationPolicy
-from .dto import UpdateTranslationDTO, CreateTranslationDTO, TranslationContextDTO
-from .entities import ReadingModeEnum
+from .dto import UpdateTranslationDTO, TranslationContextDTO
 from .models import Translation, TranslationSubscribtion
 from .repositories import TranslationRepository
 from .exceptions import (
     TranslationNotFoundException, 
-    TranslationAlreadyExistsException, 
     TranslationUpdateNotAllowed,
-    TranslationCreateNotAllowed,
     TranslationDeleteNotAllowed
 )
 
@@ -58,25 +55,6 @@ class TranslationService:
         else:
             return self.translation_repo.get_manga_translations(manga.id, official=official)
         
-    def user_create_manga_translation(self, creator_profile, owner_profile, manga: Manga, data: CreateTranslationDTO):
-        if not self.translation_policy.can_create(creator_profile, owner_profile):
-            raise TranslationCreateNotAllowed()
-        if self.translation_repo.check_translation_with_same_lang(owner_profile.id, manga.id, data.lang_id):
-            raise TranslationAlreadyExistsException()
-        
-        translation = Translation(
-            name=data.name,
-            lang_id=data.lang_id,
-            manga_id=manga.id,
-            privacy_id=data.privacy_id,
-            owner_id=owner_profile.id,
-            creator_id=creator_profile.id,
-            is_official=data.is_official,
-            default_reading_mode_id=ReadingModeEnum.VERTICAL.value
-        )
-        
-        return self.translation_repo.create_translation(translation)
-    
     def user_get_profile_translations(self, actor: Profile, profile: Profile):
         return self.translation_repo.get_profile_translations(actor, profile)
     

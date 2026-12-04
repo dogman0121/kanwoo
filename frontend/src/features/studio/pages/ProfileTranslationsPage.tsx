@@ -3,23 +3,20 @@ import EditHeaderNav from "@/components/edit/EditHeaderNav";
 import Poster from "@/features/manga/components/ui/Poster";
 import { Privacy } from "@/components/PrivacySelect";
 import { routes, toHref } from "@/constants/routes/main.routes";
-import { openSnackbar } from "@/features/global/states/app/slice";
-import { studioClientAPI } from "@/features/studio/api/client.api";
 import CreateProfileTranslationDialog from "@/features/studio/components/CreateProfileTranslationDialog";
-import CreateTranslationDialog from "@/features/studio/components/CreateProfileTranslationDialog";
 import StudioList from "@/features/studio/components/List";
 import StudioPrivacyStatus from "@/features/studio/components/ui/PrivacyStatus";
-import { convertFormToJSON, ProfileTranslationCreateFormSchema } from "@/features/studio/forms/CreateProfileTranslationForm";
+import { ProfileTranslationCreateFormSchema } from "@/features/studio/forms/CreateProfileTranslationForm";
 import { selectCreateTranslationDialogOpen, selectProfile, setCreateTranslationDialogOpen } from "@/features/studio/states/profile/page.slice";
-import { addTranslation, selectTranslations } from "@/features/studio/states/profile/translations.slice";
+import { createProfileTranslation, loadProfileTranslations, selectTranslations } from "@/features/studio/states/profile/translations.slice";
 import { StudioTranslation } from "@/features/studio/types/studio-translation.type";
 import { TranslationContext } from "@/features/translations/types";
-import { ApiError } from "@/lib/fetch/api-response.types";
 import { useAppDispatch, useAppSelector } from "@/lib/state/hooks";
 import { Entity } from "@/lib/types/Entity.type";
 import { Box, Button, Divider, Grid, Typography } from "@mui/material";
 import Link from "next/link";
-import { Children } from "react";
+import { useParams } from "next/navigation";
+import { Children, useEffect } from "react";
 
 function TranslationGrid({children}: {children: React.ReactNode}) {
     return (
@@ -43,7 +40,7 @@ function TranslationGrid({children}: {children: React.ReactNode}) {
     )
 }
 
-function TranslationGridRow({translationBlock}: {translationBlock: Entity<StudioTranslation, TranslationContext>}){ 
+function TranslationGridRow({translationBlock}: {translationBlock: Entity<StudioTranslation, TranslationContext>}){
 
     return (
         <TranslationGrid>
@@ -58,7 +55,7 @@ function TranslationGridRow({translationBlock}: {translationBlock: Entity<Studio
                         gap: 2
                     }}
                 >
-                    <Poster 
+                    <Poster
                         width="64px"
                         src={translationBlock.context?.manga?.poster?.medium}
                     />
@@ -84,18 +81,23 @@ function TranslationGridRow({translationBlock}: {translationBlock: Entity<Studio
             </Grid>
             <Grid size={2}>
                 <Typography>{translationBlock.data.chapters_count}</Typography>
-            </Grid>            
+            </Grid>
         </TranslationGrid>
     )
 }
 
-export default function PPage() {
+export default function ProfileTranslationsPage() {
     const dispatch = useAppDispatch()
 
+    const { slug } = useParams<{slug: string}>()
     const profile = useAppSelector(selectProfile)
     const translations = useAppSelector(selectTranslations)
     const createTranslationDialogOpen = useAppSelector(selectCreateTranslationDialogOpen)
-    
+
+    useEffect(() => {
+        dispatch(loadProfileTranslations(slug))
+    }, [dispatch, slug])
+
     const handleCloseDialog = () => {
         dispatch(setCreateTranslationDialogOpen(false))
     }
@@ -103,35 +105,16 @@ export default function PPage() {
     const handleCreateTranslation = async (data: ProfileTranslationCreateFormSchema) => {
         if (!profile) return
 
-        try {
-            const formData = convertFormToJSON(data)
-
-            const response = await studioClientAPI.createProfileTranslation(profile.slug, formData)
-
-            dispatch(addTranslation({
-                data: response.data,
-                context: response.context
-            }))
-            dispatch(openSnackbar({type: "success", message: "Перевод добавлен успешно"}))
-            dispatch(setCreateTranslationDialogOpen(false))
-        } catch (e) {
-            let errorMessage = "неизвестная ошибка"
-            if (e instanceof ApiError) {
-                if (e.code == "already_exists") {
-                    errorMessage = "перевод уже существует"
-                }
-            }
-            dispatch(openSnackbar({
-                type: "error", 
-                message: `При добавлении перепода произошла ошибка: ${errorMessage}`
-            }))
+        const result = await dispatch(createProfileTranslation({profileSlug: profile.slug, form: data}))
+        if (createProfileTranslation.fulfilled.match(result)) {
+            handleCloseDialog()
         }
     }
 
     return (
         <>
             <EditHeader>Мои переводы</EditHeader>
-            <EditHeaderNav 
+            <EditHeaderNav
                 buttons={
                     <>
                         <Button
@@ -160,7 +143,7 @@ export default function PPage() {
             <Divider />
             <StudioList>
                 {translations.map(t => (
-                    <TranslationGridRow 
+                    <TranslationGridRow
                         key={t.data.id}
                         translationBlock={t}
                     />

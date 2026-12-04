@@ -55,7 +55,7 @@ export const updateProfileInfo = createAsyncThunk(
         try {
             const response = await studioClientAPI.updateProfileInfo(profileSlug, formData)
 
-            thunkAPI.dispatch(openSnackbar({type: 'success', message: "Глава добавлена успешно"}))
+            thunkAPI.dispatch(openSnackbar({type: 'success', message: "Профиль обновлен успешно"}))
 
             return {
                 response: response

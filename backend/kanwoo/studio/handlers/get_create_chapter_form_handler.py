@@ -1,12 +1,10 @@
 from dependency_injector.wiring import Provide, inject
 
 from kanwoo import AppContainer, respond
-from kanwoo.exceptions import ApiForbidden
 from kanwoo.entities import Privacy
 from kanwoo.profile.middleware import profile_required
-from kanwoo.translation.services import TranslationService
-from kanwoo.chapter.services import ChapterService
 from kanwoo.studio.schemas import GetStudioCreateChapterFormSchema
+from kanwoo.studio.services import StudioChapterService, StudioTranslationService
 
 
 @profile_required()
@@ -14,15 +12,12 @@ from kanwoo.studio.schemas import GetStudioCreateChapterFormSchema
 def get_create_chapter_form_handler(
     current_profile,
     translation_id,
-    translation_service: TranslationService = Provide[AppContainer.translation_container.translation_service],
-    chapter_service: ChapterService = Provide[AppContainer.chapter_container.chapter_service]
+    translation_service: StudioTranslationService = Provide[AppContainer.studio_container.studio_translation_service],
+    chapter_service: StudioChapterService = Provide[AppContainer.studio_container.studio_chapter_service],
 ):
-    translation = translation_service.user_get_translation_by_id(current_profile, translation_id)
+    translation = translation_service.get_public_translation_by_id(translation_id)
 
-    if not translation_service.translation_policy.can_edit(current_profile, translation):
-        raise ApiForbidden()
-
-    last_chapter_number = chapter_service.user_get_translation_last_chapter_number(current_profile, translation_id)
+    last_chapter_number = chapter_service.get_translation_last_chapter_number_for_create_form(current_profile, translation)
 
     return respond(
         GetStudioCreateChapterFormSchema().dump({

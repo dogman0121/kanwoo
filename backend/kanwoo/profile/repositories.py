@@ -60,6 +60,16 @@ class ProfileRepository(BaseRepository):
 
     def user_get_profile_by_id(self, profile_id):
         return self.db_session.execute(select(Profile).filter_by(id=profile_id)).scalar()
+
+    def get_profile_by_slug(self, slug: str) -> Profile:
+        stmt = select(Profile).filter_by(slug=slug)
+        
+        return self.db_session.execute(stmt).scalar()
+
+    def get_profile_by_id(self, profile_id):
+        stmt = select(Profile).filter_by(id=profile_id)
+        
+        return self.db_session.execute(stmt).scalar()
     
     def get_user_profiles(self, user_id):
         owned = self.db_session.execute(select(Profile).filter_by(owner_id=user_id)).scalars().all()

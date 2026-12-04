@@ -63,7 +63,7 @@ function MangaGridRow({manga}: {manga: StudioManga}){
                     }}
                 >
                     <Poster 
-                        width="80px"
+                        width="64px"
                         src={manga.poster?.medium}
                     />
                     <Box

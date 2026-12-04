@@ -18,7 +18,7 @@ from kanwoo.search.containers import SearchContainer
 from kanwoo.collection.containers import CollectionContainer
 from kanwoo.database import DBTransaction
 from kanwoo.unit_of_work import UnitOfWork
-from kanwoo.studio.services import StudioChapterService, StudioMangaService, StudioProfileService, StudioTranslationService
+from kanwoo.studio.containers import StudioContainer
 from kanwoo.settings.containers import SettingsContainer
 from kanwoo.comment.containers import CommentContainer
 from kanwoo.post.containers import PostContainer
@@ -111,37 +111,18 @@ class AppContainer(containers.DeclarativeContainer):
         unit_of_work=unit_of_work,
     )
 
-    studio_manga_service = providers.Factory(
-        StudioMangaService,
-        manga_media_service=manga_container.manga_media_service,
-        manga_repo=manga_container.manga_repo,
-        manga_policy=manga_container.manga_policy,
-        moderation_service=moderation_container.moderation_service,
+    studio_container = providers.Container(
+        StudioContainer,
         db_transaction=db_transaction,
-    )
-
-    studio_profile_service = providers.Factory(
-        StudioProfileService,
-        profile_repo=profile_container.profile_repo,
-        profile_avatar_service=profile_container.profile_avatar_service,
-        profile_policy=profile_container.profile_policy,
-        db_transaction=db_transaction,
-    )
-
-    studio_chapter_service = providers.Factory(
-        StudioChapterService,
-        chapter_repo=chapter_container.chapter_repo,
-        chapter_policy=chapter_container.chapter_policy,
         unit_of_work=unit_of_work,
         file_storage=file_storage,
-        optimization_service=chapter_container.chapter_pages_optimization_service,
+        manga_container=manga_container,
+        moderation_container=moderation_container,
+        profile_container=profile_container,
+        chapter_container=chapter_container,
+        translation_container=translation_container,
     )
 
-    studio_translation_service = providers.Factory(
-        StudioTranslationService,
-        translation_repo=translation_container.translation_repo,
-        translation_policy=translation_container.translation_policy
-    )
 
     chapter_pages_optimization_service = chapter_container.chapter_pages_optimization_service
 

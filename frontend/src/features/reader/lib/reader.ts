@@ -108,8 +108,7 @@ class Reader {
         
     }
 
-    async loadChapter(chapterID: number) {
-        const chapter = await readerClientAPI.getChapter(chapterID)
+    appendChapter(chapter: ReaderChapter) {
         if (this.destroyed) return
 
         this.pageLoader?.addChapter(chapter.data.id, chapter.data.pages!)

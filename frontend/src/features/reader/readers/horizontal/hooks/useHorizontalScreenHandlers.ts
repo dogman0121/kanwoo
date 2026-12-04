@@ -27,7 +27,7 @@ export default function useHorizontalScreenHandlers(
     }, [chapters, onProgressChanged])
 
     const handleLoadNextChapter = useCallback((chapter: Chapter) => {
-        onLoadNextChapter?.({ value: { chapter } })
+        return onLoadNextChapter?.({ value: { chapter } })
     }, [onLoadNextChapter])
 
     const handleChapterFinished = useCallback((chapter: Chapter) => {

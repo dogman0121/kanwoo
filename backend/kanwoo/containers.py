@@ -18,7 +18,7 @@ from kanwoo.search.containers import SearchContainer
 from kanwoo.collection.containers import CollectionContainer
 from kanwoo.database import DBTransaction
 from kanwoo.unit_of_work import UnitOfWork
-from kanwoo.studio.services import StudioChapterService, StudioMangaService, StudioProfileService
+from kanwoo.studio.services import StudioChapterService, StudioMangaService, StudioProfileService, StudioTranslationService
 from kanwoo.settings.containers import SettingsContainer
 from kanwoo.comment.containers import CommentContainer
 from kanwoo.post.containers import PostContainer
@@ -134,8 +134,13 @@ class AppContainer(containers.DeclarativeContainer):
         chapter_policy=chapter_container.chapter_policy,
         unit_of_work=unit_of_work,
         file_storage=file_storage,
-        translation_service=translation_container.translation_service,
         optimization_service=chapter_container.chapter_pages_optimization_service,
+    )
+
+    studio_translation_service = providers.Factory(
+        StudioTranslationService,
+        translation_repo=translation_container.translation_repo,
+        translation_policy=translation_container.translation_policy
     )
 
     chapter_pages_optimization_service = chapter_container.chapter_pages_optimization_service

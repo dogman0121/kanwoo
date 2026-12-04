@@ -6,20 +6,23 @@ import { ReaderMode } from "@/features/types/reader-mode"
 import { useAppDispatch, useAppSelector } from "@/lib/state/hooks"
 import { useCallback, useEffect } from "react"
 import Alert from "@mui/material/Alert"
-import type { ReaderChapter } from "../lib/reader"
 import pageLoaderContext from "../contexts/pageLoaderContext"
 import useOffsetEnabled from "../hooks/useOffsetEnabled"
 import useToggleAutoScrollOnSpace from "../hooks/useToggleAutoScrollOnSpace"
 import usePageMetadata from "../hooks/usePageMetadata"
 import useReader from "../hooks/useReader"
+import useAutoplayController from "../hooks/controllers/useAutoplayController"
+import useNavigationController from "../hooks/controllers/useNavigationController"
+import useReaderSnackbarController from "../hooks/controllers/useReaderSnackbarController"
 import useReaderNavigation from "../hooks/useReaderNavigation"
 import useReadingSettings from "../hooks/useReadingSettings"
 import HorizontalReader from "../readers/horizontal/Reader"
 import VerticalReader from "../readers/vertical/Reader"
-import { closeChaptersPanel, DrawersEnum, selectAutoScrollEnabled, selectAutoScrollRunning, selectEndOfChapterReached, selectNavOpen, selectOpenedDrawer, selectReadingSettingsOpen, setCommentsPanelOpen, startAutoScroll, stopAutoScroll, toggleChaptersPanelOpen } from "../states/ui/slice"
+import { closeChaptersPanel, DrawersEnum, selectEndOfChapterReached, selectOpenedDrawer, selectReadingSettingsOpen, setCommentsPanelOpen, toggleChaptersPanelOpen } from "../states/ui/slice"
 import { selectCurrentChapterBlock } from "../states/reader/selectors"
 import { selectReadingSettings } from "../states/reading-settings/selectors"
 import NavigationButtons from "./NavigationButtons"
+import ReaderSnackbar from "./ReaderSnackbar"
 import { ReaderHeader } from "./ReaderHeader"
 import ReaderChaptersPanel from "./ReaderChaptersPanel"
 import ReaderCommentsPanel from "./comments/ReaderCommentsPanel"
@@ -36,18 +39,16 @@ export default function KaReader({
 }) {
     const dispatch = useAppDispatch()
     const { offsetEnabled } = useOffsetEnabled()
-    const navOpen = useAppSelector(selectNavOpen)
+    const { navOpen, open, close } = useNavigationController()
     const endReached = useAppSelector(selectEndOfChapterReached)
     const authProfile = useAppSelector(selectAuthProfile)
     const currentChapter = useAppSelector(selectCurrentChapterBlock)
     const openedDrawer = useAppSelector(selectOpenedDrawer)
     const readingSettingsOpen = useAppSelector(selectReadingSettingsOpen)
-    const { autoScrollSpeed, infinityChapter, pageNumbers } = useAppSelector(selectReadingSettings)
-    const autoScrollEnabled = useAppSelector(selectAutoScrollEnabled)
-    const autoScrollRunning = useAppSelector(selectAutoScrollRunning)
+    const { infinityChapter, pageNumbers } = useAppSelector(selectReadingSettings)
+    const { enabled: autoScrollEnabled, start: startAutoplay, stop: stopAutoplay } = useAutoplayController()
 
-
-    const handleAutoScrollEnd = useCallback(() => { dispatch(stopAutoScroll()) }, [dispatch])
+    const { show: showSnackbar, close: closeSnackbar } = useReaderSnackbarController()
 
     const { settingsLoaded } = useReadingSettings()
     const { reader, readingMode, variantHandlers, initialize, initializing, initializationFailed } = useReader(
@@ -58,17 +59,37 @@ export default function KaReader({
     const { onSelectChapter, ...navigation } = useReaderNavigation(
         currentChapter?.data.prev_chapter_id,
         currentChapter?.data.next_chapter_id,
-        initialize,
+        chapterId => {
+            stopAutoplay()
+            initialize(chapterId)
+        },
         initializing
     )
 
     useEffect(() => {
-        return handleAutoScrollEnd
-    }, [initChapter, handleAutoScrollEnd])
+        return () => {
+            stopAutoplay()
+            closeSnackbar()
+        }
+    }, [initChapter, stopAutoplay, closeSnackbar])
 
     const autoScrollAvailable = !!reader && !!readingMode && openedDrawer === null &&
-        !(readingMode === ReadingModeEnum.HORIZONTAL && endReached)
-    useToggleAutoScrollOnSpace(settingsLoaded && autoScrollAvailable && !readingSettingsOpen)
+        !readingSettingsOpen && !(readingMode === ReadingModeEnum.HORIZONTAL && endReached && !autoScrollEnabled)
+
+    const handleToggleAutoplay = useCallback(() => {
+        if (autoScrollEnabled) {
+            stopAutoplay()
+            closeSnackbar()
+            open()
+        } else {
+            // AUTOPLAY-006. Скрытие навигации при включении автопрокрутки
+            close()
+            startAutoplay()
+            showSnackbar("Автопрокрутка включена. Чтобы поставить её на паузу, нажмите на экран.")
+        }
+    }, [autoScrollEnabled, close, closeSnackbar, open, showSnackbar, startAutoplay, stopAutoplay])
+
+    useToggleAutoScrollOnSpace(settingsLoaded && autoScrollAvailable, handleToggleAutoplay)
 
     if (!settingsLoaded) return null
 
@@ -81,25 +102,22 @@ export default function KaReader({
     return (
         <pageLoaderContext.Provider value={{ pageLoader: reader?.getPageLoader() }}>
             <ReaderHeader offsetEnabled={offsetEnabled} />
+            <ReaderSnackbar />
             {initializationFailed && <Alert severity="error">?? ??????? ????????? ?????</Alert>}
             {readingMode && (
                 <ReaderVariant
                     key={reader?.currChapterID}
                     {...variantHandlers}
-                    autoScrollEnabled={autoScrollEnabled}
-                    autoScrollRunning={autoScrollRunning && !!reader}
-                    autoScrollSpeed={autoScrollSpeed}
-                    onAutoScrollEnd={handleAutoScrollEnd}
                     infinityChapter={infinityChapter}
                     pageNumbers={pageNumbers}
                 />
             )}
             <NavigationButtons
                 {...navigation}
-                open={navOpen || endReached}
+                open={navOpen || (endReached && !autoScrollEnabled)}
                 autoScrollEnabled={autoScrollEnabled}
                 autoScrollAvailable={autoScrollAvailable}
-                onToggleAutoScroll={() => dispatch(autoScrollEnabled ? stopAutoScroll() : startAutoScroll())}
+                onToggleAutoScroll={handleToggleAutoplay}
                 onToggleChapters={() => dispatch(toggleChaptersPanelOpen())}
             />
             <ReaderChaptersPanel
@@ -112,7 +130,7 @@ export default function KaReader({
                         return
                     }
 
-                    handleAutoScrollEnd()
+                    stopAutoplay()
                     onSelectChapter(chapterId)
                 }}
             />

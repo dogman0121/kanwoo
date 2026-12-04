@@ -118,6 +118,23 @@ class TranslationService:
         self.translation_repo.delete_translation_subscription(profile, translation)
 
 
+class TranslationPublicService:
+
+    def __init__(
+        self,
+        translation_repo: TranslationRepository
+    ):
+        self.translation_repo = translation_repo
+
+    def get_translation_by_id(self, translation_id):
+        translation = self.translation_repo.get_translation_by_id(translation_id, public=True)
+
+        if translation is None:
+            raise TranslationNotFoundException()
+
+        return translation
+
+
 class MangaTranslationService:
 
     def __init__(

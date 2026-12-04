@@ -1,8 +1,7 @@
 "use client"
 
-import { AUTO_SCROLL_PIXELS_PER_SECOND } from "@/constants/reader"
 import { useAppSelector } from "@/lib/state/hooks"
-import { selectCurrentChapterId, selectInitialized, selectReadingProcent } from "@/features/reader/states/reader/selectors"
+import { selectInitialized, selectReadingProcent } from "@/features/reader/states/reader/selectors"
 import ChapterBlock from "./ChapterBlock"
 import { Box } from "@mui/material"
 import useScrollController from "../hooks/controllers/useScrollController"
@@ -10,44 +9,85 @@ import OffsetContainer from "@/features/reader/components/ui/OffsetContainer"
 import { NavigationButtonsShadow } from "@/features/reader/components/NavigationButtons"
 import { selectOffsetEnabled } from "@/features/reader/states/ui/slice"
 import type { Chapter } from "@/types/chapter"
-import useNavigationController from "@/features/reader/hooks/controllers/useNavOpen"
-import type { ReaderAutoScrollProps } from "@/features/reader/interfaces/reader"
-import { useEffect, useRef } from "react"
+import useNavigationController from "@/features/reader/hooks/controllers/useNavigationController"
+import useAutoplayController from "@/features/reader/hooks/controllers/useAutoplayController"
+import AutoplayConfirmation from "@/features/reader/components/AutoplayConfirmation"
+import useTimerController from "@/features/reader/hooks/controllers/useTimerController"
+import { selectReadingSettings } from "@/features/reader/states/reading-settings/selectors"
+import { useRef, useState } from "react"
 
-export interface VerticalScreenProps extends ReaderAutoScrollProps {
+export interface VerticalScreenProps {
     chapters: Chapter[]
     infinityChapter: boolean
-    autoScrollEnabled: boolean
     onProgressChanged: (chapterIdx: number, pageNumber: number, procent: number) => void
-    onLoadNextChapter: (chapter: Chapter) => void
+    onLoadNextChapter: (chapter: Chapter) => void | Promise<void>
     onChapterEnd: (chapter: Chapter) => void
 }
 
 export default function VerticalScreen({
     chapters,
     infinityChapter,
-    autoScrollEnabled,
-    autoScrollRunning,
-    autoScrollSpeed,
-    onAutoScrollEnd,
     onProgressChanged,
     onLoadNextChapter,
     onChapterEnd
 }: VerticalScreenProps) {
     const readerInitialized = useAppSelector(selectInitialized)
     const readingProcent = useAppSelector(selectReadingProcent)
-    const currentChapterId = useAppSelector(selectCurrentChapterId)
-    const { open, close, toggle } = useNavigationController()
-    const lastAutoScrollY = useRef<number | null>(null)
+    const { navOpen, overlayOpen, open, close, toggle } = useNavigationController()
+    const autoplay = useAutoplayController()
+    const { autoScrollSpeed } = useAppSelector(selectReadingSettings)
+    const [manualScrolling, setManualScrolling] = useState(false)
+    const touchHeld = useRef(false)
+    const { schedule: scheduleScrollResume, cancel: cancelScrollResume } = useTimerController(
+        () => setManualScrolling(false)
+    )
+    // AUTOPLAY-005. Остановка на паузу при открытии навигации
+    const running = readerInitialized && chapters.length > 0 && autoplay.enabled &&
+        !autoplay.paused && !manualScrolling && !navOpen && !overlayOpen
+    const offsetEnabled = useAppSelector(selectOffsetEnabled)
 
-    const handleClick = () => {
-        toggle()
+    function preloadNextChapter(chapter: Chapter) {
+        if (!infinityChapter || chapter.next_chapter_id == null) return
+
+        // AUTOPLAY-002. Прогрузка следующей главы
+        void Promise.resolve(onLoadNextChapter(chapter)).catch(() => {
+            autoplay.stop()
+            open()
+        })
     }
 
-    const handleScroll = () => {
-        if (window.scrollY === lastAutoScrollY.current) return
+    function handleDocumentEnd() {
+        const lastChapter = chapters.at(-1)
+        if (lastChapter) preloadNextChapter(lastChapter)
+        if (!lastChapter || !infinityChapter || lastChapter.next_chapter_id == null) {
+            // AUTOPLAY-004. Конец главы
+            autoplay.stop()
+            open()
+        }
+    }
 
-        lastAutoScrollY.current = null
+    // AUTOPLAY-001. Пауза прокрутки
+    const handleScrollInput = () => {
+        if (!autoplay.enabled) return
+        setManualScrolling(true)
+        if (!touchHeld.current) scheduleScrollResume(180)
+    }
+
+    const handleTouchStart = () => {
+        touchHeld.current = true
+        cancelScrollResume()
+        handleScrollInput()
+    }
+
+    const handleTouchEnd = () => {
+        touchHeld.current = false
+        if (autoplay.enabled) handleScrollInput()
+        else setManualScrolling(false)
+    }
+
+    const handleScroll = (automatic: boolean) => {
+        if (automatic) return
+        handleScrollInput()
         close()
     }
 
@@ -55,78 +95,60 @@ export default function VerticalScreen({
         chapters,
         readerInitialized,
         readingProcent,
-        disableInfinityChapter: !infinityChapter,
-        onLoadNextChapter,
+        automaticScroll: running,
+        automaticScrollSpeed: autoScrollSpeed,
+        onAutomaticScrollEnd: handleDocumentEnd,
+        onNearDocumentEnd: preloadNextChapter,
         onChapterEnd,
-        onTopReached: open,
-        onTopLeaved: autoScrollEnabled ? undefined : open,
-        onBottomReached: open,
-        onBottomLeaved: autoScrollEnabled ? undefined : open,
-        onClick: handleClick,
-        onScroll: autoScrollEnabled ? undefined : handleScroll,
+        onTopReached: autoplay.enabled ? undefined : open,
+        onTopLeaved: autoplay.enabled ? undefined : open,
+        onBottomReached: autoplay.enabled ? undefined : open,
+        onBottomLeaved: autoplay.enabled ? undefined : open,
+        onClick: toggle,
+        onScroll: handleScroll,
         onProgressChanged
     })
 
-    const offsetEnabled = useAppSelector(selectOffsetEnabled)
-
-    useEffect(() => {
-        if (!autoScrollRunning || !readerInitialized || currentChapterId == null) return
-
-        let frameId: number
-        let previousTime: number | undefined
-        let pendingDistance = 0
-
-        const tick = (time: number) => {
-            const chapter = chaptersRef.current.get(currentChapterId)
-            const remaining = Math.min(
-                chapter?.getBoundingClientRect().bottom ?? Infinity,
-                document.documentElement.scrollHeight - window.scrollY
-            ) - window.innerHeight
-
-            if (remaining <= 1) {
-                onAutoScrollEnd()
-                return
-            }
-
-            pendingDistance += Math.min(time - (previousTime ?? time), 50) * AUTO_SCROLL_PIXELS_PER_SECOND * autoScrollSpeed / 1000
-            previousTime = time
-            const distance = Math.min(Math.floor(pendingDistance), remaining)
-            if (distance >= 1) {
-                const previousScrollY = window.scrollY
-                window.scrollBy({ top: distance, behavior: "instant" })
-                if (window.scrollY !== previousScrollY) lastAutoScrollY.current = window.scrollY
-                pendingDistance -= distance
-            }
-
-            frameId = window.requestAnimationFrame(tick)
-        }
-
-        frameId = window.requestAnimationFrame(tick)
-        return () => window.cancelAnimationFrame(frameId)
-    }, [autoScrollRunning, autoScrollSpeed, chaptersRef, currentChapterId, onAutoScrollEnd, readerInitialized])
-
     return (
-        <Box ref={playgroundRef}>
-            <OffsetContainer offsetEnabled={offsetEnabled}>
-                {chapters.map((chapter) => (
-                    <ChapterBlock 
-                        key={`chapter_page_chapter_${chapter.id}`}
-                        chapter={chapter}
-                        ref={(node) => {
-                            if (node) {
-                                chaptersRef.current.set(chapter.id, node)
-                            } else {
-                                chaptersRef.current.delete(chapter.id)
-                            }
-                        }}
-                    />
-                ))}
-                <Box sx={{
-                    bgcolor: "header.main",
-                }}>
-                    <NavigationButtonsShadow />
-                </Box>
-            </OffsetContainer>
-        </Box>
+        <>
+            <AutoplayConfirmation
+                enabled={autoplay.enabled}
+                running={running}
+                onPause={autoplay.pause}
+                onResume={autoplay.resume}
+                onStop={() => {
+                    autoplay.stop()
+                    open()
+                }}
+            />
+            <Box
+                ref={playgroundRef}
+                onWheel={handleScrollInput}
+                onTouchStart={handleTouchStart}
+                onTouchEnd={handleTouchEnd}
+                onTouchCancel={handleTouchEnd}
+            >
+                <OffsetContainer offsetEnabled={offsetEnabled}>
+                    {chapters.map((chapter) => (
+                        <ChapterBlock
+                            key={`chapter_page_chapter_${chapter.id}`}
+                            chapter={chapter}
+                            ref={(node) => {
+                                if (node) {
+                                    chaptersRef.current.set(chapter.id, node)
+                                } else {
+                                    chaptersRef.current.delete(chapter.id)
+                                }
+                            }}
+                        />
+                    ))}
+                    <Box sx={{
+                        bgcolor: "header.main",
+                    }}>
+                        <NavigationButtonsShadow />
+                    </Box>
+                </OffsetContainer>
+            </Box>
+        </>
     )
 }

@@ -27,8 +27,11 @@ jest.mock("@/lib/fetch/features/translation/client.api", () => ({
     translationClientApi: { getChapters: jest.fn(), getSubscription: jest.fn(), setSubscription: jest.fn() }
 }))
 
+beforeEach(() => {
+    jest.resetAllMocks()
+})
+
 test.each(["desktop", "mobile"])("%s reader retries chapters and reuses the cache until it unmounts", async deviceType => {
-    jest.clearAllMocks()
     const translations = [
         { id: 1, owner: { name: "Первая команда" }, chapters_count: 1 },
         { id: 2, owner: { name: "Вторая команда" }, chapters_count: 2 }
@@ -64,10 +67,9 @@ test.each(["desktop", "mobile"])("%s reader retries chapters and reuses the cach
     )
     const { rerender, unmount } = render(renderPanel(true))
 
-    await screen.findByRole("button", { name: /Текущая глава/ })
-
     expect(await screen.findByText("Не удалось загрузить переводы")).toBeTruthy()
     fireEvent.click(screen.getByRole("button", { name: "Обновить" }))
+    await screen.findByRole("button", { name: /Текущая глава/ })
     const otherTranslation = await screen.findByRole("button", { name: /Вторая команда/ })
     fireEvent.click(otherTranslation)
     expect(await screen.findByRole("button", { name: "Обновить" })).toBeTruthy()
@@ -135,7 +137,6 @@ test("reader updates an official translation subscription after confirmation and
 })
 
 test("reader cache deduplicates pending requests and ignores responses from before a reset", async () => {
-    jest.clearAllMocks()
     let releaseFirstRequest = () => {}
     const pending = new Promise<void>(resolve => {
         releaseFirstRequest = resolve
@@ -164,7 +165,7 @@ test("reader cache deduplicates pending requests and ignores responses from befo
     expect(getChapters).toHaveBeenCalledTimes(2)
 })
 
-test("the manga page opens chapters after retrying the translation request", async () => {
+test("the manga page opens chapters after retrying the translation and chapter requests", async () => {
     jest.mocked(mangaClientApi.getTranslations)
         .mockRejectedValueOnce(new Error("Request failed"))
         .mockResolvedValueOnce({
@@ -174,9 +175,11 @@ test("the manga page opens chapters after retrying the translation request", asy
             pagination: null,
             permission: null
         })
-    jest.mocked(translationClientApi.getChapters).mockResolvedValueOnce({
-        data: [{ id: 10, chapter: 1, name: "Первая глава" }]
-    } as Awaited<ReturnType<typeof translationClientApi.getChapters>>)
+    jest.mocked(translationClientApi.getChapters)
+        .mockRejectedValueOnce(new Error("Request failed"))
+        .mockResolvedValueOnce({
+            data: [{ id: 10, chapter: 1, name: "Первая глава" }]
+        } as Awaited<ReturnType<typeof translationClientApi.getChapters>>)
 
     const store = makeStore()
     store.dispatch(addManga({ data: { id: 1, slug: "manga" } as Manga }))
@@ -188,7 +191,61 @@ test("the manga page opens chapters after retrying the translation request", asy
     )
 
     fireEvent.click(await screen.findByRole("button", { name: "Обновить" }))
+    await screen.findByRole("button", { name: "Сортировать" })
+    fireEvent.click(await screen.findByRole("button", { name: "Обновить" }))
     fireEvent.click(await screen.findByRole("button", { name: /Первая глава/ }))
     expect(mockPush).toHaveBeenCalledWith(expect.stringMatching(/^\/chapters\/10\??$/))
     expect(screen.queryByRole("group", { name: "Переводы" })).toBeNull()
+    expect(jest.mocked(translationClientApi.getChapters).mock.calls).toEqual([[1], [1]])
+})
+
+test("the manga page shows translations and loads chapters independently for each translation", async () => {
+    let releaseFirstRequest = () => {}
+    const pending = new Promise<void>(resolve => {
+        releaseFirstRequest = resolve
+    })
+    const responseFields = { context: [], metadata: null, pagination: null, permission: null }
+    jest.mocked(mangaClientApi.getTranslations).mockResolvedValueOnce({
+        ...responseFields,
+        data: [
+            { id: 1, owner: { name: "Первая команда" }, chapters_count: 1 },
+            { id: 2, owner: { name: "Вторая команда" }, chapters_count: 1 }
+        ] as Translation[]
+    })
+    const getChapters = jest.mocked(translationClientApi.getChapters)
+    getChapters
+        .mockImplementationOnce(async () => {
+            await pending
+            return { ...responseFields, data: [{ id: 10, chapter: 1, name: "Первая глава" } as Chapter] }
+        })
+        .mockResolvedValueOnce({
+            ...responseFields,
+            data: [{ id: 20, chapter: 2, name: "Вторая глава" } as Chapter]
+        })
+
+    const store = makeStore()
+    store.dispatch(addManga({ data: { id: 1, slug: "manga" } as Manga }))
+    store.dispatch(setManga("manga"))
+    render(
+        <Provider store={store}>
+            <ChapterSection />
+        </Provider>
+    )
+
+    const firstTranslation = await screen.findByRole("button", { name: /Первая команда/ })
+    const secondTranslation = screen.getByRole("button", { name: /Вторая команда/ })
+    const firstPanel = document.getElementById(firstTranslation.getAttribute("aria-controls")!)!
+    expect(within(firstPanel).getByRole("progressbar")).toBeTruthy()
+
+    fireEvent.click(secondTranslation)
+    expect(await screen.findByRole("button", { name: /Вторая глава/ })).toBeTruthy()
+    expect(screen.queryByRole("progressbar")).toBeNull()
+
+    fireEvent.click(firstTranslation)
+    expect(within(firstPanel).getByRole("progressbar")).toBeTruthy()
+    expect(getChapters.mock.calls).toEqual([[1], [2]])
+
+    releaseFirstRequest()
+    expect(await screen.findByRole("button", { name: /Первая глава/ })).toBeTruthy()
+    expect(screen.queryByRole("progressbar")).toBeNull()
 })

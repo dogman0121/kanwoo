@@ -21,11 +21,14 @@ class ReadingSessionController {
 
     sessionID: number = -1
 
-    debouncedChapterID: number = 0
-    debouncedProcent: number = 0
-    debouncedPageNumber: number = 0
-    debouncedIsFinished: boolean = false
-    debounceTimerID: NodeJS.Timeout | null = null
+    private pendingProgress: Array<{
+        chapterID: number
+        pageNumber: number
+        procent: number
+        isFinished: boolean
+    }> = []
+    private saveTimer: ReturnType<typeof setTimeout> | null = null
+    private saveQueue: Promise<void> = Promise.resolve()
 
     constructor(props: ReadingSessionControllerProps) {
 
@@ -106,30 +109,35 @@ class ReadingSessionController {
         }
     }
 
-    async _sendSaveRequest(
-        chapterID: number, 
-        pageNumber: number, 
-        procent: number,
-        isFinished: boolean, 
-    ) {
+    _sendSaveRequest(chapterID: number, pageNumber: number, procent: number, isFinished: boolean) {
+        const progress = { chapterID, pageNumber, procent, isFinished }
+        const lastIndex = this.pendingProgress.length - 1
+        if (this.pendingProgress[lastIndex]?.chapterID === chapterID) {
+            this.pendingProgress[lastIndex] = progress
+        } else {
+            this.pendingProgress.push(progress)
+        }
 
-        if (this.sessionID != -1 && !this.debounceTimerID)
-            this.debounceTimerID = setTimeout(() => {
-                readerClientAPI.updateSession(
-                    this.sessionID, 
-                    this.debouncedChapterID,
-                    this.debouncedPageNumber,
-                    this.debouncedProcent,
-                    this.debouncedIsFinished,
-                )
+        if (this.saveTimer !== null) return
 
-                this.debounceTimerID = null
-            }, 2000)
-        
-        this.debouncedChapterID = chapterID
-        this.debouncedIsFinished = isFinished
-        this.debouncedPageNumber = pageNumber
-        this.debouncedProcent = procent
+        this.saveTimer = setTimeout(() => {
+            const batch = this.pendingProgress
+            this.pendingProgress = []
+            this.saveTimer = null
+
+            // The server updates the bookmark on every save. Preserve reading order.
+            this.saveQueue = this.saveQueue.then(async () => {
+                for (const entry of batch) {
+                    try {
+                        await readerClientAPI.updateSession(
+                            this.sessionID, entry.chapterID, entry.pageNumber, entry.procent, entry.isFinished
+                        )
+                    } catch {
+                        if (entry.isFinished) this.chaptersReadingStates.delete(entry.chapterID)
+                    }
+                }
+            })
+        }, 2000)
     }
 }
 

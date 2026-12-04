@@ -54,14 +54,22 @@ class ChapterRepository(BaseRepository):
             )
         ).scalar()
 
-    def get_translation_chapters(self, translation_id):
-        return self.db_session.execute(
+    def get_translation_chapters(self, translation_id, public=True):
+        stmt = (
             select(Chapter)
-            .filter_by(
-                translation_id=translation_id
+            .where(
+                Chapter.translation_id==translation_id
             )
-            .order_by(Chapter.chapter.asc(), Chapter.extra_number.asc().nulls_first())
-        ).scalars().all()
+        )
+
+        if public:
+            stmt = stmt.where(
+                Chapter.privacy_id == Privacy.PUBLIC.value
+            )
+
+        stmt = stmt.order_by(Chapter.chapter.asc(), Chapter.extra_number.asc().nulls_first())
+        
+        return self.db_session.execute(stmt).scalars().all()
     
     def check_chapter_with_number(self, translation_id, chapter_number, extra_number):
         return self.db_session.execute(select(select(Chapter).where(

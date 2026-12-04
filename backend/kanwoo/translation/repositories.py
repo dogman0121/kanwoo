@@ -10,8 +10,18 @@ from .models import Translation, TranslationSubscribtion
 
 class TranslationRepository(BaseRepository):
 
-    def get_translation_by_id(self, translation_id):
-        return self.db_session.execute(select(Translation).filter_by(id=translation_id)).scalar()
+    def get_translation_by_id(self, translation_id, public=True):
+        stmt = (
+            select(Translation)
+            .where(
+                Translation.id==translation_id
+            )
+        )
+
+        if public:
+            stmt = stmt.where(Translation.privacy_id == Privacy.PUBLIC.value)
+
+        return self.db_session.execute(stmt).scalar()
 
     def get_manga_translations(
         self, 

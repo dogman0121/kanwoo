@@ -3,6 +3,8 @@ import time
 from flask import current_app
 from kombu.exceptions import OperationalError
 
+
+from kanwoo.logs import log_runtime
 from kanwoo.file_storage import CHAPTER_OBJECT_PREFIX, FileStorageMixin, S3Storage
 from kanwoo.uuid import UUIDGenerator
 from kanwoo.image import ImageServiceFactory, Img
@@ -119,79 +121,6 @@ class ChapterService:
             self.chapter_repo.create_chapter(chapter)
             
             return chapter
-    
-    def user_get_translation_chapters(self, actor, translation):
-        chapters = self.chapter_repo.get_translation_chapters(translation.id)
-
-        return chapters
-    
-    def system_update_pages(self, chapter: Chapter, pages: list[File], pages_order: list[str]):
-        with self.db_transaction:
-            uses_chapter_pages = bool(chapter.chapter_pages)
-            ordered_pages: dict[int, File | Page | ChapterPage | OptimizedPage] = {}
-            for existing_page in chapter.pages:
-                try:
-                    ordered_pages[pages_order.index(existing_page.uuid)] = existing_page
-                except ValueError:
-                    if isinstance(existing_page, OptimizedPage):
-                        source = existing_page.source_page
-                        source.optimized_pages.remove(existing_page)
-                        if not source.optimized_pages:
-                            chapter.chapter_pages.remove(source)
-                    elif isinstance(existing_page, ChapterPage):
-                        chapter.chapter_pages.remove(existing_page)
-                    else:
-                        self.chapter_page_service.delete_page(existing_page)
-
-            for new_page in pages:
-                ordered_pages[pages_order.index(new_page.filename)] = new_page
-
-            order = 0
-            next_part_order = {}
-            for index in sorted(ordered_pages):
-                page = ordered_pages[index]
-                if isinstance(page, OptimizedPage):
-                    source = page.source_page
-                    if source not in next_part_order:
-                        source.order = order
-                        order += 1
-                        next_part_order[source] = 0
-                    page.order = next_part_order[source]
-                    next_part_order[source] += 1
-                elif not isinstance(page, File):
-                    page.order = order
-                    order += 1
-                elif uses_chapter_pages:
-                    parts = self.pages_optimization_service.optimize_file(page)
-                    chapter.chapter_pages.extend(
-                        ChapterPage(file=part.file, width=part.width, height=part.height, order=order + part.order)
-                        for part in parts
-                    )
-                    order += len(parts)
-                else:
-                    self.chapter_page_service.create_page(chapter, page, order)
-                    order += 1
-
-    
-    def user_update_chapter(self, profile, chapter: Chapter, data: UpdateChapterDTO):
-        if not self.chapter_policy.can_edit(profile, chapter):
-            raise ChapterUpdateNotAllowed()
-
-        chapter_with_same_number_exists = self.chapter_repo.check_chapter_with_number(chapter.translation_id, data.chapter, data.extra_number)
-        if chapter.chapter != data.chapter and chapter_with_same_number_exists:
-            raise ChapterWithNumberAlreadyExists()
-
-        with self.db_transaction:
-            self.system_update_pages(chapter, data.pages, data.pages_order)
-
-            updated_chapter = self.chapter_repo.update_chapter(chapter, {
-                "name": data.name,
-                "chapter": data.chapter,
-                "privacy_id": data.privacy_id,
-                "extra_number": data.extra_number,
-            })
-
-        return updated_chapter
 
     def system_delete_chapter(self, chapter: Chapter):
         self._delete_chapter(chapter)
@@ -201,25 +130,6 @@ class ChapterService:
             self.chapter_repo.delete_chapter(chapter)
 
         raise ChapterDeleteNotAllowed
-
-    def user_get_chapter_context(
-        self, 
-        actor, 
-        chapter: Chapter,
-        include_translation = False,
-        include_manga = False
-    ):
-        context = ChapterContextDTO(
-            translation=None,
-            manga=None
-        )
-
-        if include_manga:
-            context.manga = chapter.translation.manga
-        if include_translation:
-            context.translation = chapter.translation
-
-        return context
 
     def user_get_last_added_chapters(self, actor, cursor):
         return self.chapter_repo.get_last_added_chapters(actor, cursor)
@@ -241,6 +151,12 @@ class ChapterPublicService:
             raise ChapterNotFoundException()
 
         return chapter
+
+    @log_runtime
+    def get_translation_chapters(self, translation_id):
+        chapters = self.chapter_repo.get_translation_chapters(translation_id, public=True)
+
+        return chapters or []
 
 class ChapterFrontendMetadataService(FrontendMetadataServiceMixin):
     

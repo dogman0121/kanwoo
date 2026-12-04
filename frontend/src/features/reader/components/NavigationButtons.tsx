@@ -88,7 +88,7 @@ export default function NavigationButtons({
                     visibility: open ? "visible" : "hidden",
                 
                     flexDirection: "row",
-                    gap: { xs: 1, sm: 4 },
+                    gap: { xs: 2, sm: 4 },
                     transition: theme.transitions.create('margin', {
                         easing: theme.transitions.easing.easeOut,
                         duration: theme.transitions.duration.enteringScreen,

@@ -1,15 +1,1 @@
 # kanwoo
-
-## Запуск dev-стенда
-
-Из корня репозитория:
-
-```sh
-bash dev.sh                  # backend и frontend параллельно
-bash dev.sh --mode=all       # то же самое
-bash dev.sh --mode=backend   # только backend
-bash dev.sh --mode=frontend  # только frontend
-```
-
-Скрипт запускает `poetry run dev` в `backend/` и `npm run dev` в
-`frontend/`. Команда `dev` во фронтенде уже включает Turbopack.

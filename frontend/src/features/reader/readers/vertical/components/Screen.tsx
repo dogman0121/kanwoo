@@ -10,7 +10,7 @@ import OffsetContainer from "@/features/reader/components/ui/OffsetContainer"
 import { NavigationButtonsShadow } from "@/features/reader/components/NavigationButtons"
 import { selectOffsetEnabled } from "@/features/reader/states/ui/slice"
 import type { Chapter } from "@/types/chapter"
-import useNavigationController from "@/features/reader/hooks/controllers/useNavOpen"
+import useNavigationController from "@/features/reader/hooks/controllers/useNavigationController"
 import type { ReaderAutoScrollProps } from "@/features/reader/interfaces/reader"
 import { useEffect, useRef } from "react"
 

@@ -413,12 +413,6 @@ class StudioTranslationService:
 
         return translation
 
-    def get_public_translation_by_id(self, translation_id: int) -> Translation:
-        translation = self.translation_repo.get_translation_by_id(translation_id, public=True)
-        if translation is None:
-            raise TranslationNotFoundException()
-        return translation
-
     def get_official_manga_translations(self, manga: Manga):
         return self.translation_repo.get_manga_translations(manga.slug, official=True, public=True)
 

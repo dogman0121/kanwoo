@@ -14,7 +14,7 @@ def update_translation_handler(
     translation_id,
     translation_service: StudioTranslationService = Provide[AppContainer.studio_container.studio_translation_service]
 ):
-    translation = translation_service.get_public_translation_by_id(translation_id)
+    translation = translation_service.get_translation_by_id(translation_id)
 
     update_data = UpdateStudioTranslationSchema().load(request.json)
 

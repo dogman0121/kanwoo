@@ -65,6 +65,8 @@ class StudioTranslationPolicy:
         return self._policy.can_view(profile, translation)
 
     def can_edit(self, profile: Profile, translation: Translation) -> bool:
+        if profile.role >= ADMIN_ROLE: return True
+        
         return self._policy.can_edit(profile, translation)
 
     def can_view_chapters(self, profile: Profile, translation: Translation) -> bool:

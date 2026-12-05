@@ -2,6 +2,7 @@ import { combineReducers, configureStore } from '@reduxjs/toolkit'
 import { mangaPageReducer } from '../../features/manga/states/manga-page/reducer'
 import { homePageReducer } from '../../features/home/states/home-page/reducer'
 import adminMangaReducer from "@/features/admin/states/manga.slice"
+import adminProfilesReducer from "@/features/admin/states/profiles.slice"
 import adminPageReducer from './features/admin-page/adminPageSlice'
 import settingsPageReducer from './features/settings-page/slice'
 import authProfileCollectionsReducer from '../../features/collection/states/auth-profile-collections-page/slice'
@@ -26,6 +27,7 @@ const rootReducers = combineReducers({
   mangaPage: mangaPageReducer,
   adminPage: adminPageReducer,
   adminManga: adminMangaReducer,
+  adminProfiles: adminProfilesReducer,
   settingsPage: settingsPageReducer,
   authProfileCollectionsPage: authProfileCollectionsReducer,
   authProfileHistoryPage: authProfileHistoryPage,

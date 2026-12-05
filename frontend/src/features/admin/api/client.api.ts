@@ -7,13 +7,13 @@ import type { Profile } from "@/types/profile"
 const mangaPath = (slug: string) => `/admin/manga/${encodeURIComponent(slug)}`
 
 export const adminClientApi = {
-    getMangaList: (query: string, page: number, statuses: string[]) => {
+    getMangaList: (query: string, page: number, statuses: string[], signal?: AbortSignal) => {
         const params = new URLSearchParams({ query, page: String(page) })
         statuses.forEach(status => params.append("status", status))
-        return clientFetch.get<AdminManga[], null, null, PagePagination>(`/admin/manga?${params}`)
+        return clientFetch.get<AdminManga[], null, null, PagePagination>(`/admin/manga?${params}`, { signal })
     },
-    getManga: (slug: string) =>
-        clientFetch.get<AdminManga>(mangaPath(slug)),
+    getManga: (slug: string, signal?: AbortSignal) =>
+        clientFetch.get<AdminManga>(mangaPath(slug), { signal }),
     createManga: (body: FormData) =>
         clientFetch.post<AdminManga>("/admin/manga", { body }),
     updateManga: (slug: string, body: FormData) =>
@@ -26,4 +26,6 @@ export const adminClientApi = {
         clientFetch.get<Profile[], null, null, PagePagination>(
             `/admin/profiles?${new URLSearchParams({ query, page: String(page) })}`,
         ),
+    createProfile: (body: FormData) =>
+        clientFetch.post<Profile>("/admin/profiles", { body }),
 }

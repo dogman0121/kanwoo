@@ -65,6 +65,10 @@ export const adminApiConfig: ApiConfig = {
         GET: {
             mode: "proxy",
             url: "/admin/profiles"
+        },
+        POST: {
+            mode: "proxy",
+            url: "/admin/profiles"
         }
     },
     "/admin/reports/:id": {

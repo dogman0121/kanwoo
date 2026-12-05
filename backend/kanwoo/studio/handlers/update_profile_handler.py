@@ -16,7 +16,7 @@ def update_profile_handler(
     studio_service: StudioProfileService = Provide[AppContainer.studio_container.studio_profile_service],
     profile_service: StudioProfileService = Provide[AppContainer.studio_container.studio_profile_service]
 ):
-    profile = profile_service.get_profile_by_slug(profile_slug)
+    profile = profile_service.get_profile_by_slug(current_profile, profile_slug)
 
     update_data_schema = UpdateStudioProfileDataSchema().loads(request.form.get("data"))
     update_files_schema = UpdateStudioProfileFileSchema().load({

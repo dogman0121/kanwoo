@@ -276,6 +276,6 @@ def create_profile_route(
         creator_id=current_profile.id
     )
 
-    profile = profile_service.user_create_profile(current_profile, profile_create_dto)
+    profile = profile_service.create_profile(current_profile, profile_create_dto)
 
     return respond(data = GetProfileSchema().dump(profile))

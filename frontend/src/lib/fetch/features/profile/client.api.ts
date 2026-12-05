@@ -17,7 +17,7 @@ export const profileClientApi = {
     },
 
     checkProfileSlug(slug: string) {
-        return clientFetch.get<{available: boolean}>(`/profiles/check_slug?slug=${slug}`);
+        return clientFetch.get<{available: boolean}>(`/profiles/check-slug?${new URLSearchParams({ slug })}`);
     },
 
     getProfiles() {

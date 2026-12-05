@@ -33,8 +33,8 @@ class MangaModerationRepository(ModerationRepository):
             )
         ).scalar()
     
-    def add_moderation_status(self, moderation_status):
-        moderation_status.add(commit=True)
+    def add_moderation_status(self, moderation_status, *, commit=True):
+        moderation_status.add(commit=commit)
 
         return moderation_status
     

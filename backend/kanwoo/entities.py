@@ -18,8 +18,8 @@ class FileAction(Enum):
     DELETE = "delete"
 
 class Privacy(Enum):
-    PRIVATE = 1,
-    PUBLIC = 2,
+    PRIVATE = 1
+    PUBLIC = 2
     BY_LINK = 3
 
 class FileType(Enum):

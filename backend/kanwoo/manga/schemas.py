@@ -53,7 +53,7 @@ class GetMangaNameTranslationsSchema(Schema):
     name = fields.String()
 
 class GetMangaCreateNameTranslationSchema(Schema):
-    lang = fields.Integer(required=True)
+    lang = fields.Integer(required=True, allow_none=True)
     name = fields.String(required=True)
 
 class GetMangaTranslationSchema(Schema):

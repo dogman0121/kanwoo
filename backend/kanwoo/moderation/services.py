@@ -38,7 +38,7 @@ class ModerationService:
 
         return moderation_status
     
-    def system_update_manga_moderation_status(self, manga, data: ModerationStatusUpdateDTO):
+    def system_update_manga_moderation_status(self, manga, data: ModerationStatusUpdateDTO, *, commit=True):
         moderation_status = MangaModerationStatus(
             manga_id=manga.id,
             status_type_id=data.status_type_id,
@@ -46,6 +46,6 @@ class ModerationService:
             creator_id=None
         )
 
-        self.manga_moderation_repo.add_moderation_status(moderation_status)
+        self.manga_moderation_repo.add_moderation_status(moderation_status, commit=commit)
 
         return moderation_status

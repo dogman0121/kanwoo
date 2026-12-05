@@ -10,17 +10,19 @@ import MangaAdult from "../../manga/forms/components/MangaAdult"
 import MangaGenres from "../../manga/forms/components/MangaGenres"
 import MangaBackground from "../components/ui/manga/Background"
 import PrivacySelect, { Privacy } from "@/components/PrivacySelect"
+import { selectMeta } from "@/features/global/states/meta/meta.slice"
+import { useAppSelector } from "@/lib/state/hooks"
+import { getMangaCreateDefaults } from "@/features/manga/forms/manga-create-defaults"
 
 
-export function getDefaultValues() {
+function getDefaultValues(defaults: ReturnType<typeof getMangaCreateDefaults>): Partial<MangaCreateFormSchema> {
     return {
         name: "",
+        privacyId: Privacy.PRIVATE,
         description: "",
-        typeId: 1,
-        statusId: 1,
-        adultId: 1,
+        adultId: "",
         genresIds: [],
-        year: new Date().getFullYear()
+        ...defaults,
     }
 }
 
@@ -28,19 +30,20 @@ export interface MangaCreateFormSchema {
     name: string,
     privacyId: number,
     description: string,
-    year: number,
-    typeId: number,
-    statusId: number,
-    adultId: number,
+    year: number | "",
+    typeId: number | "",
+    statusId: number | "",
+    adultId: number | "",
     genresIds: number[],
     poster: File,
     background: File
 }
 
 export function useCreateMangaForm() {
+    const defaults = getMangaCreateDefaults(useAppSelector(selectMeta)?.manga)
     const props = useForm<MangaCreateFormSchema>({
         mode: "onChange",
-        defaultValues: getDefaultValues()
+        defaultValues: getDefaultValues(defaults)
     });
 
     return props
@@ -84,7 +87,7 @@ export default function CreateMangaForm({
                         control={control}
                         name="name"
                         rules={{
-                            required: "Это поле не должно быть пустым"
+                            validate: value => Boolean(value.trim()) || "Введите название"
                         }}
                         render={({field: {value, ...props}, fieldState: {invalid, error}}) => (
                             <MangaName
@@ -159,11 +162,8 @@ export default function CreateMangaForm({
                             <Controller 
                                 name="year"
                                 control={control}
-                                render={({field: {value, ...props}}) => (
-                                    <MangaYear 
-                                        value={value}
-                                        {...props}
-                                    />
+                                render={({ field: { ref, ...field } }) => (
+                                    <MangaYear {...field} inputRef={ref} />
                                 )}
                             />
                         </Grid>
@@ -173,6 +173,7 @@ export default function CreateMangaForm({
                                 control={control}
                                 render={({field: {value, ...props}}) => (
                                     <MangaAdult
+                                        allowEmpty
                                         value={value}
                                         {...props}
                                     />

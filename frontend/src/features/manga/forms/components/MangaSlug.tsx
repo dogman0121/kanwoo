@@ -4,7 +4,6 @@ import EditInput from "@/components/edit/Input";
 import { CircularProgress, InputAdornment, TextFieldProps } from "@mui/material";
 import ErrorRoundedIcon from '@mui/icons-material/ErrorRounded';
 import CheckCircleRoundedIcon from '@mui/icons-material/CheckCircleRounded';
-import { studioClientApi } from "@/lib/fetch/features/studio/client";
 import { clientFetch } from "@/lib/fetch/client-fetch.util";
 
 
@@ -14,18 +13,33 @@ export async function validateSlug(slug: string) {
     return response.data.available;
 }
 
-export default function MangaSlug({value, slugChecking, defaultValue, error, ...props}: TextFieldProps & {slugChecking: boolean}) {
+type MangaSlugProps = TextFieldProps & {
+    slugChecking?: boolean
+    showAvailability?: boolean
+}
+
+export default function MangaSlug({
+    value,
+    slugChecking = false,
+    showAvailability = true,
+    defaultValue,
+    error,
+    ...props
+}: MangaSlugProps) {
+    const caption = props.required === false
+        ? "Тег используется в URL. Если оставить поле пустым, тег будет создан из названия."
+        : "Тег используется в URL. Используйте латинские буквы, цифры, дефис или подчёркивание."
     return (
         <EditInput 
             label="Тег манги"
-            caption="Уникальная последовательность из цифр и латинских букв. Используется в url. (обязательно)"
+            caption={caption}
             inputProps={{
                 value: value,
                 error: error,
                 placeholder: 'Введите тег',
                 slotProps: {
                     input: {
-                        endAdornment: 
+                        endAdornment: showAvailability && (
                             <InputAdornment position="end">
                                 {(slugChecking) && (
                                     <CircularProgress
@@ -39,6 +53,7 @@ export default function MangaSlug({value, slugChecking, defaultValue, error, ...
                                     <ErrorRoundedIcon color="error"/>
                                 )}
                             </InputAdornment>
+                        )
                         
                     }
                 },

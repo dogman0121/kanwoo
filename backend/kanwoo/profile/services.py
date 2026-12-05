@@ -129,6 +129,17 @@ class ProfileAuthService:
         return self.profile_auth_policy.can_use(user, profile)
         
 
+class ProfilePublicService:
+    def __init__(self, profile_repo: ProfileRepository):
+        self.profile_repo = profile_repo
+
+    def get_profile_by_id(self, profile_id: int) -> Profile:
+        profile = self.profile_repo.get_profile_by_id(profile_id)
+        if profile is None:
+            raise ProfileNotFoundException()
+        return profile
+
+
 class ProfileService:
 
     def __init__(

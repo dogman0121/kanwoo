@@ -1,11 +1,10 @@
-import theme from "@/constants/themes/main.theme";
-import { useAppSelector } from "@/lib/state/hooks";
-import { Box, Drawer, DrawerProps, IconButton, styled } from "@mui/material";
+import { Drawer, DrawerProps, IconButton, styled, type Breakpoint } from "@mui/material";
 import { Children } from "react";
 import ChevronLeftIcon from '@mui/icons-material/ChevronLeft';
-import { selectDeviceType } from "@/features/global/states/app/slice";
-
-const drawerWidth = 280;
+type EditDrawerProps = DrawerProps & {
+    drawerWidth?: number | Partial<Record<Breakpoint, number>>
+    hideCloseButton?: boolean
+}
 
 
 const DrawerHeader = styled('div')(({ theme }) => ({
@@ -17,7 +16,7 @@ const DrawerHeader = styled('div')(({ theme }) => ({
     justifyContent: 'flex-end',
 }));
 
-export default function EditDrawer({children, onClose, open, ...props}: DrawerProps) {
+export default function EditDrawer({ children, onClose, open, drawerWidth = 280, hideCloseButton = false, ...props }: EditDrawerProps) {
     const handleDrawerClose = () => {
         onClose?.({}, "escapeKeyDown")
     }
@@ -41,9 +40,11 @@ export default function EditDrawer({children, onClose, open, ...props}: DrawerPr
             {...props}
         >
             <DrawerHeader>
-                <IconButton onClick={handleDrawerClose}>
-                    <ChevronLeftIcon />
-                </IconButton>
+                {!hideCloseButton && (
+                    <IconButton onClick={handleDrawerClose}>
+                        <ChevronLeftIcon />
+                    </IconButton>
+                )}
             </DrawerHeader>
             {Children.map(children, c => c)}
         </Drawer>

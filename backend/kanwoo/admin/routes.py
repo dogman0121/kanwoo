@@ -8,7 +8,7 @@ from kanwoo.report.services import ReportService
 from kanwoo.main.services import FeedbackService
 from kanwoo.moderation.services import ModerationService
 from kanwoo.moderation.dto import ModerationStatusUpdateDTO
-from kanwoo.studio.services import StudioMangaService, StudioProfileService
+from kanwoo.studio.services import StudioProfileService
 from kanwoo.manga.services import MangaSuggestionService
 from kanwoo.profile.dto import CreateProfileDTO
 from kanwoo.profile.schemas import ProfileCreateSchema, GetProfileSchema
@@ -25,17 +25,19 @@ from .schemas import (
     AdminMangaSuggestionSchema,
     AdminProfileSchema
 )
-from .utils import convert_manga_create_form_into_create_dto, \
-    convert_manga_update_form_into_update_dto
 from .services import AdminDashboardService, AdminMangaService, AdminProfileService
 from .middleware import moderator_required
 from .handlers import (
-    get_manga_list_handler
+    create_manga_handler,
+    get_manga_list_handler,
+    update_manga_handler,
 )
 
 bp = Blueprint('admin', __name__, url_prefix='/admin')
 
 bp.add_url_rule("/manga", methods=["GET"], view_func=get_manga_list_handler)
+bp.add_url_rule("/manga", methods=["POST"], view_func=create_manga_handler)
+bp.add_url_rule("/manga/<manga_slug>", methods=["PUT"], view_func=update_manga_handler)
 
 @bp.route("/dashboards/main", methods=["GET"])
 @moderator_required
@@ -48,21 +50,6 @@ def get_main_dashboard_route(
 
     return respond(data=AdminMainDashboardSchema().dump(dashboard))
 
-
-@bp.route("/manga", methods=["POST"])
-@moderator_required
-@inject
-def create_manga_route(
-    current_profile,
-    manga_service: StudioMangaService = Provide[AppContainer.studio_container.studio_manga_service]
-):
-    create_dto = convert_manga_create_form_into_create_dto(request.form, request.files)
-
-    manga = manga_service.user_create_manga(current_profile, None, create_dto)
-
-    manga_schema = GetAdminMangaSchema()
-
-    return respond(data=manga_schema.dump(manga))
 
 @bp.route("/manga/<manga_slug>", methods=["GET"])
 @moderator_required
@@ -78,25 +65,6 @@ def get_manga_route(
 
     return respond(data=manga_schema.dump(manga))
 
-
-@bp.route("/manga/<manga_slug>", methods=["PUT"])
-@moderator_required
-@inject
-def update_manga_route(
-    current_profile,
-    manga_slug,
-    admin_manga_service: AdminMangaService = Provide[AppContainer.admin_container.admin_manga_service],
-    manga_service: StudioMangaService = Provide[AppContainer.studio_container.studio_manga_service]
-):
-    manga = admin_manga_service.user_get_manga_by_slug(current_profile, manga_slug)
-
-    update_dto = convert_manga_update_form_into_update_dto(request.form, request.files)
-
-    manga = manga_service.user_update_manga(current_profile, manga, update_dto)
-
-    manga_schema = GetAdminMangaSchema()
-
-    return respond(data=manga_schema.dump(manga))
 
 @bp.route("/manga/suggestions", methods=["GET"])
 @moderator_required

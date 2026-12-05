@@ -23,10 +23,10 @@ function convertCreateFormIntoFormData(form: MangaCreateFormSchema) {
         name: form.name,
         privacy_id: form.privacyId,
         description: form.description,
-        year: form.year,
-        type_id: form.typeId,
-        status_id: form.statusId,
-        adult_id: form.adultId,
+        year: form.year === "" ? undefined : form.year,
+        type_id: form.typeId === "" ? undefined : form.typeId,
+        status_id: form.statusId === "" ? undefined : form.statusId,
+        adult_id: form.adultId === "" ? undefined : form.adultId,
         genres_ids: form.genresIds,
     })
 

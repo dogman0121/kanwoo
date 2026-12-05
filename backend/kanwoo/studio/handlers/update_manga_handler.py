@@ -5,7 +5,8 @@ from kanwoo.studio.services import StudioMangaService
 from kanwoo import AppContainer
 from kanwoo.utils import respond
 from kanwoo.profile.middleware import profile_required
-from kanwoo.manga.dto import UpdateMangaDTO, NameTranslationDTO
+from kanwoo.manga.dto import NameTranslationDTO
+from kanwoo.studio.dto import UpdateStudioMangaDTO
 from kanwoo.studio.schemas import GetStudioMangaSchema, UpdateStudioMangaDataSchema, UpdateStudioMangaFileSchema
 
 @profile_required()
@@ -34,7 +35,7 @@ def update_manga_handler(
         for translation in update_data_schema.get("name_translations")
     ]
 
-    update_dto = UpdateMangaDTO(
+    update_dto = UpdateStudioMangaDTO(
         name = update_data_schema.get("name"),
         slug = update_data_schema.get("slug"),
         description = update_data_schema.get("description"),

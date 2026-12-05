@@ -1,7 +1,7 @@
-from marshmallow import Schema, fields
+from marshmallow import Schema, fields, validate
 from kanwoo.schemas import RefAttrSchema
 
-from kanwoo.entities import FileAction
+from kanwoo.entities import FileAction, Privacy
 from kanwoo.schemas import Json, File
 from kanwoo.manga.schemas import (
     MANGA_BACKGROUND_ALLOWED_EXTENSIONS,
@@ -47,16 +47,17 @@ class AdminChapterSchema(Schema):
     privacy = fields.Nested("PrivacySchema")
 
 class AdminMangaCreateSchema(Schema):
-    slug = fields.String()
-    name = fields.String()
+    slug = fields.String(allow_none=True)
+    name = fields.String(required=True, validate=validate.Regexp(r"\s*\S", error="Name must not be blank."))
     name_translations = Json()
     description = fields.String(allow_none=True)
-    status = fields.Integer()
-    type = fields.Integer()
-    adult = fields.Integer()
+    status = fields.Integer(allow_none=True)
+    type = fields.Integer(allow_none=True)
+    adult = fields.Integer(allow_none=True)
     genres = fields.List(fields.Integer())
-    year = fields.Integer()
-    privacy = fields.Integer()
+    year = fields.Integer(allow_none=True)
+    privacy = fields.Integer(load_default=Privacy.PRIVATE.value)
+    author = fields.Integer(allow_none=True)
     background = File(
         max_file_size=MANGA_BACKGROUND_MAX_SIZE, 
         allowed_file_types=MANGA_BACKGROUND_ALLOWED_TYPES, 
@@ -67,6 +68,7 @@ class AdminMangaCreateSchema(Schema):
         max_file_size=MANGA_POSTER_MAX_SIZE, 
         allowed_file_types=MANGA_POSTER_ALLOWED_TYPES, 
         allowed_file_ext=MANGA_POSTER_ALLOWED_EXTENSIONS,
+        allow_none=True,
     )
     promo_name = File(
         max_file_size=MANGA_PROMO_NAME_MAX_SIZE, 
@@ -88,16 +90,17 @@ class AdminMangaCreateSchema(Schema):
     )
 
 class AdminMangaUpdateSchema(Schema):
-    slug = fields.String()
-    name = fields.String()
+    slug = fields.String(required=True, validate=validate.Length(min=1))
+    name = fields.String(required=True, validate=validate.Length(min=1))
     name_translations = Json()
     description = fields.String(allow_none=True)
-    status = fields.Integer()
-    type = fields.Integer()
-    adult = fields.Integer()
+    status = fields.Integer(allow_none=True)
+    type = fields.Integer(allow_none=True)
+    adult = fields.Integer(allow_none=True)
     genres = fields.List(fields.Integer())
-    year = fields.Integer()
-    privacy = fields.Integer()
+    year = fields.Integer(allow_none=True)
+    privacy = fields.Integer(required=True)
+    author = fields.Integer(allow_none=True)
     background = File(
         max_file_size=MANGA_BACKGROUND_MAX_SIZE, 
         allowed_file_types=MANGA_BACKGROUND_ALLOWED_TYPES, 

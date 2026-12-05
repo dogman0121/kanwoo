@@ -74,7 +74,8 @@ class NameTranslation(BaseModel):
 
     manga_id: Mapped[int] = mapped_column(Integer, ForeignKey("manga.id"), primary_key=True,
                                           nullable=False)
-    lang_id: Mapped[int] = mapped_column(ForeignKey("language.id"), nullable=True)
+    position: Mapped[int] = mapped_column(Integer, primary_key=True, default=0)
+    lang_id: Mapped[int | None] = mapped_column(ForeignKey("language.id"), nullable=True)
     name: Mapped[str] = mapped_column(Text, nullable=False)
 
     lang: Mapped["Language"] = relationship("Language")
@@ -191,6 +192,7 @@ class Manga(BaseModel):
         back_populates="manga"
     )
     name_translations: Mapped[list["NameTranslation"]] = relationship(
+        order_by=NameTranslation.position,
         cascade="save-update, merge, delete, delete-orphan")
     type: Mapped["Type"] = relationship()
     status: Mapped["Status"] = relationship()
@@ -227,7 +229,7 @@ class Manga(BaseModel):
     moderation_history: Mapped[list[MangaModerationStatus]] = relationship(
         primaryjoin="Manga.id==MangaModerationStatus.manga_id",
         order_by=MangaModerationStatus.created_at.desc(),
-        viewonly=True
+        cascade="all, delete-orphan"
     )
 
     @hybrid_property
@@ -241,7 +243,7 @@ class Manga(BaseModel):
     def moderation_status_type_id(self):
         moderation_history = self.moderation_history
         if moderation_history:
-            return moderation_history[0].id
+            return moderation_history[0].status_type_id
         return None
     
     @moderation_status_type_id.expression
@@ -265,7 +267,7 @@ class Manga(BaseModel):
             return False
         if self.privacy_id == Privacy.PUBLIC.value: 
             return True
-        if self.privacy_id == Privacy.PRIVATE.value and by_link: 
+        if self.privacy_id == Privacy.BY_LINK.value and by_link:
             return True
 
         return False

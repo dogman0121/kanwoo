@@ -1,4 +1,6 @@
 from datetime import datetime
+
+from pytils.translit import slugify
 from typing import Optional, Tuple, List
 
 from kanwoo.frontend_metadata import FrontendMetadataDTO, FrontentMetadataResouceTypeEnum
@@ -9,7 +11,10 @@ from kanwoo.database import DBTransaction
 from kanwoo.uuid import UUIDGenerator
 from kanwoo.image import ImageServiceFactory
 from kanwoo.models import FileModel
-from kanwoo.entities import File
+from kanwoo.entities import File, FileAction
+from kanwoo.moderation.dto import ModerationStatusUpdateDTO
+from kanwoo.moderation.entity import ModerationStatus
+from kanwoo.moderation.services import ModerationService
 from kanwoo.profile.entity import AnonymousProfile
 from kanwoo.collection.services import CollectionService
 
@@ -21,13 +26,17 @@ from .models import (
     PromoName, 
     PromoLogo, 
     PromoBackground,
-    MangaSuggestion
+    MangaSuggestion,
+    NameTranslation,
 )
 from .dto import (
     MangaSuggestionCreateDTO, 
     MangaContextDTO, 
     MangaViewerContextDTO,
-    MangaStatDTO
+    MangaStatDTO,
+    CreateMangaDTO,
+    UpdateMangaDTO,
+    NameTranslationDTO,
 )
 from .repositories import (
     MangaRepository, 
@@ -35,7 +44,7 @@ from .repositories import (
     MangaStatsRepository,
     MangaStatRepository
 )
-from .exceptions import MangaNotFoundException, MangaDeleteNotAllowedException
+from .exceptions import MangaNotFoundException, MangaDeleteNotAllowedException, MangaInvalidData
 from .permissions import MangaPolicy
 
 
@@ -173,17 +182,160 @@ class MangaMediaService:
         else:
             self.delete_promo_background(manga)
 
+class MangaCRUDService:
+    def __init__(
+        self,
+        manga_repo: MangaRepository,
+        manga_media_service: MangaMediaService,
+        moderation_service: ModerationService,
+        db_transaction: DBTransaction,
+    ):
+        self.manga_repo = manga_repo
+        self.manga_media_service = manga_media_service
+        self.moderation_service = moderation_service
+        self.db_transaction = db_transaction
+
+    def get(self, *, slug: str | None = None, manga_id: int | None = None, actor=None, system=False):
+        if manga_id is not None:
+            manga = self.manga_repo.get_manga_by_id_from_user(actor, manga_id)
+        elif system:
+            manga = self.manga_repo.get_manga_by_slug_from_system(slug)
+        else:
+            manga = self.manga_repo.get_manga_by_slug_from_user(actor, slug)
+        if manga is None:
+            raise MangaNotFoundException()
+        return manga
+
+    def _get_slug(self, name: str, *, fallback: str | None = None):
+        base_slug = slugify(name.strip()) or fallback
+        if not base_slug:
+            raise MangaInvalidData(detail={"slug": ["Invalid slug."]})
+        slug = base_slug
+        suffix = 1
+        while self.manga_repo.get_manga_by_slug_from_system(slug):
+            slug = f"{base_slug}{suffix}"
+            suffix += 1
+        return slug
+
+    def _prepare_name_translations(self, name_translations: list[NameTranslationDTO] | None):
+        return [
+            NameTranslation(
+                position=position,
+                lang_id=translation.lang_id,
+                name=translation.name
+            ) for position, translation in enumerate(name_translations or [])
+        ]
+
+    def create(self, creator_id: int, author_id: int | None, data: CreateMangaDTO):
+        genres_ids = data.genres_ids or []
+        if not self.manga_repo.check_if_genres_exists(genres_ids):
+            raise MangaNotFoundException()
+
+        if data.slug:
+            slug = self._get_slug(data.slug)
+        else:
+            slug = self._get_slug(data.name, fallback="manga")
+
+        genres = self.manga_repo.get_genres_by_ids(genres_ids)
+
+        manga = Manga(
+            slug=slug,
+            name=data.name.strip(),
+            description=data.description,
+            type_id=data.type_id,
+            status_id=data.status_id,
+            year=data.year,
+            adult_id=data.adult_id,
+            genres=genres,
+            author_id=author_id,
+            creator_id=creator_id,
+            name_translations=self._prepare_name_translations(data.name_translations),
+            privacy_id=data.privacy_id
+        )
+
+        with self.db_transaction:
+            if data.poster:
+                self.manga_media_service.set_poster(manga, data.poster)
+            if data.background:
+                self.manga_media_service.set_background(manga, data.background)
+            if data.promo_name:
+                self.manga_media_service.set_promo_name(manga, data.promo_name)
+            if data.promo_logo:
+                self.manga_media_service.set_promo_logo(manga, data.promo_logo)
+            if data.promo_background:
+                self.manga_media_service.set_promo_background(manga, data.promo_background)
+
+            manga = self.manga_repo.create_manga(manga)
+            self.db_transaction.flush()
+            self.moderation_service.system_update_manga_moderation_status(
+                manga,
+                ModerationStatusUpdateDTO(
+                    status_type_id=ModerationStatus.MODERATION.value,
+                    message="Init status",
+                ),
+                commit=False,
+            )
+
+        return manga
+
+    def update(self, manga: Manga, data: UpdateMangaDTO, *, change_author=False, author_id=None):
+        slug = slugify(data.slug)
+        if not slug or (manga.slug != slug and self.manga_repo.get_manga_by_slug_from_system(slug)):
+            raise MangaInvalidData(detail={"slug": ["Invalid slug."]})
+
+        name_translations = self._prepare_name_translations(data.name_translations)
+
+        genres_ids = data.genres_ids or []
+        if not self.manga_repo.check_if_genres_exists(genres_ids):
+            raise MangaNotFoundException()
+        genres = self.manga_repo.get_genres_by_ids(genres_ids)
+
+        with self.db_transaction:
+            self.manga_repo.update_manga(manga, {
+                "name": data.name,
+                "name_translations": name_translations,
+                "slug": slug,
+                "description": data.description,
+                "type_id": data.type_id,
+                "status_id": data.status_id,
+                "adult_id": data.adult_id,
+                "year": data.year,
+                "genres": genres,
+                "privacy_id": data.privacy_id,
+                "author_id": author_id if change_author else manga.author_id,
+            })
+
+            if data.poster_action != FileAction.KEEP:
+                self.manga_media_service.update_poster(manga, data.poster)
+            if data.background_action != FileAction.KEEP:
+                self.manga_media_service.update_background(manga, data.background)
+            if data.promo_name_action != FileAction.KEEP:
+                self.manga_media_service.update_promo_name(manga, data.promo_name)
+            if data.promo_logo_action != FileAction.KEEP:
+                self.manga_media_service.update_promo_logo(manga, data.promo_logo)
+            if data.promo_background_action != FileAction.KEEP:
+                self.manga_media_service.update_promo_background(manga, data.promo_background)
+
+        return manga
+
+    def delete(self, manga: Manga):
+        with self.db_transaction:
+            self.manga_repo.delete_manga(manga)
+
+
 class MangaService:
 
     def __init__(
         self, 
         manga_repo: MangaRepository,
         manga_policy: MangaPolicy,
+        manga_crud_service: MangaCRUDService,
         collection_service: CollectionService,
         db_transaction: DBTransaction
     ):
         self.manga_repo = manga_repo
         self.manga_policy = manga_policy
+        self.manga_crud_service = manga_crud_service
         self.collection_service = collection_service
         self.db_transaction = db_transaction
 
@@ -215,17 +367,13 @@ class MangaService:
 
         return manga
     
-    def _delete_manga(self, manga: Manga):
-        self.manga_repo.delete_manga(manga)
-
     def system_delete_manga(self, manga: Manga):
-        self._delete_manga(manga)
+        self.manga_crud_service.delete(manga)
 
     def user_delete_manga(self, profile, manga: Manga):
-        if self.manga_policy.can_delete(profile, manga):
-            self._delete_manga(manga)
-        
-        raise MangaDeleteNotAllowedException
+        if not self.manga_policy.can_delete(profile, manga):
+            raise MangaDeleteNotAllowedException()
+        self.manga_crud_service.delete(manga)
 
     def user_get_profile_manga(self, actor, profile):
         return self.manga_repo.get_profile_manga(actor, profile.id)

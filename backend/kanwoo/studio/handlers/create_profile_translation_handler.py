@@ -26,7 +26,7 @@ def create_profile_translation_handler(
         lang_id=create_schema["lang_id"],
         is_official=False
     )
-    author = profile_service.get_profile_by_slug(profile_slug)
+    author = profile_service.get_profile_by_slug(current_profile, profile_slug)
 
     translation = translation_service.create_manga_translation(current_profile, author, manga, create_dto)
 

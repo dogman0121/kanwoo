@@ -5,7 +5,7 @@ from kanwoo.studio.services import StudioMangaService, StudioProfileService
 from kanwoo import AppContainer
 from kanwoo.utils import respond
 from kanwoo.profile.middleware import profile_required
-from kanwoo.manga.dto import CreateMangaDTO
+from kanwoo.studio.dto import CreateStudioMangaDTO
 from kanwoo.studio.schemas import CreateStudioMangaDataSchema, CreateStudioMangaFileSchema, GetStudioMangaSchema
 
 @profile_required()
@@ -22,7 +22,7 @@ def create_manga_handler(
         "background": request.files.get("background")
     })
 
-    create_dto = CreateMangaDTO(
+    create_dto = CreateStudioMangaDTO(
         name = create_data_schema.get("name"),
         description = create_data_schema.get("description"),
         type_id = create_data_schema.get("type_id"),
@@ -35,7 +35,7 @@ def create_manga_handler(
         background = create_files_schema.get("background"),
     )
 
-    author = profile_service.get_profile_by_slug(profile_slug)
+    author = profile_service.get_profile_by_slug(current_profile, profile_slug)
 
     manga = manga_service.create_manga(current_profile, author, create_dto)
 

@@ -9,6 +9,7 @@ class AdminContainer(containers.DeclarativeContainer):
 
     moderation_container = providers.DependenciesContainer()
     manga_container = providers.DependenciesContainer()
+    profile_container = providers.DependenciesContainer()
     main_container = providers.DependenciesContainer()
     report_container = providers.DependenciesContainer()
 
@@ -25,6 +26,8 @@ class AdminContainer(containers.DeclarativeContainer):
     admin_manga_service = providers.Factory(
         AdminMangaService,
         admin_manga_repo=admin_manga_repo,
+        manga_crud_service=manga_container.manga_crud_service,
+        profile_public_service=profile_container.profile_public_service,
     )
 
     admin_dashboard_service = providers.Factory(

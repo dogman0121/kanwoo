@@ -20,7 +20,6 @@ class StudioContainer(containers.DeclarativeContainer):
     file_storage = providers.Dependency()
 
     manga_container = providers.DependenciesContainer()
-    moderation_container = providers.DependenciesContainer()
     profile_container = providers.DependenciesContainer()
     chapter_container = providers.DependenciesContainer()
     translation_container = providers.DependenciesContainer()
@@ -47,12 +46,10 @@ class StudioContainer(containers.DeclarativeContainer):
 
     studio_manga_service = providers.Factory(
         StudioMangaService,
-        manga_media_service=manga_container.manga_media_service,
+        manga_crud_service=manga_container.manga_crud_service,
         manga_repo=manga_container.manga_repo,
         manga_policy=manga_policy,
         profile_policy=profile_policy,
-        moderation_service=moderation_container.moderation_service,
-        db_transaction=db_transaction,
     )
 
     studio_profile_service = providers.Factory(

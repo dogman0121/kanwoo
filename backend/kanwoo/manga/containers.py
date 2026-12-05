@@ -7,6 +7,7 @@ from .repositories import (
     MangaStatRepository
 )
 from .services import (
+    MangaCRUDService,
     MangaMediaService, 
     MangaService,
     MangaSuggestionService, 
@@ -54,10 +55,19 @@ class MangaContainer(containers.DeclarativeContainer):
         file_storage=file_storage
     )
 
+    manga_crud_service = providers.Factory(
+        MangaCRUDService,
+        manga_repo=manga_repo,
+        manga_media_service=manga_media_service,
+        moderation_service=moderation_service,
+        db_transaction=db_transaction,
+    )
+
     manga_service = providers.Factory(
         MangaService,
         manga_repo=manga_repo,
         manga_policy=manga_policy,
+        manga_crud_service=manga_crud_service,
         collection_service=collection_service,
         db_transaction=db_transaction,
     )

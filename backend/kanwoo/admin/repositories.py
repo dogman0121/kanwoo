@@ -19,12 +19,10 @@ class AdminMangaRepository(BaseRepository):
         if statuses:
             q = q.filter(Manga.moderation_status_type_id.in_(statuses))
         
-        results, total_count = page_paginate(self.db_session, q.order_by(Manga.created_at), page, per_page)
+        results, total_count = page_paginate(self.db_session, q.order_by(Manga.created_at.desc(), Manga.id.desc()), page, per_page)
         
         return results, total_count 
     
-    def get_manga(self, manga_slug):
-        return self.db_session.execute(select(Manga).filter_by(slug=manga_slug)).scalar()
     
 
 class AdminProfileRepository(BaseRepository):

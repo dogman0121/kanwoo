@@ -81,7 +81,7 @@ class MangaRepository(BaseRepository):
         return manga
 
     def delete_manga(self, manga: Manga):
-        manga.delete(commit=True)
+        manga.delete()
 
     def delete_poster(self, manga: Manga):
         if manga.poster:

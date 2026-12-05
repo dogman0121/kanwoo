@@ -5,7 +5,7 @@ import { selectMeta } from "@/features/global/states/meta/meta.slice";
 import { useAppSelector } from "@/lib/state/hooks";
 import { MenuItem, SelectProps } from "@mui/material";
 
-export default function MangaType({...props}: SelectProps) {
+export default function MangaType(props: SelectProps) {
     const meta = useAppSelector(selectMeta);
 
     if (!meta) return null;

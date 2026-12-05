@@ -117,7 +117,6 @@ class AppContainer(containers.DeclarativeContainer):
         unit_of_work=unit_of_work,
         file_storage=file_storage,
         manga_container=manga_container,
-        moderation_container=moderation_container,
         profile_container=profile_container,
         chapter_container=chapter_container,
         translation_container=translation_container,
@@ -153,7 +152,8 @@ class AppContainer(containers.DeclarativeContainer):
         main_container=main_container,
         moderation_container=moderation_container,
         manga_container=manga_container,
-        report_container=report_container
+        report_container=report_container,
+        profile_container=profile_container,
     )
 
     search_container = providers.Container(

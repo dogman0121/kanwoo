@@ -1,7 +1,7 @@
 from dataclasses import dataclass
 from typing import List, Optional
 
-from kanwoo.entities import FileAction, File
+from kanwoo.entities import FileAction, File, Privacy
 from kanwoo.manga.dto import NameTranslationDTO
 
 
@@ -16,32 +16,33 @@ class AdminMainDashboardDTO:
 
 @dataclass
 class AdminMangaCreateDTO:
-    slug: Optional[str]
     name: str
-    name_translations: Optional[List[NameTranslationDTO]]
-    description: str
-    type_id: int
-    status_id: int
-    adult_id: int
-    year: int
-    privacy_id: int
-    genres_ids: Optional[List[int]]
-    poster: Optional[File]
-    background: Optional[File]
-    promo_name: Optional[File]
-    promo_background: Optional[File]
-    promo_logo: Optional[File]
+    description: str | None = None
+    type_id: int | None = None
+    status_id: int | None = None
+    adult_id: int | None = None
+    year: int | None = None
+    privacy_id: int = Privacy.PRIVATE.value
+    genres_ids: list[int] | None = None
+    poster: File | None = None
+    background: File | None = None
+    slug: str | None = None
+    name_translations: list[NameTranslationDTO] | None = None
+    promo_name: File | None = None
+    promo_logo: File | None = None
+    promo_background: File | None = None
+    author_id: int | None = None
 
 
 @dataclass
 class AdminMangaUpdateDTO:
     slug: str
     name: str
-    description: str
-    type_id: int
-    status_id: int
-    adult_id: int
-    year: int
+    description: str | None
+    type_id: int | None
+    status_id: int | None
+    adult_id: int | None
+    year: int | None
     privacy_id: int
     name_translations: Optional[List[NameTranslationDTO]]
     genres_ids: Optional[List[int]]
@@ -55,13 +56,14 @@ class AdminMangaUpdateDTO:
     promo_name_action: FileAction
     promo_background_action: FileAction
     promo_logo_action: FileAction
-    author_id: int
+    author_id: int | None
+    change_author: bool = False
 
 
 @dataclass
 class AdminMangaFiltersDTO:
     query: str
-    statuses: List[str]
+    statuses: List[int]
 
 @dataclass
 class AdminProfileFiltersDTO:

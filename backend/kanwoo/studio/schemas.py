@@ -6,7 +6,7 @@ from .dto import ChapterPageDTO, CreateStudioChapterDTO, UpdateStudioChapterDTO
 
 from kanwoo.schemas import File
 from kanwoo.main.schemas import validate_upload_token
-from kanwoo.entities import FileAction
+from kanwoo.entities import FileAction, Privacy
 from kanwoo.manga.schemas import (
     GetMangaSchemaFull,
     MANGA_POSTER_ALLOWED_EXTENSIONS,
@@ -200,14 +200,14 @@ class CreateStudioMangaFileSchema(Schema):
     )
 
 class CreateStudioMangaDataSchema(Schema):
-    name = fields.String(required=True)
+    name = fields.String(required=True, validate=validate.Regexp(r"\s*\S", error="Name must not be blank."))
     description = fields.String(allow_none=True)
-    status_id = fields.Integer(required=True, strict=True)
-    type_id = fields.Integer(required=True, strict=True)
-    adult_id = fields.Integer(required=True, strict=True)
+    status_id = fields.Integer(strict=True, allow_none=True)
+    type_id = fields.Integer(strict=True, allow_none=True)
+    adult_id = fields.Integer(strict=True, allow_none=True)
     genres_ids = fields.List(fields.Integer(strict=True), load_default=list)
-    year = fields.Integer(required=True, strict=True)
-    privacy_id = fields.Integer(required=True, strict=True)
+    year = fields.Integer(strict=True, allow_none=True)
+    privacy_id = fields.Integer(strict=True, load_default=Privacy.PRIVATE.value)
     
 
 class UpdateStudioMangaFileSchema(Schema):

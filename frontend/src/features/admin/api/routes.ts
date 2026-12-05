@@ -23,6 +23,10 @@ export const adminApiConfig: ApiConfig = {
         GET: {
             mode: "proxy",
             url: "/admin/manga"
+        },
+        POST: {
+            mode: "proxy",
+            url: "/admin/manga"
         }
     },
     "/admin/manga/:slug": {
@@ -42,7 +46,7 @@ export const adminApiConfig: ApiConfig = {
         },
         PUT: {
             mode: "proxy",
-            url: "/manga/:slug/moderation"
+            url: "/admin/manga/:slug/moderation"
         }
     },
     "/admin/manga/:slug/moderation-history": {

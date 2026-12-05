@@ -1,40 +1,40 @@
 from dataclasses import dataclass
 from typing import List, Optional
-from kanwoo.entities import File, FileAction
+from kanwoo.entities import File, FileAction, Privacy
 
 @dataclass
 class NameTranslationDTO:
-    lang_id: int
+    lang_id: int | None
     name: str
 
 @dataclass
 class CreateMangaDTO:
     name: str
-    description: str
-    type_id: int
-    status_id: int
-    adult_id: int
-    year: int
-    privacy_id: int
-    slug: Optional[str] = None
-    name_translations: Optional[List[NameTranslationDTO]] = None
-    genres_ids: Optional[List[int]] = None
-    poster: Optional[File] = None
-    background: Optional[File] = None
-    promo_name: Optional[File] = None
-    promo_background: Optional[File] = None
-    promo_logo: Optional[File] = None
+    description: str | None = None
+    type_id: int | None = None
+    status_id: int | None = None
+    adult_id: int | None = None
+    year: int | None = None
+    privacy_id: int = Privacy.PRIVATE.value
+    genres_ids: list[int] | None = None
+    poster: File | None = None
+    background: File | None = None
+    slug: str | None = None
+    name_translations: list[NameTranslationDTO] | None = None
+    promo_name: File | None = None
+    promo_logo: File | None = None
+    promo_background: File | None = None
 
 
 @dataclass
 class UpdateMangaDTO:
     slug: str
     name: str
-    description: str
-    type_id: int
-    status_id: int
-    adult_id: int
-    year: int
+    description: str | None
+    type_id: int | None
+    status_id: int | None
+    adult_id: int | None
+    year: int | None
     privacy_id: int
     name_translations: Optional[List[NameTranslationDTO]]
     genres_ids: Optional[List[int]]

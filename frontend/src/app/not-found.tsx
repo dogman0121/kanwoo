@@ -1,9 +1,11 @@
-import {Box, Typography} from "@mui/material";
+import { routes, toHref } from "@/constants/routes/main.routes";
+import {Box, Button, Typography} from "@mui/material";
 import { Metadata } from "next";
+import Link from "next/link";
 
 export const metadata: Metadata = {
-  title: 'Not Found',
-  description: 'The page you are looking for does not exist.',
+  title: 'Страница найдена',
+  description: 'Запрашиваемая страница не найдена.',
 }
 
 export default function NotFound() {
@@ -28,6 +30,18 @@ export default function NotFound() {
             >
                 <Typography sx={{fontSize: "24px"}}>Упс... Что-то не так!</Typography>
                 <Typography sx={{fontSize: "20px"}}>Страница не найдена</Typography>
+                <Link href={toHref(routes.index)}
+                    style={{
+                        marginTop: "10px"
+                    }}
+                >
+                    <Button
+                        color="primary"
+                        variant="contained"
+                    >
+                        На главную
+                    </Button>
+                </Link>
             </Box>
         </Box>
     )

@@ -15,9 +15,11 @@ class TranslationPolicy:
 
     def can_edit(self, profile, translation: Translation):
         if profile is None: return False
+        if profile.role >= ADMIN_ROLE: return True
         return profile.id == translation.creator_id
     
     def can_view(self, profile, translation: Translation, by_link = False):
+        if profile and profile.role >= ADMIN_ROLE: return True
         if by_link and translation.privacy_id == 3: return True
         if translation.privacy_id == 1: return True # public
         if profile and translation.creator_id == profile.id: return True

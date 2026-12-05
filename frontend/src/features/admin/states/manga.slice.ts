@@ -20,9 +20,8 @@ const initialState: {
         entity?: Entity<AdminManga[], null, null, PagePagination>
         loading?: boolean
         failed?: boolean
-        requestId?: string
     }
-    detail: { entity?: Entity<AdminManga>; failed?: boolean; requestId?: string }
+    detail: { entity?: Entity<AdminManga>; failed?: boolean }
     createDialogOpen: boolean
 } = {
     list: { filters: { term: "", page: 1, moderation: { approved: false, rejected: false, waiting: false } } },
@@ -34,36 +33,66 @@ type RootState = { adminManga: typeof initialState }
 
 const createMangaThunk = createAsyncThunk.withTypes<{ state: RootState }>()
 
+type MangaRequestContext = {
+    dispatch: (action: ReturnType<typeof openSnackbar>) => unknown
+    abort: () => void
+    signal: AbortSignal
+}
+
+type PendingRequests = WeakMap<MangaRequestContext["dispatch"], MangaRequestContext["abort"]>
+
+const pendingListRequests: PendingRequests = new WeakMap()
+const pendingDetailRequests: PendingRequests = new WeakMap()
+
+async function loadLatestManga<T>(
+    pending: PendingRequests,
+    { dispatch, abort, signal }: MangaRequestContext,
+    load: (signal: AbortSignal) => Promise<T>,
+    errorMessage: string,
+) {
+    pending.get(dispatch)?.()
+    pending.set(dispatch, abort)
+
+    try {
+        return await load(signal)
+    } catch (error) {
+        if (!signal.aborted) dispatch(openSnackbar({ type: "error", message: errorMessage }))
+        throw error
+    } finally {
+        if (pending.get(dispatch) === abort) pending.delete(dispatch)
+    }
+}
+
 export function hasMoreManga(pagination?: PagePagination) {
     return !!pagination && pagination.per_page > 0 && pagination.page * pagination.per_page < pagination.total_count
 }
 
-function getMangaPage({ term, moderation }: MangaFilters, page: number) {
+function getMangaPage({ term, moderation }: MangaFilters, page: number, signal: AbortSignal) {
     const statuses: string[] = []
     if (moderation.approved) statuses.push("1")
     if (moderation.rejected) statuses.push("2")
     if (moderation.waiting) statuses.push("3")
-    return adminClientApi.getMangaList(term.trim(), page, statuses)
+    return adminClientApi.getMangaList(term.trim(), page, statuses, signal)
 }
 
-export const loadMangaList = createMangaThunk("admin/manga/list", async (filters: MangaFilters | undefined, { dispatch, getState }) => {
-    const current = filters ?? selectAdminMangaList(getState()).filters
-    try {
-        return await getMangaPage(current, filters?.page ?? 1)
-    } catch (error) {
-        dispatch(openSnackbar({ type: "error", message: "Не удалось загрузить список манги" }))
-        throw error
-    }
+export const loadMangaList = createMangaThunk("admin/manga/list", (filters: MangaFilters | undefined, api) => {
+    const current = filters ?? selectAdminMangaList(api.getState()).filters
+    return loadLatestManga(
+        pendingListRequests,
+        api,
+        signal => getMangaPage(current, filters?.page ?? 1, signal),
+        "Не удалось загрузить список манги",
+    )
 })
 
-export const loadNextMangaPage = createMangaThunk("admin/manga/nextPage", async (_, { dispatch, getState }) => {
-    const { filters, entity } = selectAdminMangaList(getState())
-    try {
-        return await getMangaPage(filters, (entity?.pagination?.page ?? 0) + 1)
-    } catch (error) {
-        dispatch(openSnackbar({ type: "error", message: "Не удалось загрузить следующую страницу манги" }))
-        throw error
-    }
+export const loadNextMangaPage = createMangaThunk("admin/manga/nextPage", (_, api) => {
+    const { filters, entity } = selectAdminMangaList(api.getState())
+    return loadLatestManga(
+        pendingListRequests,
+        api,
+        signal => getMangaPage(filters, (entity?.pagination?.page ?? 0) + 1, signal),
+        "Не удалось загрузить следующую страницу манги",
+    )
 }, {
     condition: (_, { getState }) => {
         const { loading, entity } = selectAdminMangaList(getState())
@@ -71,14 +100,9 @@ export const loadNextMangaPage = createMangaThunk("admin/manga/nextPage", async 
     },
 })
 
-export const loadManga = createAsyncThunk("admin/manga/load", async (slug: string, { dispatch }) => {
-    try {
-        return await adminClientApi.getManga(slug)
-    } catch (error) {
-        dispatch(openSnackbar({ type: "error", message: "Не удалось загрузить мангу" }))
-        throw error
-    }
-})
+export const loadManga = createAsyncThunk("admin/manga/load", (slug: string, api) =>
+    loadLatestManga(pendingDetailRequests, api, signal => adminClientApi.getManga(slug, signal), "Не удалось загрузить мангу")
+)
 
 function prepareMangaFormData(values: CreateMangaFormSchema, editing = false) {
     const data = new FormData()
@@ -165,46 +189,43 @@ const mangaSlice = createSlice({
     },
     extraReducers: builder => builder
         .addCase(loadMangaList.pending, (state, { meta }) => {
-            state.list.requestId = meta.requestId
             state.list.loading = true
             state.list.failed = false
             state.list.filters = meta.arg ?? { ...state.list.filters, page: 1 }
             state.list.entity = undefined
         })
-        .addCase(loadMangaList.fulfilled, (state, { payload, meta }) => {
-            if (state.list.requestId !== meta.requestId) return
+        .addCase(loadMangaList.fulfilled, (state, { payload }) => {
             state.list.loading = false
             state.list.entity = payload
         })
         .addCase(loadMangaList.rejected, (state, { meta }) => {
-            if (state.list.requestId !== meta.requestId) return
+            if (meta.aborted) return
             state.list.loading = false
             state.list.failed = true
         })
-        .addCase(loadNextMangaPage.pending, (state, { meta }) => {
+        .addCase(loadNextMangaPage.pending, state => {
             state.list.loading = true
             state.list.failed = false
         })
-        .addCase(loadNextMangaPage.fulfilled, (state, { payload, meta }) => {
-            if (state.list.requestId !== meta.requestId) return
+        .addCase(loadNextMangaPage.fulfilled, (state, { payload }) => {
             state.list.loading = false
             const items = new Map(state.list.entity?.data.map(item => [item.id, item]))
             payload.data.forEach(item => items.set(item.id, item))
             state.list.entity = { ...payload, data: [...items.values()] }
         })
         .addCase(loadNextMangaPage.rejected, (state, { meta }) => {
-            if (state.list.requestId !== meta.requestId) return
+            if (meta.aborted) return
             state.list.loading = false
             state.list.failed = true
         })
-        .addCase(loadManga.pending, (state, { meta }) => {
-            state.detail = { requestId: meta.requestId }
+        .addCase(loadManga.pending, state => {
+            state.detail = {}
         })
-        .addCase(loadManga.fulfilled, (state, { payload, meta }) => {
-            if (state.detail.requestId === meta.requestId) state.detail = { entity: payload }
+        .addCase(loadManga.fulfilled, (state, { payload }) => {
+            state.detail = { entity: payload }
         })
         .addCase(loadManga.rejected, (state, { meta }) => {
-            if (state.detail.requestId === meta.requestId) state.detail = { failed: true }
+            if (!meta.aborted) state.detail = { failed: true }
         })
         .addCase(createManga.fulfilled, (state) => {
             state.createDialogOpen = false

@@ -7,24 +7,26 @@ export default function AvatarCircleInput({
     value,
     onChange
 }: {
-    value: File | null,
+    value: File | string | null,
     onChange: (value: File) => void
 }) {
 
-    const [avatarSrc, setAvatarSrc] = useState<string>(value ? URL.createObjectURL(value) : "")
+    const [avatarSrc, setAvatarSrc] = useState("")
 
     const {file, cropperProps, inputProps, labelProps} = useAvatarInput();
 
     useEffect(() => {
-        if (file) {
-            setAvatarSrc(URL.createObjectURL(file)) 
-            onChange(file)
+        if (value instanceof File) {
+            const url = URL.createObjectURL(value)
+            setAvatarSrc(url)
+            return () => URL.revokeObjectURL(url)
         }
+        setAvatarSrc(value || "")
+    }, [value])
 
-        return () => {
-            URL.revokeObjectURL(avatarSrc)
-        }
-    }, [file])
+    useEffect(() => {
+        if (file) onChange(file)
+    }, [file, onChange])
 
     return (
         <>

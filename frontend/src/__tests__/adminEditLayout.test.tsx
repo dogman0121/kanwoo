@@ -34,11 +34,14 @@ test("keeps the admin navigation visible and provides no drawer toggle", () => {
 
     const navigation = screen.getByRole("navigation", { name: "Разделы админки" })
     const mangaSection = within(navigation).getByRole("button", { name: "Манга" })
-    expect(screen.getAllByRole("button")).toEqual([mangaSection])
+    const profilesSection = within(navigation).getByRole("button", { name: "Профили" })
+    expect(screen.getAllByRole("button")).toEqual([profilesSection, mangaSection])
     expect(mangaSection.getAttribute("aria-current")).toBe("location")
 
     fireEvent.click(mangaSection)
     expect(mockPush).toHaveBeenCalledWith("/admin/manga")
+    fireEvent.click(profilesSection)
+    expect(mockPush).toHaveBeenCalledWith("/admin/profiles")
     fireEvent.keyDown(navigation, { key: "Escape" })
     expect(screen.getByRole("navigation", { name: "Разделы админки" })).toBe(navigation)
 })

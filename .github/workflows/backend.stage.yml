@@ -3,7 +3,7 @@ name: backend stage
 on:
   push:
     branches:
-      - develop
+      - dev
     paths:
       - '*'
       - 'backend/**'

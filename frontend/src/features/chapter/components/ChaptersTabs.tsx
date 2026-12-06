@@ -131,6 +131,7 @@ export function TranslationTab({
                     <ToggleButton value={translation.id} onChange={handleOpenInfo}
                         sx={{
                             p: 1,
+                            width: "auto",
                             borderTopLeftRadius: 0,
                             borderTopRightRadius: "12px",
                             borderBottomLeftRadius: 0,

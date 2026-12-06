@@ -215,7 +215,10 @@ test("initializes from the server chapter and commits a client transition only a
             return state
         })
 
-        await waitFor(() => expect(result.current.reader?.currChapterID).toBe(1))
+        await waitFor(() => {
+            expect(result.current.reader?.currChapterID).toBe(1)
+            expect(result.current.initializing).toBe(false)
+        })
         expect(fetchNextChapter).not.toHaveBeenCalled()
 
         act(() => {
@@ -234,8 +237,10 @@ test("initializes from the server chapter and commits a client transition only a
         expect(window.location.pathname).toBe("/chapters/1")
 
         act(() => result.current.initialize(2))
-        await waitFor(() => expect(result.current.reader?.currChapterID).toBe(2))
-        expect(result.current.initializing).toBe(false)
+        await waitFor(() => {
+            expect(result.current.reader?.currChapterID).toBe(2)
+            expect(result.current.initializing).toBe(false)
+        })
         expect(fetchNextChapter.mock.calls).toEqual([[2], [2]])
         expect(window.location.pathname + window.location.search).toBe("/chapters/2?viewport=desktop")
         expect(mockReplace).not.toHaveBeenCalled()

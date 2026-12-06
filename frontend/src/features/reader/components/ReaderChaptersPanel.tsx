@@ -10,7 +10,7 @@ import { selectDeviceType } from "@/features/global/states/app/slice"
 import type { TranslationShort } from "@/features/translations/types/translation.type"
 import { useAppDispatch, useAppSelector } from "@/lib/state/hooks"
 import CloseRoundedIcon from "@mui/icons-material/CloseRounded"
-import { Drawer, IconButton, Typography } from "@mui/material"
+import { Box, Drawer, IconButton, Typography } from "@mui/material"
 import { useEffect, useId, useState } from "react"
 import { clearReaderChaptersCache, fetchReaderTranslations, fetchTranslationChapters, selectReaderSubscription, selectReaderTranslationChapters, selectReaderTranslations, updateReaderSubscription } from "../states/chapters/slice"
 import { selectCurrentChapterBlock } from "../states/reader/selectors"
@@ -103,13 +103,6 @@ function ReaderChaptersContent({
                                 onSubscribe={handleSubscribe}
                                 onReverse={() => setReverse(value => !value)}
                             />
-                            {subscription?.status === "error" && (
-                                <Typography role="alert" color="error">
-                                    {subscription.subscribed === undefined
-                                        ? "Не удалось загрузить состояние подписки. Попробуйте ещё раз."
-                                        : "Не удалось изменить подписку. Попробуйте ещё раз."}
-                                </Typography>
-                            )}
                             <LoadingBox
                                 loading={!chaptersRequest || chaptersRequest.status === "loading"}
                                 error={chaptersRequest?.status === "error"}
@@ -151,9 +144,23 @@ export default function ReaderChaptersPanel({ open, ...props }: ReaderChaptersPa
             variant="persistent"
             anchor="right"
             onClose={props.onClose}
-            slotProps={{ paper: { elevation: 1, sx: { width: COMMENTS_DRAWER_WIDTH } } }}
+            slotProps={{ 
+                paper: { 
+                    elevation: 1, 
+                    className: "mui-fixed",
+                    sx: { 
+                        height: "100%"
+                    } 
+                } 
+            }}
         >
-            {inner}
+            <Box
+                sx={{
+                    width: COMMENTS_DRAWER_WIDTH
+                }}
+            >
+                {inner}
+            </Box>
         </Drawer>
     )
 }

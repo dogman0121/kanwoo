@@ -132,6 +132,7 @@ export function TranslationTab({
                         sx={{
                             p: 1,
                             width: "auto",
+                            borderLeft: "none",
                             borderTopLeftRadius: 0,
                             borderTopRightRadius: "12px",
                             borderBottomLeftRadius: 0,

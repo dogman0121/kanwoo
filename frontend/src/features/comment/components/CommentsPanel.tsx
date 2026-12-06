@@ -149,7 +149,8 @@ export default function CommentsPanel({
                 sx={{
                     borderTop: "1px solid",
                     borderColor: "divider",
-                    position: "sticky",
+                    position: "absolute",
+                    width: "100%",
                     bottom: 0
                 }}
             >
@@ -190,18 +191,25 @@ export default function CommentsPanel({
                     onClose={onClose}
                     slotProps={{
                         paper: {
+                            className: "mui-fixed",
                             elevation: 1
                         }
                     }}
+                    
                     anchor="right"
                     sx={{
-                        "&>.MuiPaper-root": {
-                            width: `${COMMENTS_DRAWER_WIDTH}px`,
+                        "& > .MuiPaper-root": {
                             height: "100%"
                         }
                     }}
                 >
-                    {inner}
+                    <Box
+                        sx={{
+                            width: `${COMMENTS_DRAWER_WIDTH}px`,
+                        }}
+                    >
+                        {inner}
+                    </Box>
                 </Drawer>
             }
         </>

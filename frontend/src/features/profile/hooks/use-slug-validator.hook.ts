@@ -1,8 +1,9 @@
 "use client"
 
-import { profileClientApi } from "@/lib/fetch/features/profile/client.api";
-import { debounce } from "lodash";
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react"
+import promiseDebounce from "@/lib/promise-debounce.util"
+import { useAppDispatch } from "@/lib/state/hooks"
+import { checkProfileSlug } from "../states/slug-validation.thunk"
 
 export enum SlugInvalidReason {
     MORE_THAN_MAX_LENGTH,
@@ -10,71 +11,86 @@ export enum SlugInvalidReason {
     ALREADY_TAKEN
 }
 
+interface SlugValidationResult {
+    isValid: boolean
+    invalidReason: SlugInvalidReason | null
+}
+
 export default function useSlugValidator(defaultValue?: string) {
+    const dispatch = useAppDispatch()
+
     const [validating, setValidating] = useState(false)
     const [isValid, setIsValid] = useState(true)
     const [invalidReason, setInvalidReason] = useState<SlugInvalidReason | null>(null)
 
-    const checkSlugIsCorrect = useCallback((slug: string) => {
-        const moreThanMaxLength = slug.length > 32
-        const containsUnallowedSymbols = !/^[a-z0-9_]+(?![\s\S])/.test(slug)
-        if (moreThanMaxLength) {
-            setInvalidReason(SlugInvalidReason.MORE_THAN_MAX_LENGTH)
-        }
-        if (containsUnallowedSymbols) {
-            setInvalidReason(SlugInvalidReason.CONTAINS_UNALLOWED_SYMBOLS)
+    const validationVersion = useRef(0)
+
+    const checkSlug = useCallback(async (slug: string): Promise<SlugValidationResult> => {
+        if (slug === defaultValue) {
+            return {isValid: true, invalidReason: null}
         }
 
-        const isCorrect = !(moreThanMaxLength || containsUnallowedSymbols)
-        return isCorrect
-    }, [])
-
-    const checkSlugIsTaken = useCallback(async (slug: string) => {
-        const response = await profileClientApi.checkProfileSlug(slug)
-        const available = response.data.available || false
-        if (!available) {
-            setInvalidReason(SlugInvalidReason.ALREADY_TAKEN)
+        if (slug.length > 32) {
+            return {isValid: false, invalidReason: SlugInvalidReason.MORE_THAN_MAX_LENGTH}
         }
 
-        return available
-    }, [])
+        if (!/^[a-z0-9_]+$/.test(slug)) {
+            return {isValid: false, invalidReason: SlugInvalidReason.CONTAINS_UNALLOWED_SYMBOLS}
+        }
 
-    const debouncedValidateSlug = useMemo(
-        () => debounce(async (slug: string) => {
-            if (slug == defaultValue)
-                return setIsValid(true)
+        const available = await dispatch(checkProfileSlug(slug)).unwrap()
 
-            setValidating(true)
+        return {
+            isValid: available,
+            invalidReason: available ? null : SlugInvalidReason.ALREADY_TAKEN
+        }
+    }, [defaultValue, dispatch])
 
-            try {
-                let isSlugCorrect = checkSlugIsCorrect(slug)
-
-                if (isSlugCorrect) {
-                    isSlugCorrect = await checkSlugIsTaken(slug)
-                }
-
-                setIsValid(isSlugCorrect)
-            } finally {
-                setValidating(false)
-            }
-        }, 500),
-        []
-    )
+    const debouncedValidateSlug = useMemo(() => {
+        return promiseDebounce(checkSlug, 500)
+    }, [checkSlug])
 
     useEffect(() => {
-        return () => debouncedValidateSlug.cancel()
+        return () => {
+            // Завершившийся запрос больше не должен обновлять состояние этого хука.
+            validationVersion.current += 1
+            debouncedValidateSlug.cancel()
+        }
     }, [debouncedValidateSlug])
 
-    const validate = (slug: string) => {
+    const validate = useCallback(async (slug: string): Promise<boolean> => {
+        const currentVersion = ++validationVersion.current
+
         setValidating(true)
 
-        debouncedValidateSlug(slug)
-    }
+        try {
+            const result = await debouncedValidateSlug(slug)
+
+            if (currentVersion === validationVersion.current) {
+                setIsValid(result.isValid)
+                setInvalidReason(result.invalidReason)
+            }
+
+            return result.isValid
+        } catch {
+            // Старые потребители могут не ожидать Promise: ошибка не должна остаться необработанной.
+            if (currentVersion === validationVersion.current) {
+                setIsValid(false)
+                setInvalidReason(null)
+            }
+
+            return false
+        } finally {
+            if (currentVersion === validationVersion.current) {
+                setValidating(false)
+            }
+        }
+    }, [debouncedValidateSlug])
 
     return {
-        validating: validating,
-        validate: validate,
-        isValid: isValid,
-        invalidReason: !isValid ? invalidReason : null
+        validating,
+        validate,
+        isValid,
+        invalidReason: isValid ? null : invalidReason
     }
 }

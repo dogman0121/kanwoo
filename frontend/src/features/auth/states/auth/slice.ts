@@ -4,6 +4,7 @@ import { AuthProfile } from "@/types/profile";
 import { createAsyncThunk, createSlice, PayloadAction } from "@reduxjs/toolkit";
 import { setAuthProfile } from "../auth-profile/auth-profile.slice";
 import { YandexOauthResponse } from "@/lib/yandex-oauth/YandexOauthScript";
+import { clientFetch } from "@/lib/fetch/client-fetch.util";
 
 export interface AuthState {
     profiles: AuthProfile[],
@@ -63,10 +64,15 @@ export const register = createAsyncThunk(
 export const createProfile = createAsyncThunk(
     "auth/createProfileStatus",
     async (data: {name: string, slug: string}, thunkAPI) => {
+        console.log(123)
+        const {name, slug} = data
 
         try {
+            const response = await authClientApi.createProfile(name, slug)
 
-        } finally {
+            return response
+        } catch(e) {
+            return thunkAPI.rejectWithValue(e)
         }
     }
 )
@@ -97,6 +103,12 @@ export const authSlice = createSlice({
         }
     },
     extraReducers: (builder) => (builder
+        .addCase(createProfile.fulfilled, (state, action) => {
+            const profile = action.payload.data
+
+            state.profiles.push(profile)
+            state.ui.section = AuthSection.CHOOSE_PROFILE
+        })
         .addCase(login.fulfilled, (state, action) => {
             const {response} = action.payload 
 

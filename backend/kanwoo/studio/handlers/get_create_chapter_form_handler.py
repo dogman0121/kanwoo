@@ -15,7 +15,7 @@ def get_create_chapter_form_handler(
     translation_service: StudioTranslationService = Provide[AppContainer.studio_container.studio_translation_service],
     chapter_service: StudioChapterService = Provide[AppContainer.studio_container.studio_chapter_service],
 ):
-    translation = translation_service.get_public_translation_by_id(translation_id)
+    translation = translation_service.get_translation_by_id(current_profile, translation_id)
 
     last_chapter_number = chapter_service.get_translation_last_chapter_number_for_create_form(current_profile, translation)
 

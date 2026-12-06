@@ -9,14 +9,14 @@ export type TranslationShort = {
     id: number,
     owner: Profile
     chapters_count: number,
-    is_official: boolean
+    is_official: boolean,
+    created_at: string,
 }
 
 export type Translation = TranslationShort & {
     name: string
     privacy: Privacy,
     lang: Language,
-    created_at: string,
     creator: Profile,
     chapters_count: number,
     default_reading_mode: ReferenceEntity

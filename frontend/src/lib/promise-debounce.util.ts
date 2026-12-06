@@ -1,33 +1,77 @@
-export default function promiseDebounce<T>(func: (...args: any[]) => T, delay: number) {
-    let timer: number;
+export class PromiseDebounceCancelledError extends Error {
+    constructor() {
+        super("Отложенный вызов отменён")
+        this.name = "PromiseDebounceCancelledError"
+    }
+}
 
-    let promiseResolve: null | ((value: T) => void) = null; 
-    // let promiseReject: null | ((value: T) => void) = null;
-    let promise: null | Promise<T> = null;
+interface PendingCall<TResult> {
+    promise: Promise<TResult>
+    resolve: (value: TResult | PromiseLike<TResult>) => void
+    reject: (reason: unknown) => void
+}
 
-    const f = (...args: any[]): Promise<T> => {
-        window.clearTimeout(timer);
+export default function promiseDebounce<TArgs extends unknown[], TResult>(
+    callback: (...args: TArgs) => TResult,
+    delay: number
+) {
+    let timer: ReturnType<typeof setTimeout> | null = null
+    let pendingCall: PendingCall<Awaited<TResult>> | null = null
 
-        if (!promise) {
-            promise = new Promise((resolve, reject) => {
-                promiseResolve = resolve
-                // promiseReject = reject
-            })
-        }
-        
-        timer = window.setTimeout(() => {
-            const res = func.call({}, args)
+    function createPendingCall(): PendingCall<Awaited<TResult>> {
+        let resolve!: PendingCall<Awaited<TResult>>["resolve"]
+        let reject!: PendingCall<Awaited<TResult>>["reject"]
 
-            if (promiseResolve)
-                promiseResolve(res)
+        const promise = new Promise<Awaited<TResult>>((resolvePromise, rejectPromise) => {
+            resolve = resolvePromise
+            reject = rejectPromise
+        })
 
-            promise = null;
-            // promiseReject = null;
-            promiseResolve = null;
-        }, delay);
-
-        return promise;
+        return {promise, resolve, reject}
     }
 
-    return f
+    function debounced(...args: TArgs): Promise<Awaited<TResult>> {
+        if (timer !== null) {
+            clearTimeout(timer)
+        }
+
+        // Пока таймер не сработал, все вызовы ожидают общий результат.
+        if (pendingCall === null) {
+            pendingCall = createPendingCall()
+        }
+
+        const currentCall = pendingCall
+
+        timer = setTimeout(async () => {
+            // Следующий вызов получит собственный Promise, даже если этот ещё выполняется.
+            timer = null
+            pendingCall = null
+
+            try {
+                const result = await callback(...args)
+
+                currentCall.resolve(result)
+            } catch (error) {
+                currentCall.reject(error)
+            }
+        }, delay)
+
+        return currentCall.promise
+    }
+
+    debounced.cancel = () => {
+        if (timer === null) {
+            return
+        }
+
+        clearTimeout(timer)
+        timer = null
+
+        const cancelledCall = pendingCall
+        pendingCall = null
+
+        cancelledCall?.reject(new PromiseDebounceCancelledError())
+    }
+
+    return debounced
 }

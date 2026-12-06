@@ -5,7 +5,9 @@ import LoadingBox from "@/components/loading/LoadingBox"
 import { COMMENTS_DRAWER_WIDTH } from "@/constants/chapter-page"
 import { selectAuthProfile } from "@/features/auth/states/auth-profile"
 import { ChaptersList, ChaptersListHeader, ChaptersTabPanel, TranslationTab, TranslationTabs } from "@/features/chapter/components/ChaptersTabs"
+import type { ChapterShort } from "@/features/chapter/types/chapter.type"
 import { selectDeviceType } from "@/features/global/states/app/slice"
+import type { TranslationShort } from "@/features/translations/types/translation.type"
 import { useAppDispatch, useAppSelector } from "@/lib/state/hooks"
 import CloseRoundedIcon from "@mui/icons-material/CloseRounded"
 import { Drawer, IconButton, Typography } from "@mui/material"
@@ -28,17 +30,15 @@ function ReaderChaptersContent({
     const dispatch = useAppDispatch()
     const authProfile = useAppSelector(selectAuthProfile)
     const context = useAppSelector(selectCurrentChapterBlock)?.context
-    const mangaSlug = context?.manga.slug!
+    const mangaSlug = context?.manga.slug
     const currentTranslation = context?.translation
-    const needsTranslations = Boolean(mangaSlug) && !currentTranslation?.is_official
-    const [selectedId, setSelectedId] = useState(translationId)
+    const [selectedId, setSelectedId] = useState<number | undefined>(translationId)
     const translationsRequest = useAppSelector(state => selectReaderTranslations(state, mangaSlug))
     const chaptersRequest = useAppSelector(state => (
         selectedId === undefined ? undefined : selectReaderTranslationChapters(state, selectedId)
     ))
     const subscription = useAppSelector(state => selectReaderSubscription(state, selectedId))
     const [reverse, setReverse] = useState(false)
-    const [signInRequired, setSignInRequired] = useState(false)
     const panelId = useId()
 
     useEffect(() => {
@@ -59,25 +59,18 @@ function ReaderChaptersContent({
         }
     }, [authProfile, dispatch, selectedId, subscription])
 
-    const handleSubscribe = (translationId: number) => {
-        if (!authProfile) {
-            setSignInRequired(true)
-            return
-        }
+    const handleSubscribe = (): void => {
+        if (!authProfile || selectedId === undefined) return
 
         const subscribed = subscription?.subscribed
         dispatch(updateReaderSubscription({
-            translationId,
+            translationId: selectedId,
             subscribed: subscribed === undefined ? undefined : !subscribed
         }))
     }
 
-    const translations = translationsRequest?.status === "loaded" ? translationsRequest.data : []
-    const availableTranslations = currentTranslation && !translations.some(item => item.id === currentTranslation.id)
-        ? [currentTranslation, ...translations]
-        : translations
-    const translationIds = new Set(availableTranslations.map(translation => translation.id))
-    if (selectedId !== undefined) translationIds.add(selectedId)
+    const translations: TranslationShort[] = translationsRequest?.status === "loaded" ? translationsRequest.data : []
+    const chapters: ChapterShort[] = chaptersRequest?.status === "loaded" ? chaptersRequest.data : []
 
     return (
         <>
@@ -89,32 +82,27 @@ function ReaderChaptersContent({
             </BottomPanelHeader>
             <BottomPanelBody sx={{ overflowY: "auto", flex: 1 }}>
                 <LoadingBox
-                    loading={needsTranslations && (!translationsRequest || translationsRequest.status === "loading")}
-                    error={needsTranslations && translationsRequest?.status === "error"}
+                    loading={Boolean(mangaSlug) && !currentTranslation?.is_official && (!translationsRequest || translationsRequest.status === "loading")}
+                    error={!currentTranslation?.is_official && translationsRequest?.status === "error"}
                     errorMessage="Не удалось загрузить переводы"
-                    onRetry={() => dispatch(fetchReaderTranslations(mangaSlug))}
+                    onRetry={() => {
+                        if (mangaSlug) dispatch(fetchReaderTranslations(mangaSlug))
+                    }}
                 >
-                    {mangaSlug && !currentTranslation?.is_official && (
-                        <>
-                            {selectedId !== undefined && availableTranslations.length > 0 && (
-                                <TranslationTabs currTranslationID={selectedId} onChange={setSelectedId}>
-                                    {availableTranslations.map(translation => (
-                                        <TranslationTab key={translation.id} translation={translation} panelId={`${panelId}-${translation.id}`} />
-                                    ))}
-                                </TranslationTabs>
-                            )}
-                        </>
+                    {mangaSlug && !currentTranslation?.is_official && selectedId !== undefined && translations.length > 0 && (
+                        <TranslationTabs currTranslationID={selectedId} onChange={setSelectedId}>
+                            {translations.map(translation => (
+                                <TranslationTab key={translation.id} translation={translation} panelId={`${panelId}-${translation.id}`} />
+                            ))}
+                        </TranslationTabs>
                     )}
-                    {selectedId === undefined ? <ChaptersList chapters={[]} /> : Array.from(translationIds, id => (
-                        <ChaptersTabPanel key={id} id={`${panelId}-${id}`} currTranslationID={selectedId} translationID={id}>
+                    {selectedId === undefined ? <ChaptersList chapters={[]} /> : (
+                        <ChaptersTabPanel id={`${panelId}-${selectedId}`} currTranslationID={selectedId} translationID={selectedId}>
                             <ChaptersListHeader
                                 isSubscribed={subscription?.subscribed ?? false}
-                                onSubscribe={() => handleSubscribe(id)}
+                                onSubscribe={handleSubscribe}
                                 onReverse={() => setReverse(value => !value)}
                             />
-                            {signInRequired && !authProfile && (
-                                <Typography role="alert" color="error">Войдите в профиль, чтобы подписаться на перевод.</Typography>
-                            )}
                             {subscription?.status === "error" && (
                                 <Typography role="alert" color="error">
                                     {subscription.subscribed === undefined
@@ -125,16 +113,16 @@ function ReaderChaptersContent({
                             <LoadingBox
                                 loading={!chaptersRequest || chaptersRequest.status === "loading"}
                                 error={chaptersRequest?.status === "error"}
-                                onRetry={() => dispatch(fetchTranslationChapters(id))}
+                                onRetry={() => dispatch(fetchTranslationChapters(selectedId))}
                             >
                                 <ChaptersList
-                                    chapters={chaptersRequest?.status === "loaded" ? chaptersRequest.data : []}
+                                    chapters={chapters}
                                     reverse={reverse}
                                     onChoose={onSelectChapter}
                                 />
                             </LoadingBox>
                         </ChaptersTabPanel>
-                    ))}
+                    )}
                 </LoadingBox>
             </BottomPanelBody>
         </>

@@ -4,7 +4,7 @@ import FormContainer from "./ui/FormContainer"
 import useSlugValidator from "@/features/profile/hooks/use-slug-validator.hook"
 import Input from "./ui/Input"
 import { Button, IconButton } from "@mui/material"
-import { useAppDispatch, useAppSelector } from "@/lib/state/hooks"
+import { useAppDispatch } from "@/lib/state/hooks"
 import { createProfile, setSection } from "@/features/auth/states/auth/slice"
 import ArrowBackRoundedIcon from "@mui/icons-material/ArrowBackRounded"
 import { AuthSection } from "@/features/auth/types"
@@ -19,7 +19,7 @@ interface CreateProfileForm {
 export function ProfileCreate() {
     const dispatch = useAppDispatch()
 
-    const {control, handleSubmit, setError, formState: {errors}} = useForm<CreateProfileForm>({
+    const {control, handleSubmit} = useForm<CreateProfileForm>({
         mode: "onChange",
         defaultValues: {
             slug: "",
@@ -34,10 +34,10 @@ export function ProfileCreate() {
         }))
     }
 
-    const {isValid, validate, validating} = useSlugValidator()
+    const {validate, validating} = useSlugValidator()
 
     return (
-        <form onSubmit={handleSubmit(onSubmit)}>
+        <form onSubmit={handleSubmit(onSubmit)} id="create-profile">
             <Header 
                 label="Создание профиля" 
                 startAdornment={
@@ -51,24 +51,29 @@ export function ProfileCreate() {
                     control={control}
                     name="slug"
                     rules={{
-                        validate: (value: string) => {
-                            if (value == "") {
-                                setError("slug", {message: "Имя пользователя не должно быть пустым"})
-                                return
-                            }
-                            validate(value)
+                        required: "Имя пользователя не должно быть пустым",
+                        maxLength: {
+                            value: 32,
+                            message: "Максимум 32 символа"
+                        },
+                        pattern: {
+                            value: /^[a-z0-9_]+$/,
+                            message: "Используйте строчные латинские буквы, цифры и _"
+                        },
+                        validate: async (value: string) => {
+                            const available = await validate(value)
 
-                            return ""
+                            return available || "Не удалось подтвердить доступность тега"
                         }
                     }}
-                    render={({field}) => (
+                    render={({field, fieldState}) => (
                         <SlugInput 
                             label="Тег профиля"
                             type="text"
                             slugChecking={validating}
                             defaultValue={""}
-                            error={!isValid || errors.slug != undefined}
-                            helperText={!isValid && "Имя пользователя занято"}
+                            error={!!fieldState.error}
+                            helperText={fieldState.error?.message}
                             {...field}
                         />
                     )}
@@ -77,13 +82,15 @@ export function ProfileCreate() {
                     control={control}
                     name="name"
                     rules={{
-                        required: true
+                        required: "Введите отображаемое имя"
                     }}
-                    render={({field}) => (
+                    render={({field, fieldState}) => (
                         <Input
                             label="Отображаемое имя"
                             variant="outlined"
                             fullWidth
+                            error={!!fieldState.error}
+                            helperText={fieldState.error?.message}
                             {...field}
                         />
                     )} 
@@ -93,6 +100,7 @@ export function ProfileCreate() {
                 fullWidth
                 variant="contained"
                 type="submit"
+                form="create-profile"
                 sx={{
                     mt: 4
                 }}

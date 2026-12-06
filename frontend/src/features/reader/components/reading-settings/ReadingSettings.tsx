@@ -159,6 +159,18 @@ export default function ReadingSettings({open, onClose}: AppBackdropProps) {
                                         if (newVariant)
                                             dispatch(setAligment(newVariant))
                                     }}
+                                    sx={{
+                                        ".MuiToggleButton-root": {
+                                            border: "none",
+
+                                            "&.MuiToggleButtonGroup-lastButton, &.MuiToggleButtonGroup-firstButton, &.MuiToggleButtonGroup-middleButton": {
+                                                borderTopLeftRadius: "8px",
+                                                borderBottomLeftRadius: "8px",
+                                                borderTopRightRadius: "8px",
+                                                borderBottomRightRadius: "8px"
+                                            }
+                                        }
+                                    }}
                                 >
                                     <ToggleButton
                                         value={"auto"}

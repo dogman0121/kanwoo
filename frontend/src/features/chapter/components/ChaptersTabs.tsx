@@ -3,18 +3,15 @@
 import WrappedText from "@/components/WrapperTypography"
 import type { TranslationShort } from "@/features/translations/types/translation.type"
 import SwapVertRoundedIcon from "@mui/icons-material/SwapVertRounded"
-import { Avatar, Box, Button, IconButton, ListItemButton, Paper, ToggleButton, ToggleButtonGroup, Tooltip, Typography } from "@mui/material"
-import type { SxProps, Theme } from "@mui/material/styles"
+import { Avatar, Box, Button, Dialog, DialogContent, DialogTitle, Divider, IconButton, ListItemButton, Paper, ToggleButton, ToggleButtonGroup, Tooltip, Typography } from "@mui/material"
 import Link from "next/link"
-import type { ReactNode } from "react"
+import { useState, type ReactNode } from "react"
 import type { Chapter, ChapterShort } from "../types/chapter.type"
 import NotificationsRoundedIcon from "@mui/icons-material/NotificationsRounded"
+import InfoOutlineRoundedIcon from '@mui/icons-material/InfoOutlineRounded';
+import CloseRoundedIcon from '@mui/icons-material/CloseRounded';
+import { routes, toHref } from "@/constants/routes/main.routes"
 
-
-const chapterRowStyles: SxProps<Theme> = [
-    { bgcolor: "#e7e7e7", borderRadius: "12px", py: 2, pl: 4, pr: 2, textAlign: "left" },
-    theme => theme.applyStyles("dark", { bgcolor: "#2d2d2d" })
-]
 
 export function TranslationTabs({
     currTranslationID,
@@ -40,20 +37,22 @@ export function TranslationTabs({
                 columnGap: 2,
                 p: 0,
                 borderRadius: 0,
-                "& .MuiToggleButton-root": {
-                    flexShrink: 0,
-                    columnGap: 2,
-                    textAlign: "left",
-                    px: 2,
-                    py: 1,
-                    border: 0,
-                    borderTopLeftRadius: 0,
-                    borderTopRightRadius: 0,
-                    borderBottomLeftRadius: 0,
-                    botderBottomRightRadius: 0,
-                    borderRadius: 1,
-                    textTransform: "none"
-                }
+
+                scrollbarWidth: "none"
+                // "& .MuiToggleButton-root": {
+                //     flexShrink: 0,
+                //     columnGap: 2,
+                //     textAlign: "left",
+                //     px: 2,
+                //     py: 1,
+                //     border: 0,
+                //     borderTopLeftRadius: 0,
+                //     borderTopRightRadius: 0,
+                //     borderBottomLeftRadius: 0,
+                //     borderBottomRightRadius: 0,
+                //     borderRadius: 1,
+                //     textTransform: "none"
+                // }
             }}
         >
             {children}
@@ -63,19 +62,140 @@ export function TranslationTabs({
 
 export function TranslationTab({
     translation,
-    panelId
+    panelId,
+    onInfo
 }: {
     translation: TranslationShort
-    panelId: string
+    panelId: string,
+    onInfo?: () => void
 }) {
+    const [infoDialogOpen, setInfoDialogOpen] = useState(false)
+
+    const handleOpenInfo = () => {
+        setInfoDialogOpen(true)
+        onInfo?.()
+    }
+
+
     return (
-        <ToggleButton size="small" value={translation.id} aria-controls={panelId}>
-            <Avatar src={translation.owner.avatar} />
-            <Box>
-                <Typography>{translation.owner.name}</Typography>
-                <Typography variant="caption">Кол-во глав: {translation.chapters_count}</Typography>
+        <>
+            <Box
+                sx={{
+                    display: "flex",
+                    flexDirection: "row"
+                }}
+            >
+                <ToggleButton value={translation.id} aria-controls={panelId}
+                    sx={{
+                        py: 1,
+                        px: 1.5,
+                        borderTopLeftRadius: "12px",
+                        borderTopRightRadius: 0,
+                        borderBottomLeftRadius: "12px",
+                        borderBottomRightRadius: 0,
+
+                        "&.MuiToggleButtonGroup-lastButton, &.MuiToggleButtonGroup-middleButton": {
+                            borderTopLeftRadius: "12px",
+                            borderBottomLeftRadius: "12px",
+                            borderLeft: "1px solid",
+                            borderColor: "divider"
+                        }
+                    }}
+                >
+                    <Avatar src={translation.owner.avatar} />
+                        <Box
+                            sx={{
+                                display: "flex",
+                                flexDirection: "column",
+                                ml: 2
+                            }}
+                        >
+                            <WrappedText
+                                lines={1}
+                                sx={{
+                                    textAlign: "left"
+                                }}
+                            >{translation.owner.name}</WrappedText>
+                            <Typography 
+                                color="textSecondary"
+                                variant="caption"
+                                sx={{
+                                    lineHeight: 1.4,
+                                    textWrap: "nowrap"
+                                }}
+                            >Кол-во глав: {translation.chapters_count}</Typography>
+                        </Box>
+                </ToggleButton>
+                <Divider />
+                <Tooltip title="Информация о переводе">
+                    <ToggleButton value={translation.id} onChange={handleOpenInfo}
+                        sx={{
+                            p: 1,
+                            borderTopLeftRadius: 0,
+                            borderTopRightRadius: "12px",
+                            borderBottomLeftRadius: 0,
+                            borderBottomRightRadius: "12px",
+
+                            "&.MuiToggleButtonGroup-firstButton, &.MuiToggleButtonGroup-middleButton": {
+                                borderBottomRightRadius: "12px",
+                                borderTopRightRadius: "12px",
+                            }
+                        }}    
+                    >
+                        <InfoOutlineRoundedIcon />
+                    </ToggleButton>
+                </Tooltip>
             </Box>
-        </ToggleButton>
+            <Dialog
+                open={infoDialogOpen}
+                onClose={() => setInfoDialogOpen(false)}
+            >
+                <DialogTitle>
+                    Информация о переводе
+                </DialogTitle>
+                <DialogContent>
+                    <Button
+                        color="primary"
+                        variant="contained"
+                        LinkComponent={Link}
+                        href={toHref(routes.profiles.item, {slug: translation.owner.slug})}
+                    >
+                        К переводчику
+                    </Button>
+
+                    <Box
+                        sx={{
+                            display: "flex",
+                            flexDirection: "row",
+                            alignItems: "center"
+                        }}
+                    >
+                        <Typography>Количество глав:</Typography>
+                        <Typography color="textSecondary" sx={{ml: 2}}>{translation.chapters_count}</Typography>
+                    </Box>
+                    <Box
+                        sx={{
+                            display: "flex",
+                            flexDirection: "row",
+                            alignItems: "center"
+                        }}
+                    >
+                        <Typography>Дата создания:</Typography>
+                        <Typography color="textSecondary" sx={{ml: 2}}>{new Date(translation.created_at).toLocaleDateString()}</Typography>
+                    </Box>
+                </DialogContent>
+                <IconButton
+                    onClick={() => setInfoDialogOpen(false)}
+                    sx={{
+                        position: "absolute",
+                        right: "10px",
+                        top: "10px"
+                    }}
+                >
+                    <CloseRoundedIcon />
+                </IconButton>
+            </Dialog>
+        </>
     )
 }
 

@@ -38,7 +38,9 @@ export function TranslationTabs({
                 p: 0,
                 borderRadius: 0,
 
-                scrollbarWidth: "none"
+                // Если надо убрать скролл
+                // scrollbarWidth: "none",
+
                 // "& .MuiToggleButton-root": {
                 //     flexShrink: 0,
                 //     columnGap: 2,
@@ -107,14 +109,12 @@ export function TranslationTab({
                             sx={{
                                 display: "flex",
                                 flexDirection: "column",
-                                ml: 2
+                                ml: 2,
+                                textAlign: "left"
                             }}
                         >
                             <WrappedText
                                 lines={1}
-                                sx={{
-                                    textAlign: "left"
-                                }}
                             >{translation.owner.name}</WrappedText>
                             <Typography 
                                 color="textSecondary"
@@ -287,7 +287,7 @@ export function ChaptersListHeader({
     onSubscribe: () => void
 }) {
     return (
-        <Box sx={{ mt: 1, display: "flex", justifyContent: "space-between", alignItems: "center" }}>
+        <Box sx={{ mt: 2, display: "flex", justifyContent: "space-between", alignItems: "center" }}>
             <Typography>Список глав</Typography>
             <Box sx={{ display: "flex", gap: 1, alignItems: "center" }}>
                 <Button

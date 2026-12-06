@@ -1,6 +1,7 @@
 "use client"
 
 import { createTheme } from "@mui/material";
+import mainTheme from "./main.theme";
 
 const {palette} = createTheme()
 
@@ -120,6 +121,12 @@ export const chapterPageTheme = createTheme({
                 }),
             },
         },
+        MuiDialog: {
+            ...mainTheme.components?.MuiDialog
+        },
+        MuiDialogContent: {
+            ...mainTheme.components?.MuiDialogContent
+        }
     },
     shape: {
         borderRadius: "6px"

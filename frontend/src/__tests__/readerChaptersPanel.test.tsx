@@ -33,8 +33,8 @@ beforeEach(() => {
 
 test.each(["desktop", "mobile"])("%s reader retries chapters and reuses the cache until it unmounts", async deviceType => {
     const translations = [
-        { id: 1, owner: { name: "Первая команда" }, chapters_count: 1 },
-        { id: 2, owner: { name: "Вторая команда" }, chapters_count: 2 }
+        { id: 1, owner: { name: "Первая команда", slug: "first-team" }, chapters_count: 1 },
+        { id: 2, owner: { name: "Вторая команда", slug: "second-team" }, chapters_count: 2 }
     ]
     const currentChapter = { id: 10, chapter: 1, name: "Текущая глава" }
     const otherChapters = [
@@ -102,6 +102,46 @@ test.each(["desktop", "mobile"])("%s reader retries chapters and reuses the cach
     expect(store.getState().reader.chapters).toEqual({
         translationsByManga: {}, chaptersByTranslation: {}, subscriptionsByTranslation: {}
     })
+})
+
+test("reader without chapter context shows an empty list without requests", () => {
+    render(
+        <Provider store={makeStore()}>
+            <ReaderChaptersPanel open onSelectChapter={jest.fn()} onClose={jest.fn()} />
+        </Provider>
+    )
+
+    expect(screen.getByText("Нет глав")).toBeTruthy()
+    expect(screen.queryByRole("progressbar")).toBeNull()
+    expect(mangaClientApi.getTranslations).not.toHaveBeenCalled()
+    expect(translationClientApi.getChapters).not.toHaveBeenCalled()
+    expect(translationClientApi.getSubscription).not.toHaveBeenCalled()
+})
+
+test("reader ignores subscription clicks without an authenticated profile", async () => {
+    jest.mocked(translationClientApi.getChapters).mockResolvedValueOnce({
+        data: [], context: [], metadata: null, pagination: null, permission: null
+    })
+    const store = makeStore()
+    store.dispatch(initReader({
+        chapter: {
+            data: { id: 10 } as Chapter,
+            context: { manga: { slug: "manga" }, translation: { id: 1, is_official: true } } as ChapterContext
+        },
+        pageNumber: 0,
+        procent: 0
+    }))
+    render(
+        <Provider store={store}>
+            <ReaderChaptersPanel open translationId={1} onSelectChapter={jest.fn()} onClose={jest.fn()} />
+        </Provider>
+    )
+
+    await screen.findByText("Нет глав")
+    fireEvent.click(screen.getByRole("button", { name: "Уведомления выкл" }))
+    expect(translationClientApi.getSubscription).not.toHaveBeenCalled()
+    expect(translationClientApi.setSubscription).not.toHaveBeenCalled()
+    expect(screen.queryByRole("alert")).toBeNull()
 })
 
 test("reader updates an official translation subscription after confirmation and preserves it on failure", async () => {
@@ -208,8 +248,8 @@ test("the manga page shows translations and loads chapters independently for eac
     jest.mocked(mangaClientApi.getTranslations).mockResolvedValueOnce({
         ...responseFields,
         data: [
-            { id: 1, owner: { name: "Первая команда" }, chapters_count: 1 },
-            { id: 2, owner: { name: "Вторая команда" }, chapters_count: 1 }
+            { id: 1, owner: { name: "Первая команда", slug: "first-team" }, chapters_count: 1 },
+            { id: 2, owner: { name: "Вторая команда", slug: "second-team" }, chapters_count: 1 }
         ] as Translation[]
     })
     const getChapters = jest.mocked(translationClientApi.getChapters)

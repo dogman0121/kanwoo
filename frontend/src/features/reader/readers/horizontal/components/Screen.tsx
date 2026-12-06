@@ -213,6 +213,7 @@ export default function HorizontalScreen({
                         height: "100%",
 
                         transitionProperty: "transform",
+                        transitionDuration: "0ms",
                         transitionTimingFunction: "ease-out",
                         transitionDelay: "0ms"
                     }}

@@ -29,6 +29,16 @@ const mainTheme = createTheme({
       fontSize: "18px",
       lineHeight: "1.2",
     },
+    h4: {
+      fontWeight: "500",
+      fontSize: "16px",
+      lineHeight: "1.2"
+    },
+    h5: {
+      fontWeight: "500",
+      fontSize: "14px",
+      lineHeight: "1.2"
+    },
     caption: {
       fontSize: "12px",
     },
@@ -249,12 +259,11 @@ const mainTheme = createTheme({
           paddingTop: 0,
           paddingBottom: 0,
 
-          border: "none",
           borderRadius: `calc(${theme.shape.borderRadius} * 1)`,
-          borderTopLeftRadius: `calc(${theme.shape.borderRadius} * 1) !important`,
-          borderBottomLeftRadius: `calc(${theme.shape.borderRadius} * 1) !important`,
-          borderTopRightRadius: `calc(${theme.shape.borderRadius} * 1) !important`,
-          borderBottomRightRadius: `calc(${theme.shape.borderRadius} * 1) !important`,
+          borderTopLeftRadius: `calc(${theme.shape.borderRadius} * 1)`,
+          borderBottomLeftRadius: `calc(${theme.shape.borderRadius} * 1)`,
+          borderTopRightRadius: `calc(${theme.shape.borderRadius} * 1)`,
+          borderBottomRightRadius: `calc(${theme.shape.borderRadius} * 1)`,
 
           textTransform: "none",
           fontWeight: 400

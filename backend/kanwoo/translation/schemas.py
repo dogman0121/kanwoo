@@ -16,9 +16,9 @@ class GetTranslationSchemaMini(Schema):
     owner = fields.Nested(GetProfileSchema)
     is_official = fields.Boolean()
     chapters_count = fields.Integer()
+    created_at = fields.DateTime()
 
 class GetTranslationSchemaFull(GetTranslationSchemaMini):
-    created_at = fields.DateTime()
     creator = fields.Nested(GetProfileSchema)
     lang = fields.Nested(LanguageSchema)
     privacy = fields.Nested(PrivacySchema)

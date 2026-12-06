@@ -98,11 +98,10 @@ export const chapterPageTheme = createTheme({
             styleOverrides: {
                 root: {
                     width: "100%",
-                    border: "none",
-                    borderTopLeftRadius: "8px !important",
-                    borderBottomLeftRadius: "8px !important",
-                    borderTopRightRadius: "8px !important",
-                    borderBottomRightRadius: "8px !important",
+                    borderTopLeftRadius: "8px",
+                    borderBottomLeftRadius: "8px",
+                    borderTopRightRadius: "8px",
+                    borderBottomRightRadius: "8px",
 
                     padding: "2px 20px",
 

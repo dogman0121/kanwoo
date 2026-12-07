@@ -45,7 +45,7 @@ export default function ReadingProgressItem({
                     boxShadow: "none",
 
                     py: 2,
-                    px: 3,
+                    px: 2,
                     pr: 8,
                     borderRadius: "12px"
                 }}

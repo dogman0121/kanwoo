@@ -90,6 +90,7 @@ export function MangaItemSquare({manga, sx, rightTopAdornment, ...props}: MangaI
                     </Box>
                     <WrappedText
                         lines={2}
+                        title={manga.name}
                         sx={{
                             lineHeight: "1.2"
                         }}

@@ -15,7 +15,8 @@ import AutoplayConfirmation from "@/features/reader/components/AutoplayConfirmat
 import useTimerController from "@/features/reader/hooks/controllers/useTimerController"
 import { AUTO_SCROLL_PAGE_INTERVAL_MS } from "@/constants/reader"
 import { selectReadingSettings } from "@/features/reader/states/reading-settings/selectors"
-import { useLayoutEffect } from "react"
+import { useEffect, useLayoutEffect } from "react"
+import useWakeController from "@/features/reader/hooks/controllers/useWakeController"
 import type { Chapter } from "@/types/chapter"
 
 function PageContainer({sx, ...props}: BoxProps){
@@ -135,6 +136,11 @@ export default function HorizontalScreen({
     const running = readerInitialized && Boolean(pages.currentChapter?.pages?.length) &&
         autoplay.enabled && !autoplay.paused && !navOpen && !overlayOpen
     const canTurnAutomatically = running && pages.hasNextPage
+    const { request: requestWake, release: releaseWake } = useWakeController()
+    useEffect(() => {
+        if (running) requestWake()
+        else releaseWake()
+    }, [running, requestWake, releaseWake])
     const { schedule, cancel } = useTimerController(() => handleTurn("next"))
 
     useLayoutEffect(() => {

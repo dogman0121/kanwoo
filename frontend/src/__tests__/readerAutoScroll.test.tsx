@@ -4,7 +4,7 @@ import { makeStore } from "@/lib/state/store"
 import VerticalScreen from "@/features/reader/readers/vertical/components/Screen"
 import useToggleAutoScrollOnSpace from "@/features/reader/hooks/useToggleAutoScrollOnSpace"
 import { initReader } from "@/features/reader/states/reader/slice"
-import { selectAutoScrollEnabled, selectAutoScrollRunning, selectNavOpen, setNavOpen, startAutoScroll, stopAutoScroll } from "@/features/reader/states/ui/slice"
+import { selectAutoScrollEnabled, selectAutoScrollRunning, selectNavOpen, setNavOpen, setReadingSettingsOpen, startAutoScroll, stopAutoScroll } from "@/features/reader/states/ui/slice"
 import { useAppSelector, useAppDispatch } from "@/lib/state/hooks"
 import HorizontalScreen from "@/features/reader/readers/horizontal/components/Screen"
 import { AUTO_SCROLL_PAGE_INTERVAL_MS } from "@/constants/reader"
@@ -331,6 +331,75 @@ test("AUTOPLAY-001 restarts the horizontal timer when a gesture ends", () => {
         expect(store.getState().reader.reader.currPageNumber).toBe(1)
     } finally {
         unmount()
+        jest.useRealTimers()
+    }
+})
+
+test.each(["vertical", "horizontal"])("%s wake lock follows navigation, settings, manual pauses, idle dialog and stop", async mode => {
+    jest.useFakeTimers()
+    const original = Object.getOwnPropertyDescriptor(navigator, "wakeLock")
+    const locks: jest.Mock[] = []
+    const request = jest.fn(async () => {
+        const sentinel = new EventTarget()
+        const release = jest.fn(async () => {})
+        locks.push(release)
+        return Object.assign(sentinel, { release, released: false })
+    })
+    Object.defineProperty(navigator, "wakeLock", { configurable: true, value: { request } })
+    const visibility = jest.spyOn(document, "visibilityState", "get").mockReturnValue("visible")
+    const scrollTo = jest.spyOn(window, "scrollTo").mockImplementation(noop)
+    const scrollBy = jest.spyOn(window, "scrollBy").mockImplementation(noop)
+    const height = jest.spyOn(document.documentElement, "scrollHeight", "get").mockReturnValue(2000)
+    const store = makeStore()
+    store.dispatch(initReader({ chapter: { data: { ...chapter, next_chapter_id: 2 } }, pageNumber: 0, procent: 0 }))
+    const { unmount } = render(<Provider store={store}>
+        {mode === "vertical" ? <AutoScrollScreen /> : <HorizontalAutoplayScreen infinityChapter onLoadNextChapter={noop} />}
+    </Provider>)
+    try {
+        await act(async () => { fireEvent.keyDown(document.body, { key: " " }) })
+        expect(request).toHaveBeenCalledTimes(1)
+        await act(async () => { store.dispatch(setNavOpen(true)) })
+        expect(locks[0]).toHaveBeenCalledTimes(1)
+        await act(async () => { store.dispatch(setNavOpen(false)) })
+        expect(request).toHaveBeenCalledTimes(2)
+        await act(async () => { store.dispatch(setReadingSettingsOpen(true)) })
+        expect(locks[1]).toHaveBeenCalledTimes(1)
+        await act(async () => { store.dispatch(setReadingSettingsOpen(false)) })
+        expect(request).toHaveBeenCalledTimes(3)
+
+        if (mode === "vertical") {
+            await act(async () => { fireEvent.wheel(screen.getByText("Page"), { deltaY: 100 }) })
+            expect(locks[2]).toHaveBeenCalledTimes(1)
+            await act(async () => { jest.advanceTimersByTime(180) })
+        } else {
+            const surface = document.getElementById("offset-container")!
+            jest.spyOn(surface, "clientWidth", "get").mockReturnValue(300)
+            const emit = (type: string) => {
+                const event = new MouseEvent(type, { bubbles: true, clientX: 150, button: 0 })
+                Object.defineProperty(event, "pointerId", { value: 1 })
+                fireEvent(surface, event)
+            }
+            await act(async () => { emit("pointerdown") })
+            expect(locks[2]).toHaveBeenCalledTimes(1)
+            await act(async () => { emit("pointercancel") })
+        }
+        expect(request).toHaveBeenCalledTimes(4)
+        await act(async () => { jest.advanceTimersByTime(10 * 60 * 1000) })
+        expect(screen.getByRole("dialog", { name: "Автопрокрутка" })).toBeTruthy()
+        expect(locks[3]).toHaveBeenCalledTimes(1)
+        await act(async () => { fireEvent.click(screen.getByRole("button", { name: "Да" })) })
+        expect(request).toHaveBeenCalledTimes(5)
+        await act(async () => { store.dispatch(stopAutoScroll()) })
+        expect(locks[4]).toHaveBeenCalledTimes(1)
+    } finally {
+        unmount()
+        if (original) Object.defineProperty(navigator, "wakeLock", original)
+        else Reflect.deleteProperty(navigator, "wakeLock")
+        visibility.mockRestore()
+        scrollTo.mockRestore()
+        scrollBy.mockRestore()
+        height.mockRestore()
+        jest.restoreAllMocks()
         jest.useRealTimers()
     }
 })

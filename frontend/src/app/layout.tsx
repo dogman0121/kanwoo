@@ -14,8 +14,10 @@ import UI from "./_components/UI"
 import { AuthProfile } from "@/types/profile"
 import { profileServerApi } from "@/lib/fetch/features/profile/server.api"
 import { metaServerApi } from "@/lib/fetch/features/meta/server.api"
+import YandexAdvertisementContainer from "@/lib/yandex_ad/YandexAdvertisementContainer"
 
 const analyticsEnabled = !!(process.env.NODE_ENV === "production");
+const advertisementEnabled = process.env.NODE_ENV === "production";
 
 const roboto = Roboto({
     weight: ["300", "400", "500", "700"],
@@ -50,6 +52,7 @@ export default async function RootLayout({
             <body style={{ overflow: "auto" }}>
                 {/* Яндекс метрика */}
                 <YandexMetrikaContainer enabled={analyticsEnabled} />
+                <YandexAdvertisementContainer enabled={advertisementEnabled}/>
                 <AppRouterCacheProvider>
                     <InitColorSchemeScript attribute="class" />
                     <ThemeProvider theme={theme}>

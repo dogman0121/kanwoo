@@ -1,4 +1,5 @@
 import { Box } from "@mui/material";
+import Advertisement from "./Advertisement";
 import AddSkeleton from "./ui/AddSkeleton";
 import CommentsPreview from "./comments/CommentsPreview";
 import { Chapter } from "@/types/chapter";
@@ -24,7 +25,7 @@ export default function ChapterFooterInner({
             }}
         >
             <ClickProtectContainer>
-                <AddSkeleton />
+                {process.env.NODE_ENV === "production" ? <Advertisement /> : <AddSkeleton />}
             </ClickProtectContainer>
             <ClickProtectContainer>
                 <CommentsPreview

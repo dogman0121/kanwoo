@@ -14,7 +14,8 @@ import useAutoplayController from "@/features/reader/hooks/controllers/useAutopl
 import AutoplayConfirmation from "@/features/reader/components/AutoplayConfirmation"
 import useTimerController from "@/features/reader/hooks/controllers/useTimerController"
 import { selectReadingSettings } from "@/features/reader/states/reading-settings/selectors"
-import { useRef, useState } from "react"
+import { useEffect, useRef, useState } from "react"
+import useWakeController from "@/features/reader/hooks/controllers/useWakeController"
 
 export interface VerticalScreenProps {
     chapters: Chapter[]
@@ -44,6 +45,11 @@ export default function VerticalScreen({
     // AUTOPLAY-005. Остановка на паузу при открытии навигации
     const running = readerInitialized && chapters.length > 0 && autoplay.enabled &&
         !autoplay.paused && !manualScrolling && !navOpen && !overlayOpen
+    const { request: requestWake, release: releaseWake } = useWakeController()
+    useEffect(() => {
+        if (running) requestWake()
+        else releaseWake()
+    }, [running, requestWake, releaseWake])
     const offsetEnabled = useAppSelector(selectOffsetEnabled)
 
     function preloadNextChapter(chapter: Chapter) {

@@ -106,7 +106,7 @@ export default function ReadingSettings({open, onClose}: AppBackdropProps) {
                 open={open}
                 onClick={onClose}
                 sx={{
-                    zIndex: 10
+                    zIndex: theme.zIndex.drawer + 1
                 }}
             >
                 <Box

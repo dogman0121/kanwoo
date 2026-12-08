@@ -3,6 +3,8 @@ x-backend: &backend
   restart: always
   environment:
     - SECRET_KEY=$SECRET_KEY
+    - FLASK_ADMIN_LOGIN=$FLASK_ADMIN_LOGIN
+    - FLASK_ADMIN_PASSWORD=$FLASK_ADMIN_PASSWORD
     - DATABASE_URI=$DATABASE_URI
     - CACHE_URI=$CACHE_URI
     - CELERY_BROKERY_URI=${CELERY_BROKERY_URI:-redis://kanwoo-backend_redis:6379/0}

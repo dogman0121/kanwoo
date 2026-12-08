@@ -7,7 +7,7 @@ from sqlalchemy.ext.hybrid import hybrid_property, hybrid_method
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from kanwoo import db
-from kanwoo.permissions import ADMIN_ROLE
+from kanwoo.permissions import Role
 from kanwoo.entities import  Privacy
 from kanwoo.models import BaseModel, StoredMediaMixin
 from kanwoo.moderation.models import MangaModerationStatus
@@ -259,7 +259,7 @@ class Manga(BaseModel):
     
     @hybrid_method
     def can_view(self, profile: Profile | AnonymousProfile, by_link=False):
-        if isinstance(profile, Profile) and profile.role >= ADMIN_ROLE:
+        if isinstance(profile, Profile) and profile.role >= Role.ADMIN:
             return True
         if isinstance(profile, Profile) and profile.id:
             if self.author_id == profile.id: return True
@@ -276,7 +276,7 @@ class Manga(BaseModel):
     def can_view(self, profile: Optional[Profile], by_link=False):
         if isinstance(profile, Profile):
             return or_(
-                profile.role >= ADMIN_ROLE,
+                profile.role >= Role.ADMIN,
                 self.creator_id == profile.id, # Пользователь - это создатель
                 self.author_id == profile.id, # Пользователь - это автор
                 and_(self.privacy_id == Privacy.BY_LINK.value, by_link == True),

@@ -6,8 +6,10 @@ import base64
 import json
 
 from kanwoo import AppContainer
-from kanwoo.cache import Cache
+from kanwoo.cache import CacheMixin
 from kanwoo.cache_resolver import CacheResolverMixin
+from kanwoo.auth.middleware import require_login
+from kanwoo.profile.middleware import require_profile, load_profile
 
 
 def decode_cursor(encoded_str: str):
@@ -46,7 +48,7 @@ def cache(func, ttl=600, cache_resolver: Optional[CacheResolverMixin] = None):
     @wraps(func)
     def wrapper(
         *args, 
-        cache: Cache = Provide[AppContainer.cache],
+        cache: CacheMixin = Provide[AppContainer.cache],
         **kwargs
     ):
 

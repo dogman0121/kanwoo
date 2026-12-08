@@ -1,7 +1,7 @@
 from .models import Profile
 
 from kanwoo.user.models import User
-from kanwoo.permissions import ADMIN_ROLE
+from kanwoo.permissions import Role
 
 class ProfileAuthPolicy:
     
@@ -20,7 +20,7 @@ class ProfilePolicy:
         return current_profile.id == profile.id
     
     def can_edit(self, current_profile, profile: Profile):
-        if current_profile.role >= ADMIN_ROLE:
+        if current_profile.role >= Role.ADMIN:
             return True
         if current_profile and current_profile.id == profile.id:
             return True

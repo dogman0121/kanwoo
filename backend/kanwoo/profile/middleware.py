@@ -58,3 +58,24 @@ def profile_required(optional=False, csrf_protect=True):
         return wrapper
     return decorator
 
+
+def _profile_context(optional, csrf_protect):
+    def decorator(func):
+        @profile_required(optional=optional, csrf_protect=csrf_protect)
+        @wraps(func)
+        def wrapper(profile, *args, **kwargs):
+            return func(*args, **kwargs)
+
+        return wrapper
+    return decorator
+
+
+def require_profile(csrf_protect=True):
+    """Require an active profile and expose it through current_profile."""
+    return _profile_context(optional=False, csrf_protect=csrf_protect)
+
+
+def load_profile(csrf_protect=True):
+    """Resolve a profile, allowing anonymous requests, without an argument."""
+    return _profile_context(optional=True, csrf_protect=csrf_protect)
+

@@ -1,16 +1,17 @@
-from sqlalchemy import select, delete, update, exists
+from sqlalchemy import select, delete, update, exists, or_
 from sqlalchemy.orm import selectinload
 
 from kanwoo.repositories import BaseRepository
 from kanwoo.collection.models import Collection, CollectionManga, CollectionSave
 
 class CollectionRepository(BaseRepository):
+    model = Collection
 
-    def get_collection_by_id_from_user(self, profile_id, collection_id):
+    def get_collection_by_id_from_user(self, profile_id, collection_id, by_link=False):
         return self.db_session.execute(
             select(Collection).filter(
                 Collection.id==collection_id, 
-                Collection.can_view(profile_id) == True
+                Collection.can_view(profile_id, by_link=by_link) == True
             )
         ).scalar()
     
@@ -19,22 +20,21 @@ class CollectionRepository(BaseRepository):
         return self.db_session.execute(
             select(Collection).filter(
                 Collection.creator_id==profile_id,
-                Collection.can_view(viewer_id)==True
+                Collection.can_view(viewer_id, by_link=False)==True
             ).options(selectinload(Collection.manga))
         ).scalars().all()
 
     def get_profile_collections(self, viewer_id, profile_id):
+        saved_ids = select(CollectionSave.collection_id).where(
+            CollectionSave.profile_id == profile_id
+        )
+
         return self.db_session.execute(
-            select(Collection).select_from(
-                select(Collection).filter(
-                    Collection.creator_id==profile_id, 
-                    Collection.can_view(profile_id)==True
-                ).union(
-                    select(Collection).join(CollectionSave, Collection.id == CollectionSave.collection_id)
-                    .filter(
-                        CollectionSave.profile_id==profile_id,
-                        Collection.can_view(viewer_id)==True
-                    )
+            select(Collection).where(
+                Collection.can_view(viewer_id, by_link=False),
+                or_(
+                    Collection.creator_id == profile_id,
+                    Collection.id.in_(saved_ids),
                 )
             ).options(selectinload(Collection.manga))
         ).scalars().all()

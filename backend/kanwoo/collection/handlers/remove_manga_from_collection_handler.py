@@ -1,27 +1,25 @@
 from flask import request
 from dependency_injector.wiring import inject, Provide
 
-from kanwoo import AppContainer
+from kanwoo import AppContainer, current_profile
 from kanwoo.utils import respond
-from kanwoo.profile.middleware import profile_required
+from kanwoo.middleware import require_profile
 
 from kanwoo.collection.schemas import (
     RemoveMangaFromCollectionSchema
 )
-from kanwoo.collection.services import CollectionService
-from kanwoo.collection.dto import ( 
-    CollectionRemoveMangaDTO
-)
+from kanwoo.collection.services import CollectionService, CollectionMangaService
+from kanwoo.collection.dto import CollectionRemoveMangaDTO
 
 
-@profile_required()
+@require_profile()
 @inject
 def remove_manga_from_collection_handler(
-    current_profile,
     collection_id,
+    collection_manga_service: CollectionMangaService = Provide[AppContainer.collection_container.collection_manga_service],
     collection_service: CollectionService = Provide[AppContainer.collection_container.collection_service]
 ):
-    collection = collection_service.user_get_collection_by_id(current_profile, collection_id)
+    collection = collection_service.get_collection_by_id_from_user(current_profile, collection_id)
 
     remove_manga_schema = RemoveMangaFromCollectionSchema().load(request.json)
 
@@ -29,6 +27,6 @@ def remove_manga_from_collection_handler(
         manga_id=remove_manga_schema.get("manga_id")
     )
 
-    collection_service.user_remove_manga_from_collection(current_profile, collection, remove_manga_dto)
+    collection_manga_service.remove(current_profile, collection, remove_manga_dto)
 
     return respond(data={"success": True})

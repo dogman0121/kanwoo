@@ -8,7 +8,7 @@ from kanwoo import db
 from kanwoo.models import BaseModel, FileModel, FileModelMixin
 from kanwoo.profile.models import Profile
 from kanwoo.profile.entity import AnonymousProfile
-from kanwoo.permissions import ADMIN_ROLE
+from kanwoo.permissions import Role
 from .entity import ChapterPagesOptimizationStatus
 
 from datetime import datetime, timezone
@@ -302,7 +302,7 @@ class Chapter(BaseModel):
     
     @hybrid_method
     def can_view(self, profile: Profile | AnonymousProfile, by_link=False):
-        if isinstance(profile, Profile) and profile.role >= ADMIN_ROLE:
+        if isinstance(profile, Profile) and profile.role >= Role.ADMIN:
             return True
         if self.privacy_id == 1: 
             return True
@@ -317,7 +317,7 @@ class Chapter(BaseModel):
     def can_view(self, profile: Profile | AnonymousProfile, by_link=False):
         if isinstance(profile, Profile):
             return or_(
-                profile.role >= ADMIN_ROLE,
+                profile.role >= Role.ADMIN,
                 self.privacy_id == 2, 
                 and_(self.privacy_id == 3, by_link == True), 
                 and_(self.creator_id == profile.id)

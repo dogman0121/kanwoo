@@ -8,7 +8,7 @@ from typing import Optional
 from kanwoo.profile.models import Profile
 from kanwoo.entities import Privacy
 from kanwoo.models import BaseModel
-from kanwoo.permissions import ADMIN_ROLE
+from kanwoo.permissions import Role
 from kanwoo.chapter.models import Chapter
 
 class ReadingMode(BaseModel):
@@ -81,7 +81,7 @@ class Translation(BaseModel):
     
     @hybrid_method
     def can_view(self, profile: Optional[Profile], by_link=False):
-        if profile and profile.role >= ADMIN_ROLE:
+        if profile and profile.role >= Role.ADMIN:
             return True
         if profile and profile.id:
             if self.owner == profile.id: return True
@@ -95,7 +95,7 @@ class Translation(BaseModel):
     @can_view.expression
     def can_view(self, profile: Optional[Profile], by_link=False):
         return or_(
-            profile.role >= ADMIN_ROLE,
+            profile.role >= Role.ADMIN,
             or_(
                 self.privacy_id == Privacy.PUBLIC.value, # Публичная манга
                 and_(self.privacy_id == Privacy.BY_LINK.value, by_link == True), # Доступ по ссылке 

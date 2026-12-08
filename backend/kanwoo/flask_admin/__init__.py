@@ -4,6 +4,9 @@ from flask_admin.theme import Bootstrap4Theme
 
 from kanwoo import db
 from kanwoo.user.models import User
+from kanwoo.profile.models import Profile
+from kanwoo.manga.models import Genre, Status, Adult, Type
+from kanwoo.models import Privacy, Language
 
 from .csp import setup_flask_admin_csp, apply_flask_admin_csp
 
@@ -31,4 +34,9 @@ def setup_flask_admin(app: Flask) -> Admin:
         csp_nonce_generator=csp_nonce_generator,
     )
     admin.add_view(MyModelView(User, db.session))
+    admin.add_view(MyModelView(Profile, db.session))
+    admin.add_view(MyModelView(Genre, db.session))
+    admin.add_view(MyModelView(Status, db.session))
+    admin.add_view(MyModelView(Type, db.session))
+    admin.add_view(MyModelView(Adult, db.session))
     apply_flask_admin_csp(app, talisman)

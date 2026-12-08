@@ -9,7 +9,7 @@ from PIL import Image
 import io
 import hashlib
 
-from kanwoo.cache import Cache
+from kanwoo.cache import CacheMixin
 from kanwoo.email import EmailService
 from kanwoo.user.exceptions import UserEmailAlreadyTakenException, UserNotFoundException
 from kanwoo.user.models import User
@@ -126,7 +126,7 @@ class HashService:
 class VerificationCodeService:
     CODE_EXPIRES_TIME = 300 # seconds
 
-    def __init__(self, cache: Cache):
+    def __init__(self, cache: CacheMixin):
         self.cache = cache
 
     def _generate_code(self):

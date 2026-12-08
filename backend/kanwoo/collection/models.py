@@ -34,7 +34,7 @@ class Collection(BaseModel):
     def can_view(self, profile_id, by_link=False):
         if self.privacy_id == Privacy.PUBLIC.value: 
             return True
-        if self.privacy_id == Privacy.PRIVATE.value and by_link: 
+        if self.privacy_id == Privacy.BY_LINK.value and by_link:
             return True
         if profile_id:
             if self.creator_id == profile_id: return True

@@ -27,6 +27,10 @@ on:
                 required: true
             SECRET_KEY:
                 required: true
+            FLASK_ADMIN_LOGIN:
+                required: true
+            FLASK_ADMIN_PASSWORD:
+                required: true
             MAIL_SERVER:
                 required: true
             MAIL_PORT:
@@ -77,6 +81,8 @@ jobs:
             DOCKER_COMPOSE_PATH: ${{ vars.BACKEND_COMPOSE_DESTINATION_PATH }}
             DOCKER_COMPOSE_FILENAME: ${{ vars.BACKEND_COMPOSE_FILENAME }}
             SECRET_KEY: ${{ secrets.SECRET_KEY }}
+            FLASK_ADMIN_LOGIN: ${{ secrets.FLASK_ADMIN_LOGIN }}
+            FLASK_ADMIN_PASSWORD: ${{ secrets.FLASK_ADMIN_PASSWORD }}
             DATABASE_URI: ${{ secrets.DATABASE_URI }}
             CACHE_URI: ${{ secrets.CACHE_URI }}
             CELERY_BROKERY_URI: ${{ vars.CELERY_BROKERY_URI }}
@@ -118,6 +124,8 @@ jobs:
                 CR_REPOSITORY,
                 IMAGE_TAG,
                 SECRET_KEY,
+                FLASK_ADMIN_LOGIN,
+                FLASK_ADMIN_PASSWORD,
                 DATABASE_URI,
                 CACHE_URI,
                 CELERY_BROKERY_URI,

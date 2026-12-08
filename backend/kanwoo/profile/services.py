@@ -5,12 +5,13 @@ from kanwoo.models import FileModel
 from kanwoo.file_storage import FileStorageMixin
 from kanwoo.uuid import UUIDGenerator
 from kanwoo.database import DBTransaction
+from kanwoo.exceptions import ApiForbidden
 
-from .dto import CreateProfileDTO, ProfilePermissionDTO
+from .dto import CreateProfileDTO
 from .models import Profile, ProfileAvatar
 from .repositories import ProfileRepository
 from .exceptions import ProfileNotFoundException
-from .permissions import ProfileAuthPolicy, ProfilePolicy
+from .permissions import ProfileAuthPolicy
 
 class ProfileAvatarService:
     AVATAR_SIZE = (120, 120)
@@ -127,6 +128,17 @@ class ProfileAuthService:
     
     def system_check_user_access_for_profile(self, user, profile):
         return self.profile_auth_policy.can_use(user, profile)
+
+    def select_profile(self, user, profile_id):
+        profile = self.profile_repo.user_get_profile_by_id(profile_id)
+        if profile is None:
+            raise ProfileNotFoundException()
+        if not self.profile_auth_policy.can_use(user, profile):
+            raise ApiForbidden()
+        return profile
+
+    def is_slug_available(self, slug):
+        return self.profile_repo.system_get_profile_by_slug(slug) is None
         
 
 class ProfilePublicService:
@@ -139,42 +151,8 @@ class ProfilePublicService:
             raise ProfileNotFoundException()
         return profile
 
-
-class ProfileService:
-
-    def __init__(
-            self, 
-            profile_repo: ProfileRepository,
-            profile_policy: ProfilePolicy,
-        ):
-        self.profile_repo = profile_repo
-        self.profile_policy = profile_policy
-
-    def user_get_profile_by_slug(self, profile, slug: str) -> Profile:
+    def get_profile_by_slug(self, slug: str) -> Profile:
         profile = self.profile_repo.user_get_profile_by_slug(slug)
-
         if profile is None:
-            raise ProfileNotFoundException
-
+            raise ProfileNotFoundException()
         return profile
-    
-    def system_get_profile_by_slug(self, slug):
-        profile = self.profile_repo.system_get_profile_by_slug(slug)
-
-        if profile is None:
-            raise ProfileNotFoundException
-
-        return profile
-    
-    def user_get_profile_by_id(self, profile, profile_id):
-        profile = self.profile_repo.user_get_profile_by_id(profile_id)
-
-        if profile is None:
-            raise ProfileNotFoundException
-        return profile
-
-    def user_get_profile_permission(self, actor, profile):
-        return ProfilePermissionDTO(
-            edit=self.profile_policy.can_edit(actor, profile),
-            delete=self.profile_policy.can_delete(actor, profile)
-        )

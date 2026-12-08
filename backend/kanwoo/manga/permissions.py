@@ -1,4 +1,4 @@
-from kanwoo.permissions import ADMIN_ROLE
+from kanwoo.permissions import Role
 
 from .models import Manga
 
@@ -8,13 +8,13 @@ class MangaPolicy:
         return True
 
     def can_create(self, creator_profile, author_profile):
-        if creator_profile.role >= ADMIN_ROLE:
+        if creator_profile.role >= Role.ADMIN:
             return True
 
         return creator_profile.id == author_profile.id
 
     def can_edit(self, profile, manga: Manga):
-        if profile.role >= ADMIN_ROLE:
+        if profile.role >= Role.ADMIN:
             return True
         
         if profile is None:

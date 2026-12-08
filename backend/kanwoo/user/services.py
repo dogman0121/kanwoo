@@ -11,7 +11,7 @@ class UserService:
     def __init__(self, user_repo: UserRepository):
         self.user_repo = user_repo
 
-    def system_get_user_by_id(self, user_id: int) -> User:
+    def get_user_by_id(self, user_id: int) -> User:
         user = self.user_repo.get_by_id(user_id)
 
         if user is None:

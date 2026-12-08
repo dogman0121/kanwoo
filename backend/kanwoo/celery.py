@@ -6,7 +6,7 @@ from flask import Flask
 from kanwoo.chapter.tasks import MAKE_OPTIMIZE_CHAPTER_PAGES_TASKS_NAME
 
 
-def celery_init_app(app: Flask) -> Celery:
+def create_celery_app(app: Flask) -> Celery:
     class FlaskTask(Task):
         def __call__(self, *args: object, **kwargs: object) -> object:
             with app.app_context():
@@ -17,9 +17,7 @@ def celery_init_app(app: Flask) -> Celery:
     return celery_app
 
 
-def setup_celery(celery_app: Celery, config: Mapping[str, object]) -> None:
-    celery_app.set_default()
-
+def setup_cron_tasks(celery_app):
     @celery_app.on_after_configure.connect(sender=celery_app, weak=False)
     def setup_periodic_tasks(sender: Celery, **kwargs: object) -> None:
         sender.add_periodic_task(
@@ -28,4 +26,26 @@ def setup_celery(celery_app: Celery, config: Mapping[str, object]) -> None:
             name="optimize-waiting-chapters-hourly",
         )
 
+def configure_celery(celery_app: Celery, config: Mapping[str, object]) -> None:
+    celery_app.set_default()
+
+    setup_cron_tasks(celery_app)
+
     celery_app.config_from_object(config, force=True)
+
+
+def setup_celery(app):
+    app.config["CELERY"] = {
+        "broker_url": "redis://localhost",
+        "task_ignore_result": True,
+        "worker_concurrency": 1,
+        "worker_prefetch_multiplier": 1,
+        **app.config.get("CELERY", {}),
+    }
+    app.config.from_prefixed_env()
+    if broker_uri := app.config.get("CELERY_BROKERY_URI"):
+        app.config["CELERY"]["broker_url"] = broker_uri
+    celery_app = create_celery_app(app)
+    configure_celery(celery_app, app.config["CELERY"])
+
+    return celery_app

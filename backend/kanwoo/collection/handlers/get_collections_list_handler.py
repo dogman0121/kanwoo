@@ -1,18 +1,19 @@
 
 from dependency_injector.wiring import inject, Provide
 
-from kanwoo import AppContainer, respond
-from kanwoo.profile.middleware import profile_required
+from kanwoo import AppContainer, current_profile, respond
+from kanwoo.middleware import require_profile
 from kanwoo.collection.schemas import GetCollectionSchema
-from kanwoo.collection.services import CollectionService
+from kanwoo.collection.services import ProfileCollectionService
 from kanwoo.collection.entities import CollectionScope
 
-@profile_required()
+@require_profile()
 @inject
 def get_collections_list_handler(
-    current_profile,
-    collection_service: CollectionService = Provide[AppContainer.collection_container.collection_service]
+    profile_collections_service: ProfileCollectionService = Provide[AppContainer.collection_container.profile_collection_service],
 ):
-    collections = collection_service.user_get_profile_collections(current_profile, current_profile, scope=CollectionScope.CREATOR)
+    collections = profile_collections_service.get(current_profile, current_profile, scope=CollectionScope.ALL)
 
-    return respond(data=GetCollectionSchema().dump(collections, many=True))
+    return respond(
+        data=GetCollectionSchema().dump(collections, many=True)
+    )

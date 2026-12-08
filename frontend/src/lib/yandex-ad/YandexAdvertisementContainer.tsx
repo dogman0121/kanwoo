@@ -8,7 +8,7 @@ export default function YandexAdvertisementContainer({
 
     if (!enabled)
         return null
-    
+
     return (
         <>
             <Script id="yandex-ad-queue" strategy="beforeInteractive">

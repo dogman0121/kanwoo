@@ -8,7 +8,7 @@ from kanwoo import create_app, db
 from kanwoo.manga.models import Adult, Status, Type
 from kanwoo.models import Language, Privacy
 from kanwoo.moderation.models import ModerationStatusType
-from kanwoo.permissions import MODERATOR_ROLE, USER_ROLE
+from kanwoo.permissions import Role
 from kanwoo.profile.models import Profile
 from kanwoo.user.models import User
 
@@ -32,8 +32,8 @@ def manga_client():
         user = User(email="manga@example.com", password="unused")
         db.session.add(user)
         db.session.flush()
-        moderator = Profile(slug="moderator", name="Moderator", owner_id=user.id, role=MODERATOR_ROLE)
-        author = Profile(slug="author", name="Author", owner_id=user.id, role=USER_ROLE)
+        moderator = Profile(slug="moderator", name="Moderator", owner_id=user.id, role=Role.MODERATOR)
+        author = Profile(slug="author", name="Author", owner_id=user.id, role=Role.USER)
         db.session.add_all([
             moderator, author,
             Type(id=1, name="Manga"), Status(id=1, name="Ongoing"),

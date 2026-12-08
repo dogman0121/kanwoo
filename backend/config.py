@@ -53,5 +53,9 @@ class Config:
     YANDEX_AVATARS_URL = os.environ.get("YANDEX_AVATARS_URL")
     YANDEX_AVATARS_SIZE = os.environ.get("YANDEX_AVATARS_SIZE")
 
+    # Данные для входа в flask admin
+    FLASK_ADMIN_LOGIN = os.environ.get("FLASK_ADMIN_LOGIN")
+    FLASK_ADMIN_PASSWORD = os.environ.get("FLASK_ADMIN_PASSWORD")
+
 
 config = Config()

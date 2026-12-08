@@ -45,6 +45,8 @@ jobs:
       DATABASE_URI: ${{ secrets.DATABASE_URI }}
       CACHE_URI: ${{ secrets.CACHE_URI }}
       SECRET_KEY: ${{ secrets.SECRET_KEY }}
+      FLASK_ADMIN_LOGIN: ${{ secrets.FLASK_ADMIN_LOGIN }}
+      FLASK_ADMIN_PASSWORD: ${{ secrets.FLASK_ADMIN_PASSWORD }}
       MAIL_SERVER: ${{ secrets.MAIL_SERVER }}
       MAIL_PORT: ${{ secrets.MAIL_PORT }}
       MAIL_USERNAME: ${{ secrets.MAIL_USERNAME }}

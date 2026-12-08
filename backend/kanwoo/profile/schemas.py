@@ -62,7 +62,7 @@ class ProfileCollectionSchema(Schema):
     manga_count = fields.Integer()
     contain_manga = fields.Method("get_contain_manga")
     created_at = fields.DateTime()
-    creator = fields.Nested("ProfileSchema")
+    creator = fields.Nested("GetProfileSchema")
 
     def get_contain_manga(self, obj):
         manga_slug = Context.get()['manga_slug']

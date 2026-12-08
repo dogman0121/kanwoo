@@ -4,7 +4,7 @@ import pytest
 from flask_jwt_extended import create_access_token, get_csrf_token
 
 from kanwoo import create_app, db
-from kanwoo.permissions import ADMIN_ROLE, USER_ROLE
+from kanwoo.permissions import Role
 from kanwoo.profile.models import Profile
 from kanwoo.user.models import User
 from tests import TestConfig
@@ -24,8 +24,8 @@ def profile_client():
         user = User(email="profile@example.com", password="unused")
         db.session.add_all([admin_user, user])
         db.session.flush()
-        admin = Profile(slug="admin", name="Admin", owner_id=admin_user.id, role=ADMIN_ROLE)
-        target = Profile(slug="target", name="Target", owner_id=user.id, role=USER_ROLE)
+        admin = Profile(slug="admin", name="Admin", owner_id=admin_user.id, role=Role.ADMIN)
+        target = Profile(slug="target", name="Target", owner_id=user.id, role=Role.USER)
         db.session.add_all([admin, target])
         db.session.commit()
         token = create_access_token(identity=admin_user.id)

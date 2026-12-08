@@ -1,4 +1,4 @@
-type AdvertisementTarget = {
+type YandexAdvertisementTarget = {
     blockId: string
     renderTo: string
 }
@@ -9,8 +9,8 @@ declare global {
         Ya?: {
             Context: {
                 AdvManager: {
-                    render: (target: AdvertisementTarget) => void
-                    destroy: (target: AdvertisementTarget) => void
+                    render: (target: YandexAdvertisementTarget) => void
+                    destroy: (target: YandexAdvertisementTarget) => void
                 }
             }
         }

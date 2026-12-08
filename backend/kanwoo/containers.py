@@ -23,10 +23,12 @@ from kanwoo.settings.containers import SettingsContainer
 from kanwoo.comment.containers import CommentContainer
 from kanwoo.post.containers import PostContainer
 from kanwoo.notification.containers import NotificationContainer
+from kanwoo.flask_admin.containers import FlaskAdminContainer
 
 class AppContainer(containers.DeclarativeContainer):
 
     config = providers.Configuration()
+
     db_session = providers.Dependency()
     db_transaction = providers.Factory(
         DBTransaction,
@@ -37,6 +39,12 @@ class AppContainer(containers.DeclarativeContainer):
 
     file_storage = providers.Dependency()
     cache = providers.Dependency()
+
+    flask_admin_container = providers.Container(
+        FlaskAdminContainer,
+        config=config,
+        cache=cache,
+    )
 
     email_service = providers.Factory(
         EmailService

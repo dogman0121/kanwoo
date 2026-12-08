@@ -1,6 +1,6 @@
 from dataclasses import dataclass
 from werkzeug.datastructures import FileStorage
-from enum import Enum
+from enum import Enum, IntEnum
 
 def convert_to_file(file: FileStorage):
     if not isinstance(file, FileStorage):
@@ -17,7 +17,7 @@ class FileAction(Enum):
     UPDATE = "update"
     DELETE = "delete"
 
-class Privacy(Enum):
+class Privacy(IntEnum):
     PRIVATE = 1
     PUBLIC = 2
     BY_LINK = 3

@@ -5,6 +5,8 @@ from flask_sqlalchemy import SQLAlchemy
 from flask_migrate import Migrate
 from flask_cors import CORS
 from flask_jwt_extended import JWTManager
+from kanwoo.auth.context import current_user
+from kanwoo.profile import current_profile
 
 from kanwoo.utils import respond
 from kanwoo.file_storage import S3Storage
@@ -22,6 +24,10 @@ db = SQLAlchemy(
 mail = Mail()
 
 cors = CORS(
+    resources={
+        r"^/flask-admin(?:/.*)?$": {"origins": []},
+        r"/*": {},
+    },
     origins=[
         "https://www.test.kanwoo.ru",
         "https://test.kanwoo.ru",
@@ -59,6 +65,8 @@ __all__ = [
     "cache",
     "limiter",
     "jwt_manager",
+    "current_user",
+    "current_profile",
     "AppContainer",
     "create_app",
     "respond"

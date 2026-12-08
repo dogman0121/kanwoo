@@ -1,20 +1,20 @@
 from dependency_injector.wiring import inject, Provide
 
-from kanwoo import AppContainer
+from kanwoo import AppContainer, current_profile
 from kanwoo.utils import respond
-from kanwoo.profile.middleware import profile_required
-from kanwoo.collection.services import CollectionService
+from kanwoo.middleware import require_profile
+from kanwoo.collection.services import CollectionService, CollectionSaveService
 
 
-@profile_required()
+@require_profile()
 @inject
 def unsave_collection_handler(
-    current_profile,
     collection_id,
+    collection_save_service: CollectionSaveService = Provide[AppContainer.collection_container.collection_save_service],
     collection_service: CollectionService = Provide[AppContainer.collection_container.collection_service]
 ):
-    collection = collection_service.user_get_collection_by_id(current_profile, collection_id)
+    collection = collection_service.get_collection_by_id_from_user(current_profile, collection_id)
 
-    collection_service.user_unsave_collection(current_profile, collection)
+    collection_save_service.unsave(current_profile, collection)
 
     return respond(data={"success": True})

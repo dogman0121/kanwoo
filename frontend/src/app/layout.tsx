@@ -14,7 +14,7 @@ import UI from "./_components/UI"
 import { AuthProfile } from "@/types/profile"
 import { profileServerApi } from "@/lib/fetch/features/profile/server.api"
 import { metaServerApi } from "@/lib/fetch/features/meta/server.api"
-import YandexAdvertisementContainer from "@/lib/yandex_ad/YandexAdvertisementContainer"
+import YandexAdvertisementContainer from "@/lib/yandex-ad/YandexAdvertisementContainer"
 
 const analyticsEnabled = !!(process.env.NODE_ENV === "production");
 const advertisementEnabled = process.env.NODE_ENV === "production";

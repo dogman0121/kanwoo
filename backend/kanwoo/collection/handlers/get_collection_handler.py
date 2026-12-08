@@ -1,25 +1,27 @@
 from flask import request, Blueprint
 from dependency_injector.wiring import inject, Provide
 
-from kanwoo import AppContainer
+from kanwoo import AppContainer, current_profile
+from kanwoo.exceptions import ApiNotFound
 from kanwoo.utils import respond
-from kanwoo.profile.middleware import profile_required
+from kanwoo.middleware import load_profile
 
 from kanwoo.collection.schemas import (
     GetCollectionSchema,
     GetCollectionContextSchema
 )
-from kanwoo.collection.services import CollectionService
+from kanwoo.collection.services import CollectionService, CollectionContextService
 
-@profile_required(optional=True)
+@load_profile()
 @inject
 def get_collection_handler(
-    current_profile, 
     collection_id,
+    collection_context_service: CollectionContextService = Provide[AppContainer.collection_container.collection_context_service],
     collection_service: CollectionService = Provide[AppContainer.collection_container.collection_service]
 ):
-    collection = collection_service.user_get_collection_by_id(current_profile, collection_id)
-    collection_context = collection_service.user_get_collection_context(current_profile, collection)
+    collection = collection_service.get_collection_by_id_from_user(current_profile, collection_id)
+
+    collection_context = collection_context_service.get(current_profile, collection)
 
     return respond(
         data=GetCollectionSchema().dump(collection),

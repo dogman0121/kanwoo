@@ -1,5 +1,5 @@
 from functools import wraps
-from flask import request
+from flask import request, g
 from flask_jwt_extended import (
     verify_jwt_in_request, 
     current_user
@@ -32,7 +32,7 @@ def user_lookup_callback(
         return None
 
     try:
-        return user_service.system_get_user_by_id(identity)
+        return user_service.get_user_by_id(identity)
     except UserNotFoundException:
         return None 
 
@@ -46,9 +46,11 @@ def login_required(optional=False, refresh=False, csrf_protect=True):
             debug: bool = Provide[AppContainer.config.DEBUG],
             **kwargs
         ):
+            g.current_user = None
+
             if debug and request.cookies.get("debug_user_cookie", type=bool):
-                debug_user = DebugUser()
-                return func(debug_user, *args, **kwargs)
+                g.current_user = DebugUser()
+                return func(g.current_user, *args, **kwargs)
 
             original_method = request.method
             if not csrf_protect:
@@ -60,7 +62,20 @@ def login_required(optional=False, refresh=False, csrf_protect=True):
                 if not csrf_protect:
                     request.method = original_method  # Возвращаем метод обратно
 
+            g.current_user = current_user._get_current_object()
             return func(current_user, *args, **kwargs)
         
+        return wrapper
+    return decorator
+
+
+def require_login(refresh=False, csrf_protect=True):
+    """Require a user and expose it through context instead of an argument."""
+    def decorator(func):
+        @login_required(refresh=refresh, csrf_protect=csrf_protect)
+        @wraps(func)
+        def wrapper(user, *args, **kwargs):
+            return func(*args, **kwargs)
+
         return wrapper
     return decorator

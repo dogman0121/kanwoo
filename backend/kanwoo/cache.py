@@ -2,7 +2,7 @@ from abc import ABC, abstractmethod
 import redis
 import datetime
 
-class Cache(ABC):
+class CacheMixin(ABC):
     @abstractmethod
     def __init__(self):
         pass
@@ -32,7 +32,7 @@ class Cache(ABC):
         pass
 
 
-class RedisCache(Cache):
+class RedisCache(CacheMixin):
     def __init__(self, app=None):
         self.app = app
         self.redis_url = None

@@ -1,0 +1,693 @@
+diff --git a/backend/docs/agreements.md b/backend/docs/agreements.md
+--- a/backend/docs/agreements.md
++++ b/backend/docs/agreements.md
+@@ -23,6 +23,8 @@
+ 
+ - Валидируй входные данные через Marshmallow на границе HTTP. Преобразуй результат в предметный DTO, если сервис принимает DTO. Сериализуй ответ схемой и формируй его через `respond()`. Используй подходящий класс `ApiException` или предметную ошибку на его основе. Проверь HTTP-статус, `error.code` и формат `error.detail`.
+ - Выбирай `login_required` или `profile_required` в зависимости от того, нужен пользователь или активный профиль. Для публичного сценария с дополнительным контекстом проверь путь с `optional=True` и анонимным профилем. Проверяй право на действие над объектом через политику предметного модуля.
++- Для обработчиков без позиционной передачи пользователя или профиля импортируй `require_login`, `require_profile` и `load_profile` из `kanwoo.middleware`, а `current_user` и `current_profile` — из `kanwoo`. `require_login()` требует пользователя, `require_profile()` — активный профиль, `load_profile()` допускает анонимного пользователя или отсутствие выбранного профиля. У новых декораторов нет `optional`; все поддерживают `csrf_protect`, а `require_login` также поддерживает `refresh`.
++- При миграции замени декоратор (`login_required()` → `require_login()`, `profile_required()` → `require_profile()`, `profile_required(optional=True)` → `load_profile()`), убери первый параметр пользователя или профиля и добавь импорт соответствующего прокси. Сохрани `@inject` под декоратором доступа. Примеры находятся в `collection/handlers/`. Старые декораторы сохраняют позиционную передачу аргументов. Прокси доступны в контексте запроса; не сохраняй их для фоновой работы или использования после завершения запроса.
+ - Сохраняй действующий контракт списка. Для постраничной выдачи проверь `page`, `per_page` и `total_count`, для курсорной — `cursor`, `limit` и `has_more`. При изменении сортировки проверь переход между страницами с одинаковыми значениями сортируемого поля.
+ 
+ ## Зависимости и запись данных
+diff --git a/backend/kanwoo/__init__.py b/backend/kanwoo/__init__.py
+--- a/backend/kanwoo/__init__.py
++++ b/backend/kanwoo/__init__.py
+@@ -5,6 +5,8 @@
+ from flask_migrate import Migrate
+ from flask_cors import CORS
+ from flask_jwt_extended import JWTManager
++from kanwoo.auth.context import current_user
++from kanwoo.profile import current_profile
+ 
+ from kanwoo.utils import respond
+ from kanwoo.file_storage import S3Storage
+@@ -63,6 +65,8 @@
+     "cache",
+     "limiter",
+     "jwt_manager",
++    "current_user",
++    "current_profile",
+     "AppContainer",
+     "create_app",
+     "respond"
+diff --git a/backend/kanwoo/auth/middleware.py b/backend/kanwoo/auth/middleware.py
+--- a/backend/kanwoo/auth/middleware.py
++++ b/backend/kanwoo/auth/middleware.py
+@@ -1,5 +1,5 @@
+ from functools import wraps
+-from flask import request
++from flask import request, g
+ from flask_jwt_extended import (
+     verify_jwt_in_request, 
+     current_user
+@@ -46,9 +46,11 @@
+             debug: bool = Provide[AppContainer.config.DEBUG],
+             **kwargs
+         ):
++            g.current_user = None
++
+             if debug and request.cookies.get("debug_user_cookie", type=bool):
+-                debug_user = DebugUser()
+-                return func(debug_user, *args, **kwargs)
++                g.current_user = DebugUser()
++                return func(g.current_user, *args, **kwargs)
+ 
+             original_method = request.method
+             if not csrf_protect:
+@@ -60,7 +62,20 @@
+                 if not csrf_protect:
+                     request.method = original_method  # Возвращаем метод обратно
+ 
++            g.current_user = current_user._get_current_object()
+             return func(current_user, *args, **kwargs)
+         
+         return wrapper
+     return decorator
++
++
++def require_login(refresh=False, csrf_protect=True):
++    """Require a user and expose it through context instead of an argument."""
++    def decorator(func):
++        @login_required(refresh=refresh, csrf_protect=csrf_protect)
++        @wraps(func)
++        def wrapper(user, *args, **kwargs):
++            return func(*args, **kwargs)
++
++        return wrapper
++    return decorator
+diff --git a/backend/kanwoo/collection/handlers/add_manga_into_collection_handler.py b/backend/kanwoo/collection/handlers/add_manga_into_collection_handler.py
+--- a/backend/kanwoo/collection/handlers/add_manga_into_collection_handler.py
++++ b/backend/kanwoo/collection/handlers/add_manga_into_collection_handler.py
+@@ -1,9 +1,9 @@
+ from flask import request
+ from dependency_injector.wiring import inject, Provide
+ 
+-from kanwoo import AppContainer
++from kanwoo import AppContainer, current_profile
+ from kanwoo.utils import respond
+-from kanwoo.profile.middleware import profile_required
++from kanwoo.middleware import require_profile
+ 
+ from kanwoo.collection.schemas import (
+     AddMangaIntoCollectionSchema, 
+@@ -11,10 +11,9 @@
+ from kanwoo.collection.services import CollectionService, CollectionMangaService
+ from kanwoo.collection.dto import CollectionAddMangaDTO
+ 
+-@profile_required()
++@require_profile()
+ @inject
+ def add_manga_into_collection_handler(
+-    current_profile,
+     collection_id,
+     collection_manga_service: CollectionMangaService = Provide[AppContainer.collection_container.collection_manga_service],
+     collection_service: CollectionService = Provide[AppContainer.collection_container.collection_service]
+diff --git a/backend/kanwoo/collection/handlers/create_collection_handler.py b/backend/kanwoo/collection/handlers/create_collection_handler.py
+--- a/backend/kanwoo/collection/handlers/create_collection_handler.py
++++ b/backend/kanwoo/collection/handlers/create_collection_handler.py
+@@ -3,9 +3,9 @@
+ from dependency_injector.wiring import inject, Provide
+ 
+ from kanwoo import db
+-from kanwoo import AppContainer
++from kanwoo import AppContainer, current_profile
+ from kanwoo.utils import respond
+-from kanwoo.profile.middleware import profile_required
++from kanwoo.middleware import require_profile
+ 
+ from kanwoo.collection.schemas import (
+     CreateCollectionSchema, 
+@@ -16,10 +16,9 @@
+     CollectionCreateDTO,  
+ )
+ 
+-@profile_required()
++@require_profile()
+ @inject
+ def create_collection_handler(
+-    current_profile,
+     collection_service: CollectionService = Provide[AppContainer.collection_container.collection_service]
+ ):
+     create_schema = CreateCollectionSchema().load(request.json)
+diff --git a/backend/kanwoo/collection/handlers/delete_collection_handler.py b/backend/kanwoo/collection/handlers/delete_collection_handler.py
+--- a/backend/kanwoo/collection/handlers/delete_collection_handler.py
++++ b/backend/kanwoo/collection/handlers/delete_collection_handler.py
+@@ -1,16 +1,15 @@
+ from dependency_injector.wiring import inject, Provide
+ 
+ from kanwoo import db
+-from kanwoo import AppContainer
++from kanwoo import AppContainer, current_profile
+ from kanwoo.utils import respond
+-from kanwoo.profile.middleware import profile_required
++from kanwoo.middleware import require_profile
+ 
+ from kanwoo.collection.services import CollectionService
+ 
+-@profile_required()
++@require_profile()
+ @inject
+ def delete_collection_handler(
+-    current_profile,
+     collection_id,
+     collection_service: CollectionService = Provide[AppContainer.collection_container.collection_service]
+ ):
+diff --git a/backend/kanwoo/collection/handlers/get_collection_handler.py b/backend/kanwoo/collection/handlers/get_collection_handler.py
+--- a/backend/kanwoo/collection/handlers/get_collection_handler.py
++++ b/backend/kanwoo/collection/handlers/get_collection_handler.py
+@@ -1,10 +1,10 @@
+ from flask import request, Blueprint
+ from dependency_injector.wiring import inject, Provide
+ 
+-from kanwoo import AppContainer
++from kanwoo import AppContainer, current_profile
+ from kanwoo.exceptions import ApiNotFound
+ from kanwoo.utils import respond
+-from kanwoo.profile.middleware import profile_required
++from kanwoo.middleware import load_profile
+ 
+ from kanwoo.collection.schemas import (
+     GetCollectionSchema,
+@@ -12,16 +12,15 @@
+ )
+ from kanwoo.collection.services import CollectionService, CollectionContextService
+ 
+-@profile_required(optional=True)
++@load_profile()
+ @inject
+ def get_collection_handler(
+-    current_profile, 
+     collection_id,
+     collection_context_service: CollectionContextService = Provide[AppContainer.collection_container.collection_context_service],
+     collection_service: CollectionService = Provide[AppContainer.collection_container.collection_service]
+ ):
+     collection = collection_service.get_collection_by_id_from_user(current_profile, collection_id)
+-    
++
+     collection_context = collection_context_service.get(current_profile, collection)
+ 
+     return respond(
+diff --git a/backend/kanwoo/collection/handlers/get_collection_manga_handler.py b/backend/kanwoo/collection/handlers/get_collection_manga_handler.py
+--- a/backend/kanwoo/collection/handlers/get_collection_manga_handler.py
++++ b/backend/kanwoo/collection/handlers/get_collection_manga_handler.py
+@@ -1,17 +1,16 @@
+ from dependency_injector.wiring import inject, Provide
+ 
+ from kanwoo import db
+-from kanwoo import AppContainer
++from kanwoo import AppContainer, current_profile
+ from kanwoo.utils import respond
+-from kanwoo.profile.middleware import profile_required
++from kanwoo.middleware import load_profile
+ from kanwoo.manga.schemas import GetMangaSchemaMini
+ 
+ from kanwoo.collection.services import CollectionService, CollectionMangaService
+ 
+-@profile_required(optional=True)
++@load_profile()
+ @inject
+ def get_collection_manga_handler(
+-    current_profile,
+     collection_id,
+     collection_manga_service: CollectionMangaService = Provide[AppContainer.collection_container.collection_manga_service],
+     collection_service: CollectionService = Provide[AppContainer.collection_container.collection_service]
+diff --git a/backend/kanwoo/collection/handlers/get_collections_list_handler.py b/backend/kanwoo/collection/handlers/get_collections_list_handler.py
+--- a/backend/kanwoo/collection/handlers/get_collections_list_handler.py
++++ b/backend/kanwoo/collection/handlers/get_collections_list_handler.py
+@@ -1,16 +1,15 @@
+ 
+ from dependency_injector.wiring import inject, Provide
+ 
+-from kanwoo import AppContainer, respond
+-from kanwoo.profile.middleware import profile_required
++from kanwoo import AppContainer, current_profile, respond
++from kanwoo.middleware import require_profile
+ from kanwoo.collection.schemas import GetCollectionSchema
+ from kanwoo.collection.services import ProfileCollectionService
+ from kanwoo.collection.entities import CollectionScope
+ 
+-@profile_required()
++@require_profile()
+ @inject
+ def get_collections_list_handler(
+-    current_profile,
+     profile_collections_service: ProfileCollectionService = Provide[AppContainer.collection_container.profile_collection_service],
+ ):
+     collections = profile_collections_service.get(current_profile, current_profile, scope=CollectionScope.ALL)
+diff --git a/backend/kanwoo/collection/handlers/remove_manga_from_collection_handler.py b/backend/kanwoo/collection/handlers/remove_manga_from_collection_handler.py
+--- a/backend/kanwoo/collection/handlers/remove_manga_from_collection_handler.py
++++ b/backend/kanwoo/collection/handlers/remove_manga_from_collection_handler.py
+@@ -1,9 +1,9 @@
+ from flask import request
+ from dependency_injector.wiring import inject, Provide
+ 
+-from kanwoo import AppContainer
++from kanwoo import AppContainer, current_profile
+ from kanwoo.utils import respond
+-from kanwoo.profile.middleware import profile_required
++from kanwoo.middleware import require_profile
+ 
+ from kanwoo.collection.schemas import (
+     RemoveMangaFromCollectionSchema
+@@ -12,10 +12,9 @@
+ from kanwoo.collection.dto import CollectionRemoveMangaDTO
+ 
+ 
+-@profile_required()
++@require_profile()
+ @inject
+ def remove_manga_from_collection_handler(
+-    current_profile,
+     collection_id,
+     collection_manga_service: CollectionMangaService = Provide[AppContainer.collection_container.collection_manga_service],
+     collection_service: CollectionService = Provide[AppContainer.collection_container.collection_service]
+diff --git a/backend/kanwoo/collection/handlers/save_collection_handler.py b/backend/kanwoo/collection/handlers/save_collection_handler.py
+--- a/backend/kanwoo/collection/handlers/save_collection_handler.py
++++ b/backend/kanwoo/collection/handlers/save_collection_handler.py
+@@ -1,15 +1,14 @@
+ from dependency_injector.wiring import inject, Provide
+ 
+-from kanwoo import AppContainer
++from kanwoo import AppContainer, current_profile
+ from kanwoo.utils import respond
+-from kanwoo.profile.middleware import profile_required
++from kanwoo.middleware import require_profile
+ from kanwoo.collection.services import CollectionService, CollectionSaveService
+ 
+ 
+-@profile_required()
++@require_profile()
+ @inject
+ def save_collection_handler(
+-    current_profile,
+     collection_id,
+     collection_save_service: CollectionSaveService = Provide[AppContainer.collection_container.collection_save_service],
+     collection_service: CollectionService = Provide[AppContainer.collection_container.collection_service]
+diff --git a/backend/kanwoo/collection/handlers/unsave_collection_handler.py b/backend/kanwoo/collection/handlers/unsave_collection_handler.py
+--- a/backend/kanwoo/collection/handlers/unsave_collection_handler.py
++++ b/backend/kanwoo/collection/handlers/unsave_collection_handler.py
+@@ -1,15 +1,14 @@
+ from dependency_injector.wiring import inject, Provide
+ 
+-from kanwoo import AppContainer
++from kanwoo import AppContainer, current_profile
+ from kanwoo.utils import respond
+-from kanwoo.profile.middleware import profile_required
++from kanwoo.middleware import require_profile
+ from kanwoo.collection.services import CollectionService, CollectionSaveService
+ 
+ 
+-@profile_required()
++@require_profile()
+ @inject
+ def unsave_collection_handler(
+-    current_profile,
+     collection_id,
+     collection_save_service: CollectionSaveService = Provide[AppContainer.collection_container.collection_save_service],
+     collection_service: CollectionService = Provide[AppContainer.collection_container.collection_service]
+diff --git a/backend/kanwoo/collection/handlers/update_collection_handler.py b/backend/kanwoo/collection/handlers/update_collection_handler.py
+--- a/backend/kanwoo/collection/handlers/update_collection_handler.py
++++ b/backend/kanwoo/collection/handlers/update_collection_handler.py
+@@ -3,9 +3,9 @@
+ from dependency_injector.wiring import inject, Provide
+ 
+ from kanwoo import db
+-from kanwoo import AppContainer
++from kanwoo import AppContainer, current_profile
+ from kanwoo.utils import respond
+-from kanwoo.profile.middleware import profile_required
++from kanwoo.middleware import require_profile
+ 
+ from kanwoo.collection.schemas import (
+     GetCollectionSchema, 
+@@ -16,10 +16,9 @@
+     CollectionUpdateDTO, 
+ )
+ 
+-@profile_required()
++@require_profile()
+ @inject
+ def update_collection_handler(
+-    current_profile, 
+     collection_id,
+     collection_service: CollectionService = Provide[AppContainer.collection_container.collection_service]
+ ):
+diff --git a/backend/kanwoo/middleware.py b/backend/kanwoo/middleware.py
+--- a/backend/kanwoo/middleware.py
++++ b/backend/kanwoo/middleware.py
+@@ -8,6 +8,8 @@
+ from kanwoo import AppContainer
+ from kanwoo.cache import CacheMixin
+ from kanwoo.cache_resolver import CacheResolverMixin
++from kanwoo.auth.middleware import require_login
++from kanwoo.profile.middleware import require_profile, load_profile
+ 
+ 
+ def decode_cursor(encoded_str: str):
+@@ -69,4 +71,4 @@
+ #             return response
+ #         except (RuntimeError, KeyError):
+ #             # Case where there is not a valid JWT. Just return the original response
+-#             return response
+\ No newline at end of file
++#             return response
+diff --git a/backend/kanwoo/profile/middleware.py b/backend/kanwoo/profile/middleware.py
+--- a/backend/kanwoo/profile/middleware.py
++++ b/backend/kanwoo/profile/middleware.py
+@@ -58,3 +58,24 @@
+         return wrapper
+     return decorator
+ 
++
++def _profile_context(optional, csrf_protect):
++    def decorator(func):
++        @profile_required(optional=optional, csrf_protect=csrf_protect)
++        @wraps(func)
++        def wrapper(profile, *args, **kwargs):
++            return func(*args, **kwargs)
++
++        return wrapper
++    return decorator
++
++
++def require_profile(csrf_protect=True):
++    """Require an active profile and expose it through current_profile."""
++    return _profile_context(optional=False, csrf_protect=csrf_protect)
++
++
++def load_profile(csrf_protect=True):
++    """Resolve a profile, allowing anonymous requests, without an argument."""
++    return _profile_context(optional=True, csrf_protect=csrf_protect)
++
+diff --git a/backend/kanwoo/auth/context.py b/backend/kanwoo/auth/context.py
+--- /dev/null
++++ b/backend/kanwoo/auth/context.py
+@@ -0,0 +1,12 @@
++from flask import g
++from flask_jwt_extended import current_user as jwt_current_user
++from werkzeug.local import LocalProxy
++
++
++def get_current_user():
++    if "current_user" in g:
++        return g.current_user
++    return jwt_current_user._get_current_object()
++
++
++current_user = LocalProxy(get_current_user)
+diff --git a/backend/tests/unit/test_context_middleware.py b/backend/tests/unit/test_context_middleware.py
+--- /dev/null
++++ b/backend/tests/unit/test_context_middleware.py
+@@ -0,0 +1,291 @@
++from types import SimpleNamespace
++from unittest.mock import Mock
++
++import pytest
++from flask import Flask, g
++from flask_jwt_extended import create_access_token, create_refresh_token
++from flask_jwt_extended.exceptions import CSRFError, NoAuthorizationError
++from jwt.exceptions import DecodeError
++
++from kanwoo import AppContainer, current_profile, current_user, jwt_manager
++from kanwoo.auth.middleware import login_required
++from kanwoo.collection.routes import bp as collection_blueprint
++from kanwoo.exceptions import ApiUnauthorized
++from kanwoo.middleware import load_profile, require_login, require_profile
++from kanwoo.profile.entity import AnonymousProfile, DebugProfile
++from kanwoo.profile.exceptions import ProfileNotFoundException
++from kanwoo.profile.middleware import profile_required
++from kanwoo.user.entity import DebugUser
++
++
++def bound(env, decorator, **options):
++    def decorate(handler):
++        wrapped = decorator(**options)(handler)
++        # Local test handlers are created after the fixture's initial wiring.
++        env.container.wire(modules=[
++            __name__, "kanwoo.auth.middleware", "kanwoo.profile.middleware",
++        ])
++        return wrapped
++    return decorate
++
++
++@pytest.fixture
++def context_env(monkeypatch):
++    app = Flask(__name__)
++    app.config.update(
++        TESTING=True,
++        DEBUG=False,
++        JWT_SECRET_KEY="context-middleware-test-secret-key-32-bytes",
++        JWT_TOKEN_LOCATION=["headers", "cookies"],
++        AUTH_PROFILE_COOKIE_NAME="auth_profile",
++    )
++    jwt_manager.init_app(app)
++    user = SimpleNamespace(id=1)
++    profile = SimpleNamespace(id=10, owner_id=1)
++    monkeypatch.setattr(jwt_manager, "_user_lookup_callback", lambda header, data: user)
++    service = Mock()
++    service.system_get_profile_by_id.return_value = profile
++    policy = Mock()
++    policy.can_use.return_value = True
++    container = AppContainer()
++    container.config.from_dict(app.config)
++    container.profile_container.profile_auth_service.override(service)
++    container.profile_container.profile_auth_policy.override(policy)
++    container.wire(packages=["kanwoo.collection.handlers"], modules=["kanwoo.auth.middleware", "kanwoo.profile.middleware"])
++    with app.app_context():
++        access = create_access_token(identity=1)
++        refresh = create_refresh_token(identity=1)
++    yield SimpleNamespace(
++        app=app, container=container, user=user, profile=profile,
++        service=service, policy=policy, access=access, refresh=refresh,
++    )
++    container.unwire()
++
++
++@pytest.mark.parametrize("decorator", [require_login, require_profile, load_profile])
++def test_context_decorators_preserve_route_arguments(context_env, decorator):
++    env = context_env
++
++    @bound(env, decorator)
++    def handler(resource_id, *, value):
++        """Handler metadata survives the adapter."""
++        assert current_user._get_current_object() is env.user
++        if decorator is not require_login:
++            assert current_profile._get_current_object() is env.profile
++        return resource_id, value
++
++    with env.app.test_request_context(
++        headers={"Authorization": f"Bearer {env.access}", "Cookie": "auth_profile=10"},
++    ):
++        assert handler(7, value=9) == (7, 9)
++    assert handler.__name__ == "handler"
++    assert handler.__doc__ == "Handler metadata survives the adapter."
++
++
++@pytest.mark.parametrize("authenticated", [False, True])
++def test_load_profile_allows_missing_profile(context_env, authenticated):
++    env = context_env
++
++    @bound(env, load_profile)
++    def handler():
++        assert isinstance(current_profile._get_current_object(), AnonymousProfile)
++        assert current_user._get_current_object() is (env.user if authenticated else None)
++
++    headers = {"Authorization": f"Bearer {env.access}"} if authenticated else {}
++    with env.app.test_request_context(headers=headers):
++        handler()
++
++
++@pytest.mark.parametrize("decorator", [require_login, require_profile])
++def test_required_context_rejects_anonymous_requests(context_env, decorator):
++    env = context_env
++    handler = Mock()
++    with env.app.test_request_context():
++        with pytest.raises(NoAuthorizationError):
++            bound(env, decorator)(handler)()
++    handler.assert_not_called()
++
++
++def test_load_profile_rejects_invalid_token(context_env):
++    env = context_env
++    handler = Mock()
++    wrapped = bound(env, load_profile)(handler)
++    with env.app.test_request_context(headers={"Authorization": "Bearer invalid"}):
++        with pytest.raises(DecodeError):
++            wrapped()
++    handler.assert_not_called()
++
++
++@pytest.mark.parametrize("failure", ["missing_cookie", "missing_profile", "forbidden"])
++@pytest.mark.parametrize("decorator", [require_profile, load_profile])
++def test_profile_authorization(context_env, failure, decorator):
++    env = context_env
++    if failure == "missing_profile":
++        env.service.system_get_profile_by_id.side_effect = ProfileNotFoundException()
++    elif failure == "forbidden":
++        env.policy.can_use.return_value = False
++    headers = {"Authorization": f"Bearer {env.access}"}
++    if failure != "missing_cookie":
++        headers["Cookie"] = "auth_profile=10"
++
++    @bound(env, decorator)
++    def handler():
++        assert isinstance(current_profile._get_current_object(), AnonymousProfile)
++
++    with env.app.test_request_context(headers=headers):
++        if decorator is require_profile:
++            with pytest.raises(ApiUnauthorized):
++                handler()
++        else:
++            handler()
++
++
++@pytest.mark.parametrize("decorator", [require_login, require_profile, load_profile])
++def test_debug_context(context_env, decorator):
++    env = context_env
++    env.container.config.DEBUG.override(True)
++
++    @bound(env, decorator)
++    def handler():
++        assert isinstance(current_user._get_current_object(), DebugUser)
++        if decorator is not require_login:
++            assert isinstance(current_profile._get_current_object(), DebugProfile)
++
++    with env.app.test_request_context(headers={"Cookie": "debug_user_cookie=1"}):
++        handler()
++
++
++def test_context_does_not_leak_between_requests(context_env):
++    env = context_env
++
++    @bound(env, require_profile)
++    def authenticated():
++        assert current_user._get_current_object() is env.user
++        assert current_profile._get_current_object() is env.profile
++
++    with env.app.test_request_context(headers={
++        "Authorization": f"Bearer {env.access}", "Cookie": "auth_profile=10",
++    }):
++        authenticated()
++
++    @bound(env, load_profile)
++    def anonymous():
++        assert current_user._get_current_object() is None
++        assert isinstance(current_profile._get_current_object(), AnonymousProfile)
++
++    with env.app.test_request_context():
++        anonymous()
++    with pytest.raises(RuntimeError):
++        current_user._get_current_object()
++    with pytest.raises(RuntimeError):
++        current_profile._get_current_object()
++
++
++@pytest.mark.parametrize("decorator", [login_required, profile_required])
++def test_legacy_decorators_still_pass_identity(context_env, decorator):
++    env = context_env
++
++    @bound(env, decorator)
++    def handler(identity, resource_id):
++        obj = getattr(identity, "_get_current_object", lambda: identity)()
++        assert obj is (env.user if decorator is login_required else env.profile)
++        assert g.current_user is env.user
++        assert current_user._get_current_object() is env.user
++        return resource_id
++
++    with env.app.test_request_context(headers={
++        "Authorization": f"Bearer {env.access}", "Cookie": "auth_profile=10",
++    }):
++        assert handler(7) == 7
++
++
++def test_login_required_sets_anonymous_user_in_context(context_env):
++    env = context_env
++
++    @bound(env, login_required, optional=True)
++    def handler(user):
++        assert user._get_current_object() is None
++        assert g.current_user is None
++        assert current_user._get_current_object() is None
++
++    with env.app.test_request_context():
++        handler()
++
++
++def test_login_required_sets_same_debug_user_in_context(context_env):
++    env = context_env
++    env.container.config.DEBUG.override(True)
++
++    @bound(env, login_required)
++    def handler(user):
++        assert isinstance(user, DebugUser)
++        assert g.current_user is user
++        assert current_user._get_current_object() is user
++
++    with env.app.test_request_context(headers={"Cookie": "debug_user_cookie=1"}):
++        handler()
++
++
++def test_require_login_accepts_refresh_token(context_env):
++    env = context_env
++
++    @bound(env, require_login, refresh=True)
++    def handler():
++        assert current_user._get_current_object() is env.user
++
++    with env.app.test_request_context(headers={"Authorization": f"Bearer {env.refresh}"}):
++        handler()
++
++
++@pytest.mark.parametrize("decorator", [require_login, require_profile, load_profile])
++@pytest.mark.parametrize("csrf_protect", [False, True])
++def test_csrf_option(context_env, decorator, csrf_protect):
++    env = context_env
++    handler = Mock(return_value="ok")
++    with env.app.test_request_context(method="POST", headers={
++        "Cookie": f"access_token_cookie={env.access}; auth_profile=10",
++    }):
++        if csrf_protect:
++            with pytest.raises(CSRFError):
++                bound(env, decorator, csrf_protect=True)(handler)()
++            handler.assert_not_called()
++        else:
++            assert bound(env, decorator, csrf_protect=False)(handler)() == "ok"
++            handler.assert_called_once_with()
++
++
++def test_collection_routes_use_context_with_dependency_injection(context_env):
++    env = context_env
++    collection_service = Mock()
++    collection_service.get_collection_by_id_from_user.return_value = SimpleNamespace(id=42)
++    context_service = Mock()
++    context_service.get.return_value = {}
++    lists_service = Mock()
++    lists_service.get.return_value = []
++    env.container.collection_container.collection_service.override(collection_service)
++    env.container.collection_container.collection_context_service.override(context_service)
++    env.container.collection_container.profile_collection_service.override(lists_service)
++    env.app.register_blueprint(collection_blueprint)
++    client = env.app.test_client()
++
++    response = client.get("/collections/42")
++    assert response.status_code == 200
++    assert response.json["data"]["id"] == 42
++    _, collection_id = collection_service.get_collection_by_id_from_user.call_args.args
++    assert collection_id == 42
++
++    actors = []
++    collection_service.get_collection_by_id_from_user.side_effect = (
++        lambda profile, collection_id: actors.append(profile._get_current_object())
++        or SimpleNamespace(id=collection_id)
++    )
++    client.get("/collections/42")
++    assert isinstance(actors[-1], AnonymousProfile)
++    client.set_cookie("auth_profile", "10")
++    headers = {"Authorization": f"Bearer {env.access}"}
++    assert client.get("/collections/42", headers=headers).status_code == 200
++    assert actors[-1] is env.profile
++    lists_service.get.side_effect = lambda actor, target, **kwargs: (
++        [] if actor._get_current_object() is env.profile else pytest.fail("Wrong actor")
++    )
++    assert client.get("/collections", headers=headers).status_code == 200

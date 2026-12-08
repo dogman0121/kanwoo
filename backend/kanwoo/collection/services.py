@@ -3,6 +3,8 @@ from enum import Enum
 from kanwoo.exceptions import ApiConflict
 from kanwoo.database import DBTransaction
 from kanwoo.profile.entity import AnonymousProfile
+from kanwoo.profile.models import Profile
+from kanwoo.permissions import require_permissions
 from .models import Collection
 from .repositories import CollectionRepository
 from .exceptions import CollectionNotFoundException, CollectionUpdateNotAllowedException, CollectionDeleteNotAllowedException
@@ -22,41 +24,31 @@ class CollectionService:
     def __init__(
         self, 
         collection_repo: CollectionRepository,
-        db_transaction: DBTransaction,
-        collection_policy: CollectionPolicy
+        db_transaction: DBTransaction
     ):
         self.collection_repo = collection_repo
         self.db_transaction = db_transaction
-        self.collection_policy = collection_policy
 
-    def user_get_collections(self, profile):
-        collections = self.collection_repo.get_profile_collections(profile.id)
+    def get_collection_by_id(self, collection_id):
+        return self.collection_repo.get_by_id(collection_id)
 
-        return collections
+    def get_collection_by_id_from_user(
+        self, 
+        actor: AnonymousProfile | Profile, 
+        collection_id: int, 
+        by_link: bool = False
+    ):
+        collection = self.collection_repo.get_collection_by_id_from_user(actor.id, collection_id, by_link=by_link)
 
-    def user_get_profile_collections(
-            self, 
-            current_profile, 
-            profile,
-            scope=CollectionScope.ALL,
-        ):
-            if scope == CollectionScope.ALL:
-                return self.collection_repo.get_profile_collections(current_profile.id, profile.id)
-            elif CollectionScope.CREATOR:
-                return self.collection_repo.get_profile_owned_collections(current_profile.id, profile.id)
-
-    def user_get_collection_by_id(self, profile, collection_id: int):
-        collection = self.collection_repo.get_collection_by_id_from_user(profile.id, collection_id)
-
-        if collection is None:
+        if collection is None or not CollectionPolicy.can_view(actor, collection, by_link=by_link):
             raise CollectionNotFoundException()
 
         return collection
 
-    def user_create_collection(self, profile, data: CollectionCreateDTO):
+    def create_collection(self, actor, data: CollectionCreateDTO):
         collection = Collection(
             name=data.name,
-            creator_id=profile.id,
+            creator_id=actor.id,
             privacy_id=data.privacy_id
         )
 
@@ -65,10 +57,8 @@ class CollectionService:
 
         return collection
 
-    def user_update_collection(self, profile, collection, data: CollectionUpdateDTO):
-        if not self.collection_policy.can_update(profile, collection):
-            raise CollectionUpdateNotAllowedException()
-        
+    @require_permissions(CollectionPolicy.can_update)
+    def update_collection(self, profile, collection, data: CollectionUpdateDTO):        
         collection.name = data.name
         collection.description = data.description
         collection.privacy_id = data.privacy_id
@@ -78,45 +68,43 @@ class CollectionService:
 
         return collection
 
-    def user_delete_collection(self, profile, collection):
-        if not self.collection_policy.can_delete(profile, collection):
-            raise CollectionDeleteNotAllowedException()
-
+    @require_permissions(CollectionPolicy.can_delete)
+    def delete_collection(self, _, collection):
         with self.db_transaction:
             self.collection_repo.delete_collection(collection)
-
-    def user_add_manga_to_collection(self, profile, collection, data: CollectionAddMangaDTO):
-        if not self.collection_policy.can_update(profile, collection):
-            raise CollectionUpdateNotAllowedException()
-
-        if self.collection_repo.check_collection_has_manga(collection.id, data.manga_id):
-            raise ApiConflict(error="already_in_collection")
-        
-        with self.db_transaction:
-            self.collection_repo.add_manga_to_collection(collection, data.manga_id)
-
-    def user_remove_manga_from_collection(self, profile, collection, data: CollectionRemoveMangaDTO):
-        if not self.collection_policy.can_update(profile, collection):
-            raise CollectionUpdateNotAllowedException()
-
-        with self.db_transaction:
-            self.collection_repo.remove_manga_from_collection(collection, data.manga_id)
-
-    def user_save_collection(self, profile, collection):
-        
-        with self.db_transaction:
-            self.collection_repo.save_collection(profile.id, collection.id)
-
-
-    def user_unsave_collection(self, profile, collection):
-        
-        with self.db_transaction:
-            self.collection_repo.unsave_collection(profile.id, collection.id)
 
     def user_get_collections_with_manga(self, actor, manga_id):
         return self.collection_repo.get_collections_with_manga(actor.id, manga_id)
 
-    def user_get_collection_context(self, actor, collection):
+
+class ProfileCollectionService:
+
+    def __init__(
+        self,
+        collection_repo: CollectionRepository
+    ):
+        self.collection_repo = collection_repo
+
+    def get(
+        self, 
+        actor, 
+        profile,
+        scope=CollectionScope.ALL,
+    ):
+        if scope == CollectionScope.ALL:
+            return self.collection_repo.get_profile_collections(actor.id, profile.id)
+        elif scope == CollectionScope.CREATOR:
+            return self.collection_repo.get_profile_owned_collections(actor.id, profile.id)
+
+class CollectionContextService:
+
+    def __init__(
+        self,
+        collection_repo: CollectionRepository
+    ):
+        self.collection_repo = collection_repo
+
+    def get(self, actor, collection):
         context = CollectionContextDTO(
             viewer=None
         )
@@ -126,3 +114,50 @@ class CollectionService:
             )
 
         return context
+
+class CollectionSaveService:
+
+    def __init__(
+        self,
+        collection_repo: CollectionRepository,
+        db_transaction: DBTransaction
+    ):
+        self.collection_repo = collection_repo
+        self.db_transaction = db_transaction
+
+    def save(self, actor, collection):
+        with self.db_transaction:
+            self.collection_repo.save_collection(actor.id, collection.id)
+
+    def unsave(self, actor, collection):
+        with self.db_transaction:
+            self.collection_repo.unsave_collection(actor.id, collection.id)
+
+
+class CollectionMangaService:
+
+    def __init__(
+        self,
+        collection_repo: CollectionRepository,
+        db_transaction: DBTransaction
+    ):
+        self.collection_repo = collection_repo
+        self.db_transaction = db_transaction
+
+
+    @require_permissions(CollectionPolicy.can_view)
+    def get(self, _, collection) -> list["Manga"]:
+        return collection.manga
+
+    @require_permissions(CollectionPolicy.can_add_manga)
+    def add(self, _, collection, add_manga_dto: CollectionAddMangaDTO) -> None:
+        if self.collection_repo.check_collection_has_manga(collection.id, add_manga_dto.manga_id):
+            raise ApiConflict(error="already_in_collection")
+            
+        with self.db_transaction:
+            self.collection_repo.add_manga_to_collection(collection, add_manga_dto.manga_id)
+
+    @require_permissions(CollectionPolicy.can_remove_manga)
+    def remove(self, actor, collection, remove_manga_dto: CollectionRemoveMangaDTO) -> None:
+        with self.db_transaction:
+            self.collection_repo.remove_manga_from_collection(collection, remove_manga_dto.manga_id)

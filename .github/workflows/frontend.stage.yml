@@ -3,7 +3,7 @@ name: frontend stage
 on:
   push:
     branches:
-      - develop
+      - dev
     paths:
       - '*'
       - 'frontend/**'

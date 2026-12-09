@@ -196,7 +196,7 @@ export default function CreateChapterForm({
                     control={methods.control}
                     name="pages"
                     render={({field: {value, onChange}}) => (
-                        <ChapterPagesInput value={value ?? []} onChange={onChange} uploads={uploads} />
+                        <ChapterPagesInput value={value || []} onChange={onChange} uploads={uploads} />
                     )}
                 />
             </Box>

@@ -16,7 +16,7 @@ export default function CatalogPageDesktop() {
             <Typography 
                 variant="h1"
                 sx={{
-                    mt: "50px",
+                    mt: 2,
                 }}
             >
                 Каталог

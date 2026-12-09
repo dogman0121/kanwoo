@@ -1,6 +1,6 @@
 import { act, renderHook, waitFor } from "@testing-library/react"
 import { configureStore } from "@reduxjs/toolkit"
-import { createElement, type PropsWithChildren } from "react"
+import { createElement, StrictMode, type PropsWithChildren } from "react"
 import { Provider } from "react-redux"
 import type { EditFile } from "@/components/edit/MultipleFilesInput"
 import { requestFileUploadUrls } from "@/lib/file-uploads"
@@ -23,6 +23,78 @@ test("existing pages are idle and can be saved without requesting an upload", ()
     expect(result.current.ready).toBe(true)
     expect(result.current.statuses).toEqual({first: {state: "idle"}, second: {state: "idle"}})
     expect(requestFileUploadUrls).not.toHaveBeenCalled()
+})
+
+test("412 is terminal despite repeated renders, retry calls and delayed progress notifications", async () => {
+    const page: EditFile = {
+        uuid: "already-stored",
+        name: "page.png",
+        previewLink: "blob:already-stored",
+        file: new File(["image"], "page.png", {type: "image/png"}),
+    }
+    const signedUrls = jest.mocked(requestFileUploadUrls)
+    signedUrls.mockClear()
+    signedUrls.mockImplementation(async files => files.map(({uuid}) => ({
+        uuid, presigned_url: "https://storage.example",
+    })))
+    const requests: XMLHttpRequest[] = []
+    const send = jest.spyOn(XMLHttpRequest.prototype, "send").mockImplementation(function (
+        this: XMLHttpRequest,
+    ) {
+        requests.push(this)
+    })
+    const createBitmap = globalThis.createImageBitmap
+    globalThis.createImageBitmap = jest.fn().mockResolvedValue({width: 8, height: 12, close: jest.fn()})
+    const revokeObjectURL = URL.revokeObjectURL
+    URL.revokeObjectURL = jest.fn()
+    const strictWrapper = ({children}: PropsWithChildren) => createElement(
+        StrictMode, null, createElement(Provider, {store, children}),
+    )
+    const {result, rerender, unmount} = renderHook(useChapterUploads, {
+        wrapper: strictWrapper, initialProps: [page],
+    })
+
+    try {
+        await waitFor(() => expect(requests).toHaveLength(1))
+        for (let index = 0; index < 12; index++) {
+            act(() => requests[0].upload.dispatchEvent(new ProgressEvent("progress", {
+                lengthComputable: true, loaded: index, total: 100,
+            })))
+            rerender([{...page}])
+        }
+        expect(signedUrls).toHaveBeenCalledTimes(1)
+        expect(requests).toHaveLength(1)
+
+        await act(async () => {
+            Object.defineProperty(requests[0], "status", {value: 412})
+            requests[0].dispatchEvent(new Event("load"))
+            requests[0].dispatchEvent(new Event("loadend"))
+        })
+        expect(result.current.ready).toBe(true)
+
+        for (let index = 0; index < 12; index++) {
+            act(() => {
+                requests[0].upload.dispatchEvent(new ProgressEvent("progress", {
+                    lengthComputable: true, loaded: 100, total: 100,
+                }))
+                result.current.retry(page.uuid)
+            })
+            rerender([{...page}])
+        }
+        await act(async () => {})
+        expect(result.current.statuses[page.uuid]).toEqual({
+            state: "ready", dimensions: {width: 8, height: 12},
+        })
+        expect(result.current.ready).toBe(true)
+        expect(signedUrls).toHaveBeenCalledTimes(1)
+        expect(requests).toHaveLength(1)
+    } finally {
+        unmount()
+        send.mockRestore()
+        globalThis.createImageBitmap = createBitmap
+        URL.revokeObjectURL = revokeObjectURL
+        signedUrls.mockClear()
+    }
 })
 
 test("uploads three pages at a time and retries only the failed page with its original UUID", async () => {

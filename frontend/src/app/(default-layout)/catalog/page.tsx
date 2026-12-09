@@ -1,6 +1,13 @@
 import CatalogPageMobile from "@/features/catalog/pages/CatalogPageMobile";
 import CatalogPageDesktop from "@/features/catalog/pages/CatalogPageDesktop";
 
+export async function generateMetadata() {
+    return {
+        title: "Каталог | kanwoo",
+        description: "Каталог манги, манхвы и комиксов."
+    }
+}
+
 export default async function Page({
     searchParams
 }: {

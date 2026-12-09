@@ -1,16 +1,15 @@
 from flask import request
 from dependency_injector.wiring import Provide, inject
 
-from kanwoo import AppContainer
+from kanwoo import AppContainer, current_profile
+from kanwoo.middleware import load_profile
 from kanwoo.utils import respond
-from kanwoo.profile.middleware import profile_required
 from kanwoo.home.services import HomeService
 from kanwoo.home.schemas import GetHomeBlockSchema, GetHomeBlocksListSchema
 
-@profile_required(optional=True, csrf_protect=False)
+@load_profile(csrf_protect=False)
 @inject
 def get_home_blocks_list_handler(
-    current_profile,
     home_service: HomeService = Provide[AppContainer.home_container.home_service]
 ):
     blocks_hash = GetHomeBlocksListSchema().load(request.json).get("blocks_hash")

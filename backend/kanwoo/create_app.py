@@ -5,13 +5,15 @@ from kanwoo.logs import setup_logs
 
 from kanwoo import AppContainer
 from kanwoo import (
-    db, migrate, mail, cors, file_storage, limiter, cache, jwt_manager
+    db, migrate, mail, cors, file_storage, 
+    limiter, cache, jwt_manager, spec
 )
 from kanwoo.celery import setup_celery
 from kanwoo.jwt import setup_jwt_error_handlers
 from kanwoo.routes import setup_routes
 from kanwoo.file_storage import S3Storage
 from kanwoo.flask_admin import setup_flask_admin
+from kanwoo.apispec import setup_apispec
 # from kanwoo.middleware import setup_middleware
 
 
@@ -52,5 +54,7 @@ def create_app(config):
     # setup_middleware(app)
     setup_logs(app)
     setup_jwt_error_handlers(jwt_manager)
+
+    setup_apispec(app, spec)
 
     return app

@@ -31,3 +31,4 @@ class AuthYandexOauthUserDTO:
     id: str
     is_avatar_empty: bool
     default_avatar_id: Optional[str]
+    email: Optional[str] = None

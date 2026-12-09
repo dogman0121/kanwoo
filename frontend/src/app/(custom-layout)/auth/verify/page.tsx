@@ -12,7 +12,7 @@ export default function Page() {
     const initialized = useRef(false)
 
     if (!initialized.current) {
-        store.dispatch(setSection(AuthSection.VERIFY))
+        store.dispatch(setSection(AuthSection.REGISTER))
         initialized.current = true
     }
 

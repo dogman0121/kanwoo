@@ -20,15 +20,19 @@ class CacheMixin(ABC):
         pass
 
     @abstractmethod
+    def delete(self, key):
+        pass
+
+    @abstractmethod
     def flush(self):
         pass
 
     @abstractmethod
-    def acquire_lock(self, key: str, timeout: int, blocking: bool):
+    def acquire_lock(self, key: str, timeout: int = 30, blocking: bool = False):
         pass
 
     @abstractmethod
-    def release_lock(self):
+    def release_lock(self, key):
         pass
 
 
@@ -53,6 +57,9 @@ class RedisCache(CacheMixin):
     def get(self, key: str):
         return self.redis.get(key)
 
+    def delete(self, key):
+        self.redis.delete(key)
+
     def acquire_lock(self, key, timeout: int = 30, blocking: bool = False):
         lock = self.redis.lock(f'lock:{key}', timeout=timeout)
         if lock.acquire(blocking=blocking):
@@ -61,10 +68,9 @@ class RedisCache(CacheMixin):
         return False
 
     def release_lock(self, key):
-        if key in self.locks:
-            self.locks[key].release()
-
-        del self.locks[key]
+        lock = self.locks.pop(key, None)
+        if lock is not None:
+            lock.release()
 
     def flush(self):
         self.redis.flushdb()

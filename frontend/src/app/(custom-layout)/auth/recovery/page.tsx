@@ -12,7 +12,7 @@ export default function Page() {
     const initialized = useRef(false)
 
     if (!initialized.current) {
-        store.dispatch(setSection(AuthSection.RECOVERY))
+        store.dispatch(setSection(AuthSection.FORGOT))
         initialized.current = true
     }
     

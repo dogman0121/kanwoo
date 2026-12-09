@@ -1,7 +1,7 @@
 from dependency_injector import containers, providers
 
 from .repositories import ProfileRepository
-from .services import ProfileAuthService, ProfileAvatarService, ProfilePublicService
+from .services import ProfileAuthService, ProfileAvatarService, ProfileCRUDService, ProfilePublicService
 from .permissions import ProfilePolicy, ProfileAuthPolicy
 
 class ProfileContainer(containers.DeclarativeContainer):
@@ -34,12 +34,18 @@ class ProfileContainer(containers.DeclarativeContainer):
         ProfilePolicy
     )
 
+    profile_crud_service = providers.Factory(
+        ProfileCRUDService,
+        profile_repo=profile_repo,
+        profile_avatar_service=profile_avatar_service,
+        db_transaction=db_transaction
+    )
+
     profile_auth_service = providers.Factory(
         ProfileAuthService,
         profile_repo=profile_repo,
         profile_auth_policy=profile_auth_policy,
-        profile_avatar_service=profile_avatar_service,
-        db_transaction=db_transaction
+        profile_crud_service=profile_crud_service,
     )
 
     profile_public_service = providers.Factory(

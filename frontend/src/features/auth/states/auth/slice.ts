@@ -1,20 +1,22 @@
 import { authClientApi, YandexOauthCredentials } from "@/features/auth/api/client.api";
 import { AuthSection } from "@/features/auth/types";
-import { AuthProfile } from "@/types/profile";
 import { createAsyncThunk, createSlice, PayloadAction } from "@reduxjs/toolkit";
-import { setAuthProfile } from "../auth-profile/auth-profile.slice";
-import { YandexOauthResponse } from "@/lib/yandex-oauth/YandexOauthScript";
-import { clientFetch } from "@/lib/fetch/client-fetch.util";
+import { ApiError } from "@/lib/fetch/api-response.types";
+
+function serializeError(error: unknown) {
+    if (error instanceof ApiError) {
+        return {code: error.code, detail: error.detail, message: error.message}
+    }
+    return error instanceof Error ? {message: error.message} : error
+}
 
 export interface AuthState {
-    profiles: AuthProfile[],
     ui: {
         section: AuthSection
     }
 }
 
 const initialState: AuthState = {
-    profiles: [],
     ui: {
         section: AuthSection.LOGIN
     }
@@ -36,10 +38,6 @@ export const loginWithYandex = createAsyncThunk(
     async (data: YandexOauthCredentials, thunkAPI) => {
         const response = await authClientApi.loginWithYandex(data)
 
-        if (response.metadata.created) {
-            thunkAPI.dispatch(setAuthProfile(response.data[0]))
-        }
-
         return {
             response
         }
@@ -48,31 +46,70 @@ export const loginWithYandex = createAsyncThunk(
 
 export const register = createAsyncThunk(
     "auth/registerStatus",
-    async (data: {code: number, email: string, password: string, login: string}, thunkAPI) => {
-        const {code, email, password, login} = data
-        
-        try {
-            const response = await authClientApi.register(code, login, email, password)
+    async (data: {code: number, email: string, password: string, name: string}, thunkAPI) => {
+        const {code, email, password, name} = data
 
-            thunkAPI.dispatch(setAuthProfile(response.data))
+        try {
+            const response = await authClientApi.register(code, name, email, password)
+
+            return response
         } catch (e) {
-            return thunkAPI.rejectWithValue(e)
+            return thunkAPI.rejectWithValue(serializeError(e))
         }
+    }
+)
+
+export const getRegisterCode = createAsyncThunk(
+    "auth/getRegisterCode",
+    async (email: string, thunkAPI) => {
+        try { return await authClientApi.getRegisterCode(email) }
+        catch (error) { return thunkAPI.rejectWithValue(serializeError(error)) }
+    }
+)
+
+export const getResetPasswordCode = createAsyncThunk(
+    "auth/getResetPasswordCode",
+    async (email: string, thunkAPI) => {
+        try {
+            return await authClientApi.requestResetPasswordCode(email)
+        }
+        catch (error) {
+            return thunkAPI.rejectWithValue(serializeError(error))
+        }
+    }
+)
+
+export const verifyResetPasswordCode = createAsyncThunk(
+    "auth/verifyResetPasswordCode",
+    async (data: {email: string, code: number}, thunkAPI) => {
+        try {
+            return await authClientApi.verifyResetPasswordCode(data.email, data.code)
+        }
+        catch (error) {
+            return thunkAPI.rejectWithValue(serializeError(error))
+        }
+    }
+)
+
+export const resetPassword = createAsyncThunk(
+    "auth/resetPassword",
+    async (data: {token: string, password: string}, thunkAPI) => {
+        try { return await authClientApi.resetPassword(data.token, data.password) }
+        catch (error) { return thunkAPI.rejectWithValue(serializeError(error)) }
     }
 )
 
 export const createProfile = createAsyncThunk(
     "auth/createProfileStatus",
-    async (data: {name: string, slug: string}, thunkAPI) => {
-        console.log(123)
-        const {name, slug} = data
+    async (data: {name: string}, thunkAPI) => {
+        const {name} = data
 
         try {
-            const response = await authClientApi.createProfile(name, slug)
+            const response = await authClientApi.createProfile(name)
 
             return response
         } catch(e) {
-            return thunkAPI.rejectWithValue(e)
+            return thunkAPI.rejectWithValue(serializeError(e))
         }
     }
 )
@@ -92,60 +129,20 @@ export const authSlice = createSlice({
     name: "auth",
     initialState,
     reducers: {
-        initialize: (state: AuthState) => {
+        initialize: (state) => {
             state.ui.section = AuthSection.LOGIN
         },
-        setSection: (state: AuthState, action: PayloadAction<AuthSection>) => {
+        setSection: (state, action: PayloadAction<AuthSection>) => {
             state.ui.section = action.payload
-        },
-        setProfiles: (state: AuthState, action: PayloadAction<AuthProfile[]>) => {
-            state.profiles = action.payload
         }
-    },
-    extraReducers: (builder) => (builder
-        .addCase(createProfile.fulfilled, (state, action) => {
-            const profile = action.payload.data
-
-            state.profiles.push(profile)
-            state.ui.section = AuthSection.CHOOSE_PROFILE
-        })
-        .addCase(login.fulfilled, (state, action) => {
-            const {response} = action.payload 
-
-            const profiles = response.data
-            if (profiles.length == 0) {
-                state.ui.section = AuthSection.CREATE_PROFILE
-            } else {
-                state.profiles = profiles
-                state.ui.section = AuthSection.CHOOSE_PROFILE
-            }
-        })
-        .addCase(loginWithYandex.fulfilled, (state, action) => {
-            const {response: {data: profiles, metadata: {created}}} = action.payload
-
-            if (!created) {
-                if (profiles.length == 0) {
-                    state.ui.section = AuthSection.CREATE_PROFILE
-                } else {
-                    state.profiles = profiles
-                    state.ui.section = AuthSection.CHOOSE_PROFILE
-                }
-            }
-        })
-    )
+    }
 })
 
-export const { 
-    setSection,
-    initialize,
-    setProfiles
-} = authSlice.actions
+export const {setSection, initialize} = authSlice.actions
 
 export type RootState = {
     auth: {authProcess: AuthState}
 }
 
-export const selectProfiles = (state: RootState) => state.auth.authProcess.profiles
 export const selectSection = (state: RootState) => state.auth.authProcess.ui.section
-
 export default authSlice.reducer

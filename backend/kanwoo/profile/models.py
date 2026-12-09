@@ -48,8 +48,10 @@ class Profile(BaseModel):
     name: Mapped[str] = mapped_column(nullable=False)
     about: Mapped[str] = mapped_column(nullable=True)
     avatar_uuid: Mapped[str] = mapped_column(ForeignKey("profile_avatar.uuid", ondelete="SET NULL"), nullable=True)
-    creator_id: Mapped[int] = mapped_column(ForeignKey("profile.id", ondelete="CASCADE"), nullable=True)
-    owner_id: Mapped[int] = mapped_column(ForeignKey("user.id"), nullable=True)
+    # создатель профиля (может быть админом, другим пользователем)
+    creator_id: Mapped[int] = mapped_column(ForeignKey("profile.id", ondelete="SET NULL"), nullable=True)
+    # владелец профиля (аккаунт, у которого есть доступ ко всем функциям профиля)
+    owner_id: Mapped[int] = mapped_column(ForeignKey("user.id", ondelete="SET NULL"), nullable=True)
     created_at: Mapped[datetime] = mapped_column(nullable=True, default=lambda: datetime.now(timezone.utc))
     role: Mapped[int] = mapped_column(nullable=True, default=1)
 
@@ -58,7 +60,7 @@ class Profile(BaseModel):
     avatar: Mapped[ProfileAvatar | None] = relationship()
     unread_notifications: Mapped[List["Notification"]] = relationship(
         back_populates="recipient", 
-        primaryjoin=""" and_(Profile.id==Notification.recipient_id, Notification.is_read==False) """,
+        primaryjoin="and_(Profile.id==Notification.recipient_id, Notification.is_read==False)",
         uselist=True
     )
 

@@ -32,7 +32,7 @@ export default function AppBackdrop({open, onClose, children}: AppBackdropProps)
             open={open}
             onClick={onClose}
             sx={{
-                zIndex: theme.zIndex.drawer + 1,
+                zIndex: theme.zIndex.drawer + 3,
             }}
         >
             <Box

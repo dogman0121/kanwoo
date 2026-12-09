@@ -45,7 +45,7 @@ export default async function RootLayout({
         <html lang="en" className={roboto.variable} suppressHydrationWarning>
             <head>
                 <meta httpEquiv='X-UA-Compatible' content='ie=edge' />
-                <link rel="icon" type="image/svg+xml" href="/logo.svg" />
+                <link rel="icon" type="image/svg+xml" href="/site-logo.svg" />
                 {/* Яндекс авторизация */}
                 <Script src="https://yastatic.net/s3/passport-sdk/autofill/v1/sdk-suggest-with-polyfills-latest.js" />
             </head>

@@ -5,12 +5,25 @@ from flask_sqlalchemy import SQLAlchemy
 from flask_migrate import Migrate
 from flask_cors import CORS
 from flask_jwt_extended import JWTManager
+from apispec import APISpec
+from apispec.ext.marshmallow import MarshmallowPlugin
+from apispec_webframeworks.flask import FlaskPlugin
+
 from kanwoo.auth.context import current_user
 from kanwoo.profile import current_profile
 
 from kanwoo.utils import respond
 from kanwoo.file_storage import S3Storage
 from kanwoo.cache import RedisCache
+
+
+spec = APISpec(
+    title="Kanwoo",
+    version="1.0.0",
+    openapi_version="3.0.2",
+    info=dict(description="A minimal gist API"),
+    plugins=[MarshmallowPlugin(), FlaskPlugin()]
+)
 
 migrate = Migrate()
 

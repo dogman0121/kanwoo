@@ -1,4 +1,4 @@
-from marshmallow import Schema, fields
+from marshmallow import Schema, fields, ValidationError
 from marshmallow.experimental.context import Context
 
 from kanwoo.schemas import File, Json
@@ -8,6 +8,11 @@ import enum
 PROFILE_AVATAR_MAX_SIZE = 4 * 1024 * 1024
 PROFILE_AVATAR_ALLOWED_EXTENSIONS = ['.jpeg', '.jpg', '.png', '.webp']
 PROFILE_AVATAR_ALLOWED_TYPES = ['image/jpeg', 'image/png', 'image/webp']
+
+
+def validate_profile_name(name):
+    if not name.strip() or len(name) > 32:
+        raise ValidationError("Profile name must contain 1 to 32 characters and not be blank")
 
 class ProfileLinkSchema(Schema):
     name = fields.Str(required=True)
@@ -20,8 +25,8 @@ class ProfileCreateSchema(Schema):
         allowed_file_ext=PROFILE_AVATAR_ALLOWED_EXTENSIONS,
         allow_none=True
     )
-    name = fields.String(required=True)
-    slug = fields.String(required=True)
+    name = fields.String(required=True, validate=validate_profile_name)
+    slug = fields.String(load_default=None, allow_none=True)
 
 class AvatarAction(enum.Enum):
     KEEP = "keep"

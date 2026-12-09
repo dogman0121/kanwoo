@@ -4,6 +4,7 @@ from flask_jwt_extended import (
     verify_jwt_in_request, 
     current_user
 )
+from jwt.exceptions import ExpiredSignatureError
 from dependency_injector.wiring import inject, Provide
 
 from kanwoo import AppContainer, jwt_manager 
@@ -58,12 +59,18 @@ def login_required(optional=False, refresh=False, csrf_protect=True):
 
             try:
                 verify_jwt_in_request(optional=optional, refresh=refresh)
+                
+                g.current_user = current_user._get_current_object()
+            except ExpiredSignatureError as e:
+                if optional:
+                    g.current_user = None
+                else:
+                    raise e
             finally:
                 if not csrf_protect:
                     request.method = original_method  # Возвращаем метод обратно
 
-            g.current_user = current_user._get_current_object()
-            return func(current_user, *args, **kwargs)
+            return func(g.current_user, *args, **kwargs)
         
         return wrapper
     return decorator

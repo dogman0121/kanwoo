@@ -8,9 +8,9 @@ export const settingApiConfig: ApiConfig = {
         }
     },
     "/settings/security/password": {
-        GET: {
+        PUT: {
             mode: "proxy",
-            url: "/auth/password"
+            url: "/auth/change-password"
         }
     },
 }

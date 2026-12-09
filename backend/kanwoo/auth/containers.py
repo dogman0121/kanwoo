@@ -1,6 +1,6 @@
 from dependency_injector import containers, providers
 
-from .services import AuthService, HashService, VerificationCodeService, JWTService, YandexOauthService
+from .services import AuthService, HashService, OTPService, JWTService, YandexOauthService
 from .repositories import AuthRepository
 
 class AuthContainer(containers.DeclarativeContainer):
@@ -32,7 +32,7 @@ class AuthContainer(containers.DeclarativeContainer):
 
     yandex_oauth_service = providers.Factory(
         YandexOauthService,
-        client_secret=config.YANDEX_OAUTH_SECRET_KEY,
+        client_secret=config.YANDEX_OAUTH_CLIENT_SECRET,
         oauth_login_url=config.YANDEX_OAUTH_LOGIN_URL,
         avatars_url=config.YANDEX_AVATARS_URL,
         avatars_size=config.YANDEX_AVATARS_SIZE
@@ -42,8 +42,8 @@ class AuthContainer(containers.DeclarativeContainer):
         HashService,
     )
 
-    verification_code_service = providers.Factory(
-        VerificationCodeService,
+    otp_service = providers.Factory(
+        OTPService,
         cache=cache
     )
 
@@ -52,9 +52,8 @@ class AuthContainer(containers.DeclarativeContainer):
         email_service=email_service,
         user_service=user_service,
         hash_service=hash_service,
-        verification_code_service=verification_code_service,
+        otp_service=otp_service,
         jwt_service=jwt_service,
-        frontend_url=config.FRONTEND_URL,
         yandex_oauth_service=yandex_oauth_service,
         db_transaction=db_transaction,
         user_repo=user_repo,

@@ -1,58 +1,34 @@
 import { ApiConfig } from "@/lib/api/api-config.type";
 
 export const authApiConfig: ApiConfig = {
-    "/auth/register": {
-        POST: {
-            mode: "proxy",
-            url: "/auth/register"
-        }
+    "/auth/register/confirm": {
+        POST: {mode: "proxy", url: "/auth/register/confirm"}
     },
     "/auth/register/code": {
-        GET: {
-            mode: "proxy",
-            url: "/auth/register/code"
-        }
+        GET: {mode: "proxy", url: "/auth/register/code"}
     },
     "/auth/login": {
-        POST: {
-            mode: "proxy",
-            url: "/auth/login"
-        }
+        POST: {mode: "proxy", url: "/auth/login"}
     },
-    "/auth/oauth/yandex": {
-        POST: {
-            mode: "proxy",
-            url: "/auth/login/oauth/yandex"
-        }
+    "/auth/login/oauth/yandex": {
+        POST: {mode: "proxy", url: "/auth/login/oauth/yandex"}
     },
-    "/auth/forgot": {
-        POST: {
-            mode: "proxy",
-            url: "/auth/forgot"
-        }
+    "/auth/reset-password/code": {
+        POST: {mode: "proxy", url: "/auth/reset-password/code"}
+    },
+    "/auth/reset-password/verify": {
+        POST: {mode: "proxy", url: "/auth/reset-password/verify"}
+    },
+    "/auth/reset-password/confirm": {
+        POST: {mode: "proxy", url: "/auth/reset-password/confirm"}
     },
     "/auth/logout": {
-        POST: {
-            mode: "proxy",
-            url: "/auth/logout"
-        }
-    },
-    "/auth/recovery": {
-        POST: {
-            mode: "proxy",
-            url: "/auth/recovery"
-        }
+        POST: {mode: "proxy", url: "/auth/logout"}
     },
     "/auth/refresh": {
-        POST: {
-            mode: "proxy",
-            url: "/auth/refresh"
-        }
+        POST: {mode: "proxy", url: "/auth/refresh"}
     },
-    "/auth/verify": {
-        POST: {
-            mode: "proxy",
-            url: "/auth/verify"
-        }
+    "/auth/change-password": {
+        PUT: {mode: "proxy", url: "/auth/change-password"}
     },
 }

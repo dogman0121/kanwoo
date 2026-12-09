@@ -1,21 +1,30 @@
-import { Alert, Avatar, Button, IconButton, List, ListItemAvatar, ListItemButton, ListItemText, Typography } from "@mui/material"
-import Header from "./ui/Header"
-import { useAppDispatch, useAppSelector } from "@/lib/state/hooks"
+"use client"
+
+import { Alert, Avatar, Button, IconButton, ListItemAvatar, ListItemButton, ListItemText, Stack, Typography } from "@mui/material"
+import Header from "../../components/ui/Header"
+import { useAppDispatch } from "@/lib/state/hooks"
 import ArrowBackRoundedIcon from "@mui/icons-material/ArrowBackRounded"
-import FormContainer from "./ui/FormContainer"
-import { chooseProfile, selectProfiles, setSection } from "@/features/auth/states/auth/slice"
-import { AuthSection } from "@/features/auth/types"
-import { Profile } from "@/types/profile"
+import FormContainer from "../../components/ui/FormContainer"
+import { chooseProfile } from "@/features/auth/states/auth/slice"
+import { setAuthProfile } from "../../states/auth-profile/auth-profile.slice"
+import { AuthProfile, Profile } from "@/types/profile"
 import { useState, useTransition } from "react"
+import PanelContainer from "../../components/PanelContainer"
 
 function ProfileItemButton({profile, onClick, disabled}: {profile: Profile, onClick: () => void, disabled: boolean}) {
     return (
         <ListItemButton
             onClick={onClick}
             disabled={disabled}
-            sx={{
-                borderRadius: 1,
-            }}
+            sx={[
+                {
+                    borderRadius: 1,
+                    backgroundColor: '#F9F9F9'
+                },
+                (theme) => theme.applyStyles("dark", {
+                    backgroundColor: '#373737'
+                })
+            ]}
         >
             <ListItemAvatar>
                 <Avatar src={profile.avatar}/>
@@ -28,68 +37,76 @@ function ProfileItemButton({profile, onClick, disabled}: {profile: Profile, onCl
 }
 
 export default function ProfileChoose({
-    onSuccess
+    profiles,
+    onSuccess,
+    onCreate,
+    onBack
 }: {
-    onSuccess?: () => void
+    profiles: AuthProfile[],
+    onSuccess?: () => void,
+    onCreate: () => void,
+    onBack: () => void
 }) {
     const dispatch  = useAppDispatch()
-
-    const profiles = useAppSelector(selectProfiles)
 
     const [isChoosing, startChoosing] = useTransition()
     const [chooseFailed, setChooseFailed] = useState(false)
 
-    const handleChooseProfile = (profileId: number) => {
+    const handleChooseProfile = (profile: AuthProfile) => {
         if (isChoosing) return
 
         setChooseFailed(false)
 
         startChoosing(async () => {
             try {
-                await dispatch(chooseProfile(profileId)).unwrap()
+                await dispatch(chooseProfile(profile.id)).unwrap()
             } catch {
                 setChooseFailed(true)
                 return
             }
 
-            location.reload()
+            dispatch(setAuthProfile(profile))
+            onSuccess?.()
         })
     }
 
     return (
-        <>
-            <Header 
-                label="Выбор профиля" 
+        <PanelContainer>
+            <Header
+                label="Выбор профиля"
                 startAdornment={
-                    <IconButton onClick={() => dispatch(setSection(AuthSection.LOGIN))}>
+                    <IconButton aria-label="Назад" disabled={isChoosing} onClick={onBack}>
                         <ArrowBackRoundedIcon />
                     </IconButton>
                 }
             />
             <FormContainer>
                 {chooseFailed && <Alert severity="error">Не удалось выбрать профиль. Попробуйте ещё раз.</Alert>}
-                <List>
+                <Stack
+                    spacing={2}
+                >
                     {profiles.map(profile => (
-                        <ProfileItemButton 
+                        <ProfileItemButton
                             key={`auth_profile_${profile.id}`}
                             profile={profile}
                             disabled={isChoosing}
-                            onClick={() => handleChooseProfile(profile.id)}
+                            onClick={() => handleChooseProfile(profile)}
                         />
                     ))}
-                </List>
+                </Stack>
             </FormContainer>
             <Button
                 variant="contained"
                 color="primary"
                 fullWidth
-                onClick={() => dispatch(setSection(AuthSection.CREATE_PROFILE))}
+                disabled={isChoosing}
+                onClick={onCreate}
                 sx={{
                     mt: 4
                 }}
             >
                 Создать
             </Button>
-        </>
+        </PanelContainer>
     )
 }

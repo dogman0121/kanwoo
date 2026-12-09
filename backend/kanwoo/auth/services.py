@@ -1,7 +1,7 @@
-from flask import render_template, current_app
+from flask import render_template
 from flask_jwt_extended import create_access_token, create_refresh_token, get_csrf_token
 from werkzeug.security import generate_password_hash, check_password_hash
-import random
+import secrets
 import jwt
 import time
 import requests
@@ -11,18 +11,19 @@ import hashlib
 
 from kanwoo.cache import CacheMixin
 from kanwoo.email import EmailService
-from kanwoo.user.exceptions import UserEmailAlreadyTakenException, UserNotFoundException
+from kanwoo.user.exceptions import UserNotFoundException
 from kanwoo.user.models import User
 from kanwoo.user.dto import UserCreateDTO
 from kanwoo.user.repositories import UserRepository
 from kanwoo.user.services import UserService
 from kanwoo.database import DBTransaction
 from kanwoo.entities import File
+from kanwoo.exceptions import ApiBadRequest
 
 from .exceptions import AuthEmailAlreadyTakenException, \
     AuthUserWithLoginNotExistException, AuthPasswordNotMatchException, \
     AuthUserWithEmailNotExistException, AuthJWTTokenInvalidException, AuthJWTTokenExpiredException, \
-    VerificationCodeExpiredException, AuthVerificationCodeExpiredException, AuthWrongVerificationCodeException, \
+    VerificationCodeExpiredException, AuthWrongVerificationCodeException, \
     AuthRecoveryTokenExpired
 from .dto import AuthRegisterDTO, AuthRecoveryDTO, AuthLoginDTO, AuthYandexOauthDTO, AuthYandexOauthUserDTO
 from .entity import OauthTypeEnum
@@ -49,13 +50,17 @@ class YandexOauthService:
             headers={"Authorization": f"Oauth {data.access_token}"}
         )
 
+        response.raise_for_status()
         json = response.json()
+        if not json.get("id"):
+            raise ApiBadRequest(error="invalid_oauth")
 
         return AuthYandexOauthUserDTO(
             login=json.get("login"),
             id=json.get("id"),
             is_avatar_empty=json.get("is_avatar_empty"),
-            default_avatar_id=json.get("default_avatar_id")
+            default_avatar_id=json.get("default_avatar_id"),
+            email=json.get("default_email")
         )
 
     def get_user_avatar(self, avatar_uid):
@@ -123,124 +128,95 @@ class HashService:
         return hashlib.sha256(data)
 
 
-class VerificationCodeService:
+class OTPService:
     CODE_EXPIRES_TIME = 300 # seconds
 
     def __init__(self, cache: CacheMixin):
         self.cache = cache
 
-    def _generate_code(self):
-        return str(random.randint(100000, 999999))
-    
-    def _get_email_verification_key(self, email):
-        return f"auth:verification:code:{email}"
+    def _get_key(self, recipient, purpose):
+        return f"auth:otp:{purpose}:{recipient}"
 
-    def _get_recovery_key(self, email):
-        return f"auth:recovery:code:{email}"
-
-    def get_email_verification_code(self, email):
-        code = self._generate_code()
-
-        self.cache.set(self._get_email_verification_key(email), str(code), self.CODE_EXPIRES_TIME)
-
+    def generate_code(self, recipient, purpose):
+        code = str(secrets.randbelow(900000) + 100000)
+        key = self._get_key(recipient, purpose)
+        
+        if not self.cache.acquire_lock(key, timeout=10, blocking=True):
+            raise ApiBadRequest(error="otp_busy")
+        try:
+            self.cache.set(key, code, self.CODE_EXPIRES_TIME)
+        finally:
+            self.cache.release_lock(key)
         return code
 
-    def get_recovery_code(self, email):
-        code = self._generate_code()
+    def check_code(self, recipient, code, purpose):
+        cached_code = self.cache.get(self._get_key(recipient, purpose))
+        if cached_code is None:
+            raise VerificationCodeExpiredException(error="code_expired")
+        return secrets.compare_digest(str(cached_code), str(code))
 
-        self.cache.set(self._get_recovery_key(email), code, self.CODE_EXPIRES_TIME)
-
-        return code
-
-    def check_email_verification_code(self, email, code):
-        code_from_cache = self.cache.get(self._get_email_verification_key(email))
-
-        if code_from_cache is None:
-            raise VerificationCodeExpiredException(f"Verification code for email {email} is expired.")
-        
-        return code_from_cache == str(code)
-
-    def check_recovery_code(self, email, code):
-        code_from_cache = self.cache.get(self._get_recovery_key(email))
-
-        if code_from_cache is None:
-            raise VerificationCodeExpiredException(f"Verification code for email {email} is expired.")
-        
-        return code_from_cache == str(code)
+    def consume_code(self, recipient, code, purpose):
+        key = self._get_key(recipient, purpose)
+        # Serialize verification and deletion so a code can succeed only once.
+        if not self.cache.acquire_lock(key, timeout=10, blocking=True):
+            raise ApiBadRequest(error="otp_busy")
+        try:
+            if not self.check_code(recipient, code, purpose):
+                raise AuthWrongVerificationCodeException(error="invalid_code", detail={"code": ["Invalid code"]})
+            self.cache.delete(key)
+        finally:
+            self.cache.release_lock(key)
 
 
 class AuthService:
-    
     def __init__(
-        self, 
-        user_service: UserService, 
+        self,
+        user_service: UserService,
         email_service: EmailService,
         jwt_service: JWTService,
         hash_service: HashService,
-        verification_code_service: VerificationCodeService,
+        otp_service: OTPService,
         yandex_oauth_service: YandexOauthService,
         user_repo: UserRepository,
         db_transaction: DBTransaction,
         auth_repo: AuthRepository,
-        frontend_url: str
     ):
-        self.db_transaction = db_transaction
         self.user_service = user_service
         self.email_service = email_service
         self.jwt_service = jwt_service
         self.hash_service = hash_service
-        self.verification_code_service = verification_code_service
-        self.frontend_url = frontend_url
+        self.otp_service = otp_service
         self.yandex_oauth_service = yandex_oauth_service
         self.user_repo = user_repo
+        self.db_transaction = db_transaction
         self.auth_repo = auth_repo
 
-    def register_user(self, register_dto: AuthRegisterDTO) -> User:
-        code = register_dto.code
+    def register_user(self, register_dto: AuthRegisterDTO) -> tuple[User, bool]:
         email = register_dto.email
-        password = register_dto.password
-
-        try: 
-            if not self.verification_code_service.check_email_verification_code(email, code):
-                raise AuthWrongVerificationCodeException(error="invalid_code", detail={"code": ["Invalid code"]})
+        
+        self.otp_service.consume_code(email, register_dto.code, purpose="register")
+        
+        with self.db_transaction:
+            user = self.user_repo.get_by_email(email)
+            if user is not None and user.password:
+                raise AuthEmailAlreadyTakenException(error="email_exists", detail={"email": ["User with email already exists"]})
             
-            password_hash = self.hash_service.generate_password_hash(password)
-
-            user_create_dto = UserCreateDTO(
-                email=email,
-                password_hash=password_hash
-            )
-
-            return self.user_service.system_create_user(user_create_dto)
-        except VerificationCodeExpiredException:
-            raise AuthVerificationCodeExpiredException(error="code_expired")
-        except UserEmailAlreadyTakenException:
-            raise AuthEmailAlreadyTakenException(error="email_exists", detail={"email": ["User with email already exists"]})
-
-    def login_user(self, login_dto: AuthLoginDTO):
-        email = login_dto.email
-        password = login_dto.password
-
-        try:
-            user = self.user_service.system_get_user_by_email(email)
-
-            if self.hash_service.check_password_hash(user.password, password):
-                return user
+            password_hash = self.hash_service.generate_password_hash(register_dto.password)
+            created = user is None
+            
+            if created:
+                user = self.user_service.system_create_user(UserCreateDTO(email=email, password_hash=password_hash))
+                self.db_transaction.flush()
             else:
-                raise AuthPasswordNotMatchException(error="invalid_credentials", detail={"password": ["Invalid credentials"]})
-        except UserNotFoundException:
-            raise AuthUserWithLoginNotExistException(error="invalid_credentials", detail={"password": ["Invalid credentials"]})
+                self.user_repo.update_user(user, {"password": password_hash})
+            return user, created
 
-
-    def system_send_email_verification_message(self, email) -> None:
-        try:
-            self.user_service.system_get_user_by_email(email)
-
+    def get_email_verification_message(self, email) -> None:
+        user = self.user_repo.get_by_email(email)
+        if user is not None and user.password:
             raise AuthEmailAlreadyTakenException(error="email_exists", detail={"email": ["User with email already exists"]})
-        except UserNotFoundException:
-            pass
-
-        code = self.verification_code_service.get_email_verification_code(email)
+        
+        code = self.otp_service.generate_code(email, purpose="register")
 
         self.email_service.send_email(
             "Подтверждение регистрации",
@@ -249,79 +225,85 @@ class AuthService:
             html=render_template("email/verify_email.html", code=code)
         )
 
-    def system_send_recovery_message(self, email: str) -> None:
-        try:
-            user = self.user_service.system_get_user_by_email(email)
+    def get_recovery_message(self, email: str) -> None:
+        user = self.user_repo.get_by_email(email)
+        if user is None:
+            raise AuthUserWithEmailNotExistException(error="email_not_found")
 
-            token = self.jwt_service.encode_jwt({"user_id": user.id, "exp": time.time() + 600})
+        code = self.otp_service.generate_code(email, purpose="reset_password")
 
-            self.email_service.send_email(
-                "Восстановление пароля",
-                recipients=[email],
-                text=render_template("email/recovery_password.txt", base_url=self.frontend_url, token=token),
-                html=render_template("email/recovery_password.html", base_url=self.frontend_url, token=token)
-            )
-        except UserNotFoundException:
-            raise AuthUserWithEmailNotExistException("User with this email does not exist.")
-    
-    
+        self.email_service.send_email(
+            "Восстановление пароля",
+            recipients=[email],
+            text=render_template("email/recovery_password.txt", code=code),
+            html=render_template("email/recovery_password.html", code=code)
+        )
+
+    def get_reset_password_token(self, email, code):
+        user = self.user_repo.get_by_email(email)
+        if user is None:
+            raise AuthUserWithEmailNotExistException(error="email_not_found")
+        
+        self.otp_service.consume_code(email, code, purpose="reset_password")
+        return self.jwt_service.encode_jwt({
+            "user_id": user.id, "purpose": "reset_password", "exp": int(time.time()) + 600,
+        })
+
     def system_recovery_password(self, recovery_dto: AuthRecoveryDTO) -> None:
         try:
-            token = recovery_dto.token
-            new_password = recovery_dto.new_password
-
-            data = self.jwt_service.decode_jwt(token)
-
-            user_id = data.get("user_id")
-            
-            user = self.user_service.system_get_user_by_id(user_id)
-
-            new_password_hash = self.hash_service.generate_password_hash(new_password)
-
-            self.user_service.system_update_user(user, {"password": new_password_hash})
+            data = self.jwt_service.decode_jwt(recovery_dto.token)
         except AuthJWTTokenExpiredException:
             raise AuthRecoveryTokenExpired(error="token_expired")
+        except AuthJWTTokenInvalidException:
+            raise ApiBadRequest(error="invalid_token")
         
+        
+        if data.get("purpose") != "reset_password" or not data.get("user_id") or not data.get("exp"):
+            raise ApiBadRequest(error="invalid_token")
+        
+        try:
+            user = self.user_service.get_user_by_id(data["user_id"])
+        except UserNotFoundException:
+            raise ApiBadRequest(error="invalid_token")
+        with self.db_transaction:
+            password_hash = self.hash_service.generate_password_hash(recovery_dto.new_password)
+            self.user_repo.update_user(user, {"password": password_hash})
+
+    def login_user(self, login_dto: AuthLoginDTO):
+        try:
+            user = self.user_service.system_get_user_by_email(login_dto.email)
+        except UserNotFoundException:
+            raise AuthUserWithLoginNotExistException(error="invalid_credentials", detail={"password": ["Invalid credentials"]})
+        if not user.password or not self.hash_service.check_password_hash(user.password, login_dto.password):
+            raise AuthPasswordNotMatchException(error="invalid_credentials", detail={"password": ["Invalid credentials"]})
+        return user
+
     def process_yandex_oauth(self, data: AuthYandexOauthDTO) -> tuple[User, bool, AuthYandexOauthUserDTO]:
-        
         yandex_user_data = self.yandex_oauth_service.get_user_info(data)
         yandex_user_id = yandex_user_data.id
-
         user = self.auth_repo.get_user_by_oauth(yandex_user_id, OauthTypeEnum.YANDEX)
         created = False
-
         if user is None:
             with self.db_transaction:
-                user = User(
-                    email=None,
-                    password=None
-                )
-
-                user = self.user_repo.create_user(user)
-
-                self.db_transaction.flush()
-
-                created = True
-
-                oauth = Oauth(
-                    user_id = user.id,
+                email = yandex_user_data.email
+                user = self.user_repo.get_by_email(email) if email else None
+                if user is None:
+                    user = self.user_repo.create_user(User(email=email, password=None))
+                    self.db_transaction.flush()
+                    created = True
+                elif self.auth_repo.get_oauth_for_user(user.id, OauthTypeEnum.YANDEX) is not None:
+                    raise ApiBadRequest(error="oauth_already_linked")
+                self.auth_repo.add_oauth(Oauth(
+                    user_id=user.id,
                     oauth_user_id=yandex_user_id,
-                    oauth_type_id=OauthTypeEnum.YANDEX.value
-                )
-                self.auth_repo.add_oauth(oauth)
-
+                    oauth_type_id=OauthTypeEnum.YANDEX.value,
+                ))
         return user, created, yandex_user_data
-    
-    def user_change_password(self, user, old_password, new_password):
-        
-        if not self.hash_service.check_password_hash(user.password, old_password):
-            raise AuthPasswordNotMatchException(error="wrong_password")
-        
-        with self.db_transaction:
-            self.user_repo.update_user(
-                user, {
-                    "password": self.hash_service.generate_password_hash(new_password)
-                }
-            )
 
-        
+    def change_password(self, user, old_password, new_password):
+        if not user.password or not self.hash_service.check_password_hash(user.password, old_password):
+            raise AuthPasswordNotMatchException(error="wrong_password")
+        with self.db_transaction:
+            self.user_repo.update_user(user, {
+                "password": self.hash_service.generate_password_hash(new_password),
+            })

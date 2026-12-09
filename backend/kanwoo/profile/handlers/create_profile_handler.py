@@ -21,7 +21,7 @@ def create_profile_handler(
         "avatar": request.files.get("avatar"),
     })
     dto = CreateProfileDTO(
-        slug=data["slug"],
+        slug=data["slug"] or data["name"],
         name=data["name"],
         about=data.get("about"),
         avatar=data.get("avatar"),

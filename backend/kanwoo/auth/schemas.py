@@ -1,16 +1,13 @@
 from marshmallow import Schema, fields, ValidationError, validate
-import re
-
-def validate_login(login):
-    if re.fullmatch(r"^[a-z0-9_]+$", login) is None:
-        raise ValidationError("Invalid login")
+from kanwoo.profile.schemas import validate_profile_name
 
 def validate_password(password):
-    pass
+    if not 8 <= len(password) <= 64:
+        raise ValidationError("Password must contain 8 to 64 characters")
 
 class AuthRegisterSchema(Schema):
     code = fields.Integer(required=True)
-    login = fields.String(required=True, validate=validate.And(validate.Length(max=32), validate_login))
+    name = fields.String(required=True, validate=validate_profile_name)
     email = fields.Email(required=True)
     password = fields.String(required=True, validate=validate.Length(min=8, max=64))
 
@@ -30,11 +27,15 @@ class AuthRecoverySchema(Schema):
 
 
 class AuthYandexOauthSchema(Schema):
-    access_token = fields.String()
-    expires_in = fields.String()
-    extra_data = fields.Raw()
-    token_type = fields.String()
+    access_token = fields.String(required=True)
+    expires_in = fields.String(load_default="")
+    extra_data = fields.Raw(load_default=None)
+    token_type = fields.String(load_default="bearer")
 
 class AuthChangePasswordSchema(Schema):
-    old_password = fields.String()
-    new_password = fields.String()
+    old_password = fields.String(required=True)
+    new_password = fields.String(required=True, validate=validate_password)
+
+class AuthResetPasswordVerifySchema(Schema):
+    email = fields.Email(required=True)
+    code = fields.Integer(required=True, validate=validate.Range(min=100000, max=999999))

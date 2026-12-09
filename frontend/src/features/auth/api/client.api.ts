@@ -20,7 +20,7 @@ export const authClientApi = {
     },
 
     loginWithYandex: async (data: YandexOauthCredentials) => {
-        const response = await clientFetch.post<AuthProfile[], {created: boolean}>("/auth/oauth/yandex", {
+        const response = await clientFetch.post<AuthProfile[], {created: boolean}>("/auth/login/oauth/yandex", {
             body: JSON.stringify({
                 access_token: data.accessToken,
                 expires_in: data.expiresIn,
@@ -31,35 +31,31 @@ export const authClientApi = {
 
         return response
     },
-    
-    register: async (code: number, login: string, email: string, password: string) => {
-        const response = await clientFetch.post<AuthProfile>("/auth/register", {
-            body: JSON.stringify({code, login, email, password})
+
+    register: async (code: number, name: string, email: string, password: string) => {
+        const response = await clientFetch.post<AuthProfile[], {created: boolean}>("/auth/register/confirm", {
+            body: JSON.stringify({code, name, email, password})
         }, {csrf: false, use_json: true})
 
         return response;
     },
 
-    forgot: async (email: string) => {
-        const response = await clientFetch.post<{success: boolean}>("/auth/forgot", {
+    requestResetPasswordCode: async (email: string) => {
+        return clientFetch.post<{success: boolean}>("/auth/reset-password/code", {
             body: JSON.stringify({email})
         }, {csrf: false, use_json: true})
-
-        return response;
     },
 
-    recovery: async (token: string, password: string) => {
-        return clientFetch.post<{success: boolean}>("/auth/recovery", {
+    verifyResetPasswordCode: async (email: string, code: number) => {
+        return clientFetch.post<{token: string}>("/auth/reset-password/verify", {
+            body: JSON.stringify({email, code})
+        }, {csrf: false, use_json: true})
+    },
+
+    resetPassword: async (token: string, password: string) => {
+        return clientFetch.post<{success: boolean}>("/auth/reset-password/confirm", {
             body: JSON.stringify({token, password})
         }, {csrf: false, use_json: true})
-    },
-
-    verify: async (token: string) => {
-        const response = await clientFetch.post("/auth/verify", {
-            body: JSON.stringify({token})
-        }, {csrf: false, use_json: true})
-
-        return response;
     },
 
     getProfiles: async () => {
@@ -69,11 +65,10 @@ export const authClientApi = {
     },
 
 
-    createProfile: async (name: string, slug: string) => {
+    createProfile: async (name: string) => {
         const createForm = new FormData()
 
         createForm.append("name", name)
-        createForm.append("slug", slug)
 
         return clientFetch.post<AuthProfile>("/profiles", {
             method: "POST",
@@ -90,6 +85,6 @@ export const authClientApi = {
     },
 
     getRegisterCode: async (email: string) => {
-        return clientFetch.get(`/auth/register/code?email=${email}`)
+        return clientFetch.get(`/auth/register/code?email=${encodeURIComponent(email)}`)
     }
 }

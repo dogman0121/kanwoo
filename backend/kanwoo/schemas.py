@@ -75,3 +75,11 @@ class PrivacySchema(RefAttrSchema):
 class LanguageSchema(RefAttrSchema):
     id = fields.Integer()
     name = fields.String()
+
+class ErrorSchema(Schema):
+    code = fields.String()
+    detail = fields.Dict(
+        keys=fields.String(),
+        values=fields.Raw(),
+        allow_none=True,
+    )

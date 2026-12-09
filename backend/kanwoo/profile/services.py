@@ -1,4 +1,5 @@
 from pytils.translit import slugify
+from sqlalchemy.exc import IntegrityError
 
 from kanwoo.image import ImageServiceFactory
 from kanwoo.models import FileModel
@@ -56,57 +57,71 @@ class ProfileAvatarService:
         self.profile_repo.delete_avatar(profile)
 
 
-class ProfileAuthService:
+class ProfileCRUDService:
 
     def __init__(
             self, 
             profile_repo: ProfileRepository, 
-            profile_auth_policy: ProfileAuthPolicy,
             db_transaction: DBTransaction,
             profile_avatar_service: ProfileAvatarService
         ):
         self.profile_repo = profile_repo
-        self.profile_auth_policy = profile_auth_policy
         self.db_transaction = db_transaction
         self.profile_avatar_service = profile_avatar_service
 
     def _get_slug(self, name: str):
-        slug = slugify(name)
+        base_slug = slugify(name.strip()) or "profile"
+        slug = base_slug
+        while self.profile_repo.system_get_profile_by_slug(slug) is not None:
+            slug = f"{base_slug}-{UUIDGenerator.generate_uuid_v4()[:4]}"
+        return slug
 
-        # check if slug has been taken
-        try:
-            i = 1
-            while self.system_get_profile_by_slug(slug):
-                slug = slugify(name) + str(i)
-                i+=1
-        except ProfileNotFoundException:
-            return slug
-
-    def _create_profile(self, profile_dto: CreateProfileDTO):
+    def create(self, profile_dto: CreateProfileDTO):
         with self.db_transaction:
-            profile = Profile(
-                name=profile_dto.name,
-                slug=self._get_slug(profile_dto.slug),
-                about=profile_dto.about,
-                creator_id=profile_dto.creator_id,
-                owner_id=profile_dto.owner_id,
-            )
+            while True:
+                profile = Profile(
+                    name=profile_dto.name,
+                    slug=self._get_slug(profile_dto.slug or profile_dto.name),
+                    about=profile_dto.about,
+                    creator_id=profile_dto.creator_id,
+                    owner_id=profile_dto.owner_id,
+                )
+                try:
+                    # Preserve the account if another request takes the slug.
+                    with self.profile_repo.db_session.begin_nested():
+                        self.profile_repo.create_profile(profile)
+                        self.db_transaction.flush()
+                    break
+                except IntegrityError:
+                    if self.profile_repo.system_get_profile_by_slug(profile.slug) is None:
+                        raise
 
             if profile_dto.avatar:
                 self.profile_avatar_service.update_profile_avatar(profile, profile_dto.avatar)
 
-            self.profile_repo.create_profile(profile)
-
             return profile
-    
-    def user_create_profile(self, user, data: CreateProfileDTO): 
+
+
+class ProfileAuthService:
+
+    def __init__(
+            self,
+            profile_repo: ProfileRepository,
+            profile_auth_policy: ProfileAuthPolicy,
+            profile_crud_service: ProfileCRUDService,
+        ):
+        self.profile_repo = profile_repo
+        self.profile_auth_policy = profile_auth_policy
+        self.profile_crud_service = profile_crud_service
+
+    def user_create_profile(self, user, data: CreateProfileDTO):
         if user.id != data.owner_id:
             raise ValueError("User must be creator")
         
-        return self._create_profile(data)
+        return self.profile_crud_service.create(data)
     
     def system_create_profile(self, data: CreateProfileDTO):
-        return self._create_profile(data)
+        return self.profile_crud_service.create(data)
     
     def system_get_profile_by_id(self, profile_id):
         profile = self.profile_repo.system_get_profile_by_id(profile_id)
@@ -131,6 +146,7 @@ class ProfileAuthService:
 
     def select_profile(self, user, profile_id):
         profile = self.profile_repo.user_get_profile_by_id(profile_id)
+        
         if profile is None:
             raise ProfileNotFoundException()
         if not self.profile_auth_policy.can_use(user, profile):

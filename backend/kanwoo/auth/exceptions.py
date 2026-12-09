@@ -18,10 +18,10 @@ class AuthJWTTokenExpiredException(Exception):
 class AuthJWTTokenInvalidException(Exception):
     pass
 
-class AuthUserWithEmailNotExistException(Exception):
+class AuthUserWithEmailNotExistException(ApiBadRequest):
     pass
 
-class AuthVerificationCodeExpiredException(Exception):
+class AuthVerificationCodeExpiredException(ApiBadRequest):
     pass
 
 class AuthWrongVerificationCodeException(ApiBadRequest):

@@ -2,8 +2,8 @@
 
 import { useCallback, useEffect, useRef, useState } from "react"
 
-export default function useTimer(time: number) {
-    const [timeRemaining, setTimeRemaining] = useState(time)
+export default function useTimer(timeSeconds: number) {
+    const [timeRemaining, setTimeRemaining] = useState(timeSeconds)
     
     const timerIdRef = useRef<NodeJS.Timeout | undefined>(undefined)
 
@@ -14,10 +14,10 @@ export default function useTimer(time: number) {
         }
     }, [])
 
-    const restartTimer = useCallback((newTime: number) => {
+    const restartTimer = useCallback((timeSeconds: number) => {
         clearTimer()
 
-        setTimeRemaining(newTime)
+        setTimeRemaining(timeSeconds)
 
         timerIdRef.current = setInterval(() => {
             setTimeRemaining((prev) => {
@@ -32,10 +32,10 @@ export default function useTimer(time: number) {
     }, [clearTimer])
  
     useEffect(() => {
-        restartTimer(time);
+        restartTimer(timeSeconds);
 
         return clearTimer;
-    }, [clearTimer, restartTimer, time])
+    }, [clearTimer, restartTimer, timeSeconds])
 
 
     return [timeRemaining, restartTimer] as const

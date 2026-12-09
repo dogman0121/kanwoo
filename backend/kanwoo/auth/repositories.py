@@ -23,3 +23,7 @@ class AuthRepository(BaseRepository):
         self.create(oauth)
 
         return oauth
+    def get_oauth_for_user(self, user_id, oauth_type: OauthTypeEnum):
+        return self.db_session.execute(
+            select(Oauth).filter_by(user_id=user_id, oauth_type_id=oauth_type.value)
+        ).scalars().first()

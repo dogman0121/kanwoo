@@ -1,4 +1,5 @@
 from flask import jsonify, current_app
+from kanwoo.schemas import ErrorSchema
 
 def respond(
     data=None, 
@@ -18,10 +19,10 @@ def respond(
     response_dict = {}
 
     if error:
-        response_dict["error"] = {
+        response_dict["error"] = ErrorSchema().dump({
             "code": error,
             "detail": detail,
-        }
+        })
     else:
         response_dict["data"] = data
         response_dict["context"] = context

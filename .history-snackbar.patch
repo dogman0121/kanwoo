@@ -1,0 +1,261 @@
+diff --git a/frontend/src/features/progress/states/auth-profile-history-page/slice.ts b/frontend/src/features/progress/states/auth-profile-history-page/slice.ts
+index 25b5fdc..0fe2a94 100644
+--- a/frontend/src/features/progress/states/auth-profile-history-page/slice.ts
++++ b/frontend/src/features/progress/states/auth-profile-history-page/slice.ts
+@@ -1,6 +1,7 @@
+ import { ReadingProgress, ReadingProgressContext } from "@/types/reading-progress"
+ import { createAsyncThunk, createEntityAdapter, createSelector, createSlice, PayloadAction } from "@reduxjs/toolkit"
+ import { progressClientAPI } from "../../api/client.api"
++import { openSnackbar } from "@/features/global/states/app/slice"
+ 
+ type Progress = { progress: ReadingProgress, progressContext: ReadingProgressContext }
+ 
+@@ -16,14 +17,22 @@ const initialState = progressesAdapter.getInitialState({
+     loadRequestID: undefined as string | undefined,
+     deleteRequestID: undefined as string | undefined,
+     loadError: false,
+-    deleteError: false,
+     ui: { allSelected: false }
+ })
+ type RootState = { authProfileHistoryPage: typeof initialState }
+ 
+ export const loadHistory = createAsyncThunk(
+     "history_page/loadHistory",
+-    async (cursor?: Record<string, unknown>) => progressClientAPI.getHistory(cursor),
++    async (cursor: Record<string, unknown> | undefined, { dispatch, getState, requestId, signal }) => {
++        try {
++            return await progressClientAPI.getHistory(cursor)
++        } catch (error) {
++            if (!signal.aborted && (getState() as RootState).authProfileHistoryPage.loadRequestID === requestId) {
++                dispatch(openSnackbar({ type: "error", message: "Не удалось загрузить историю. Попробуйте ещё раз." }))
++            }
++            throw error
++        }
++    },
+     {
+         condition: (_cursor, { getState }) => {
+             const state = (getState() as RootState).authProfileHistoryPage
+@@ -34,12 +43,19 @@ export const loadHistory = createAsyncThunk(
+ 
+ export const deleteHistory = createAsyncThunk(
+     "history_page/deleteHistory",
+-    async (_: void, { getState }) => {
++    async (_: void, { dispatch, getState, requestId, signal }) => {
+         const state = (getState() as RootState).authProfileHistoryPage
+         const mode = state.ui.allSelected ? "all" : "selected"
+         const ids = mode === "all" ? [] : Object.keys(state.selectedProgresses).map(Number)
+-        await progressClientAPI.deleteHistory(mode, ids)
+-        return { mode, ids }
++        try {
++            await progressClientAPI.deleteHistory(mode, ids)
++            return { mode, ids }
++        } catch (error) {
++            if (!signal.aborted && (getState() as RootState).authProfileHistoryPage.deleteRequestID === requestId) {
++                dispatch(openSnackbar({ type: "error", message: "Не удалось удалить историю. Попробуйте ещё раз." }))
++            }
++            throw error
++        }
+     },
+     { condition: (_, { getState }) => !selectDeleteDisabled(getState() as RootState) }
+ )
+@@ -97,7 +113,6 @@ const historyPageSlice = createSlice({
+         })
+         .addCase(deleteHistory.pending, (state, action) => {
+             state.deleting = true
+-            state.deleteError = false
+             state.deleteRequestID = action.meta.requestId
+         })
+         .addCase(deleteHistory.fulfilled, (state, action) => {
+@@ -126,7 +141,6 @@ const historyPageSlice = createSlice({
+             if (state.deleteRequestID !== action.meta.requestId) return
+             state.deleting = false
+             state.deleteRequestID = undefined
+-            state.deleteError = true
+         })
+ })
+ 
+@@ -146,7 +160,6 @@ export const selectCursor = (state: RootState) => state.authProfileHistoryPage.c
+ export const selectHistoryLoading = (state: RootState) => state.authProfileHistoryPage.loading
+ export const selectHistoryDeleting = (state: RootState) => state.authProfileHistoryPage.deleting
+ export const selectHistoryLoadError = (state: RootState) => state.authProfileHistoryPage.loadError
+-export const selectHistoryDeleteError = (state: RootState) => state.authProfileHistoryPage.deleteError
+ export const selectDeleteDisabled = (state: RootState) => {
+     const history = state.authProfileHistoryPage
+     return history.loading || history.deleting || !history.ids.length ||
+diff --git a/frontend/src/features/history/components/HistoryList.tsx b/frontend/src/features/history/components/HistoryList.tsx
+index 5e84441..4c07367 100644
+--- a/frontend/src/features/history/components/HistoryList.tsx
++++ b/frontend/src/features/history/components/HistoryList.tsx
+@@ -3,7 +3,7 @@
+ import DateList from "@/components/date-list/DateList"
+ import { initializeHistoryPage, loadHistory, selectCursor, selectHasMore, selectDates, selectHistoryLoadError, selectHistoryLoading, selectProgressesIDs } from "@/features/progress/states/auth-profile-history-page/slice"
+ import { useAppDispatch, useAppSelector } from "@/lib/state/hooks"
+-import { Alert, Box, Button, CircularProgress, Typography } from "@mui/material"
++import { Box, Button, CircularProgress, Typography } from "@mui/material"
+ import InfiniteScroll from "react-infinite-scroll-component"
+ import { useEffect } from "react"
+ import HistoryDateGroup from "./HistoryDateGroup"
+@@ -41,9 +41,9 @@ export default function HistoryList() {
+                 </DateList>
+             </InfiniteScroll>
+             {loading && !ids.length && loader}
+-            {failed && <Alert severity="error" action={<Button onClick={() => dispatch(loadHistory(cursor))}>Повторить</Button>}>
+-                Не удалось загрузить историю.
+-            </Alert>}
++            {failed && <Box sx={{ display: "flex", justifyContent: "center", py: 2 }}>
++                <Button onClick={() => dispatch(loadHistory(cursor))}>Повторить загрузку</Button>
++            </Box>}
+             {!loading && !failed && !hasMore && !ids.length &&
+                 <Typography color="textSecondary" sx={{ textAlign: "center", py: 4 }}>У вас нет истории чтения.</Typography>}
+         </>
+diff --git a/frontend/src/features/history/components/HistoryOptions.tsx b/frontend/src/features/history/components/HistoryOptions.tsx
+index 04b3690..0a3adda 100644
+--- a/frontend/src/features/history/components/HistoryOptions.tsx
++++ b/frontend/src/features/history/components/HistoryOptions.tsx
+@@ -1,15 +1,14 @@
+ "use client"
+ 
+-import { deleteHistory, selectDeleteDisabled, selectHistoryDeleteError, selectHistoryDeleting, selectIsAllSelected, selectProgressesIDs, setAllSelected } from "@/features/progress/states/auth-profile-history-page/slice"
++import { deleteHistory, selectDeleteDisabled, selectHistoryDeleting, selectIsAllSelected, selectProgressesIDs, setAllSelected } from "@/features/progress/states/auth-profile-history-page/slice"
+ import { useAppDispatch, useAppSelector } from "@/lib/state/hooks"
+-import { Alert, Box, Button, Checkbox, FormControlLabel, Typography } from "@mui/material"
++import { Box, Button, Checkbox, FormControlLabel, Typography } from "@mui/material"
+ 
+ export default function HistoryOptions() {
+     const dispatch = useAppDispatch()
+     const allSelected = useAppSelector(selectIsAllSelected)
+     const deleteDisabled = useAppSelector(selectDeleteDisabled)
+     const deleting = useAppSelector(selectHistoryDeleting)
+-    const failed = useAppSelector(selectHistoryDeleteError)
+     const ids = useAppSelector(selectProgressesIDs)
+ 
+     return (
+@@ -27,7 +26,6 @@ export default function HistoryOptions() {
+             {allSelected && <Typography color="textSecondary" sx={{ mt: 1, textAlign: "right" }}>
+                 Выбрана вся история, включая ещё не загруженные записи.
+             </Typography>}
+-            {failed && <Alert severity="error" sx={{ mt: 2 }}>Не удалось удалить историю. Попробуйте ещё раз.</Alert>}
+         </Box>
+     )
+ }
+diff --git a/frontend/src/__tests__/history.test.tsx b/frontend/src/__tests__/history.test.tsx
+index 2116ca3..7dc8b49 100644
+--- a/frontend/src/__tests__/history.test.tsx
++++ b/frontend/src/__tests__/history.test.tsx
+@@ -1,6 +1,6 @@
+ import "@testing-library/jest-dom"
+ import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react"
+-import { configureStore } from "@reduxjs/toolkit"
++import { combineReducers, configureStore } from "@reduxjs/toolkit"
+ import { Provider } from "react-redux"
+ import { progressClientAPI } from "@/features/progress/api/client.api"
+ import reducer, { deleteHistory, initializeHistoryPage, loadHistory, selectDateHistory, selectDates, selectIsProgressSelected, setAllSelected, setProgressSelected } from "@/features/progress/states/auth-profile-history-page/slice"
+@@ -8,11 +8,20 @@ import HistoryList from "@/features/history/components/HistoryList"
+ import HistoryOptions from "@/features/history/components/HistoryOptions"
+ import { ReadingProgressContext } from "@/types/reading-progress"
+ import { formatDate } from "@/components/date-list/format-date"
++import UI from "@/app/_components/UI"
++import appReducer, { closeSnackbar, selectSnackbarContext, selectSnackbarOpen } from "@/features/global/states/app/slice"
+ 
+ jest.mock("@/features/progress/api/client.api", () => ({ progressClientAPI: {
+     getHistory: jest.fn(), deleteHistory: jest.fn()
+ } }))
+ 
++jest.mock("@/components/ReportDialog", () => ({ __esModule: true, default: () => null }))
++jest.mock("@/components/Share", () => ({ __esModule: true, default: () => null }))
++jest.mock("@/features/auth/components/AuthModal", () => ({ __esModule: true, default: () => null }))
++jest.mock("@/features/collection/components/CreateDialog", () => ({ __esModule: true, default: () => null }))
++jest.mock("@/features/collection/components/MangaAddRemoveDialog", () => ({ __esModule: true, default: () => null }))
++jest.mock("@/features/search/components/SearchModal", () => ({ __esModule: true, default: () => null }))
++
+ function page(ids = [1, 2], hasMore = false) {
+     return {
+         data: ids.map(id => ({ id, page: 1, procent: 50, status: "reading" as const,
+@@ -24,7 +33,10 @@ function page(ids = [1, 2], hasMore = false) {
+     }
+ }
+ 
+-const createStore = () => configureStore({ reducer: { authProfileHistoryPage: reducer } })
++const createStore = () => configureStore({ reducer: {
++    authProfileHistoryPage: reducer,
++    global: combineReducers({ app: appReducer })
++} })
+ 
+ beforeEach(() => {
+     jest.resetAllMocks()
+@@ -74,7 +86,9 @@ test("failed deletion preserves history and selection for retry", async () => {
+     store.dispatch(setAllSelected(true))
+     jest.mocked(progressClientAPI.deleteHistory).mockRejectedValueOnce(new Error("network"))
+     await store.dispatch(deleteHistory())
+-    expect(store.getState().authProfileHistoryPage).toMatchObject({ ids: [1, 2], deleteError: true, ui: { allSelected: true } })
++    expect(store.getState().authProfileHistoryPage).toMatchObject({ ids: [1, 2], deleting: false, ui: { allSelected: true } })
++    expect(selectSnackbarOpen(store.getState())).toBe(true)
++    expect(selectSnackbarContext(store.getState())).toEqual({ type: "error", message: "Не удалось удалить историю. Попробуйте ещё раз." })
+     await store.dispatch(deleteHistory())
+     expect(store.getState().authProfileHistoryPage.ids).toEqual([])
+ })
+@@ -94,9 +108,38 @@ test("ignores stale requests after page initialization and deduplicates overlapp
+     expect(selectDateHistory(store.getState(), "2026-12-01").map(entry => entry.progress.id)).toEqual([1, 2])
+ })
+ 
++test.each(["load", "delete"])("does not show a snackbar for a stale %s error after leaving history", async operation => {
++    const store = createStore()
++    if (operation === "delete") {
++        await store.dispatch(loadHistory())
++        store.dispatch(setAllSelected(true))
++    }
++    let reject!: (reason: Error) => void
++    const response = new Promise<never>((_resolve, fail) => { reject = fail })
++    if (operation === "load") jest.mocked(progressClientAPI.getHistory).mockReturnValueOnce(response)
++    else jest.mocked(progressClientAPI.deleteHistory).mockReturnValueOnce(response)
++    const request = operation === "load" ? store.dispatch(loadHistory()) : store.dispatch(deleteHistory())
++    store.dispatch(initializeHistoryPage())
++    reject(new Error("network"))
++    await request
++    expect(selectSnackbarOpen(store.getState())).toBe(false)
++})
++
++test("a failed retry reopens the global snackbar after it was dismissed", async () => {
++    const store = createStore()
++    jest.mocked(progressClientAPI.getHistory).mockRejectedValue(new Error("network"))
++    await store.dispatch(loadHistory())
++    expect(selectSnackbarContext(store.getState()).type).toBe("error")
++    store.dispatch(closeSnackbar())
++    expect(selectSnackbarOpen(store.getState())).toBe(false)
++    await store.dispatch(loadHistory())
++    expect(selectSnackbarOpen(store.getState())).toBe(true)
++    expect(store.getState().authProfileHistoryPage).toMatchObject({ loading: false, loadError: true, ids: [] })
++})
++
+ function renderHistory() {
+     const store = createStore()
+-    render(<Provider store={store}><HistoryOptions /><HistoryList /></Provider>)
++    render(<Provider store={store}><UI /><HistoryOptions /><HistoryList /></Provider>)
+     return store
+ }
+ 
+@@ -174,7 +217,9 @@ test("delete button reports failure, disables repeated actions while pending and
+     expect(screen.getByRole("button", { name: "Удаление…" })).toBeDisabled()
+     screen.getAllByRole("checkbox").forEach(checkbox => expect(checkbox).toBeDisabled())
+     await act(async () => reject(new Error("network")))
+-    expect(await screen.findByRole("alert")).toHaveTextContent("Не удалось удалить историю")
++    const message = await screen.findByText("Не удалось удалить историю. Попробуйте ещё раз.")
++    expect(message.closest(".MuiSnackbar-root")).not.toBeNull()
++    expect(screen.queryByRole("alert")).toBeNull()
+     fireEvent.click(screen.getByRole("button", { name: "Удалить" }))
+     expect(await screen.findByText("У вас нет истории чтения.")).toBeInTheDocument()
+     expect(progressClientAPI.deleteHistory).toHaveBeenCalledTimes(2)
+@@ -183,9 +228,11 @@ test("delete button reports failure, disables repeated actions while pending and
+ test("retries failed loading without displaying an empty history", async () => {
+     jest.mocked(progressClientAPI.getHistory).mockRejectedValueOnce(new Error("network"))
+     renderHistory()
+-    expect(await screen.findByRole("alert")).toHaveTextContent("Не удалось загрузить историю")
++    const message = await screen.findByText("Не удалось загрузить историю. Попробуйте ещё раз.")
++    expect(message.closest(".MuiSnackbar-root")).not.toBeNull()
++    expect(screen.queryByRole("alert")).toBeNull()
+     expect(screen.queryByText("У вас нет истории чтения.")).toBeNull()
+-    fireEvent.click(screen.getByRole("button", { name: "Повторить" }))
++    fireEvent.click(screen.getByRole("button", { name: "Повторить загрузку" }))
+     expect(await screen.findByRole("link", { name: /Манга 1/ })).toBeInTheDocument()
+ })
+ 

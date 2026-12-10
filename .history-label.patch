@@ -1,0 +1,29 @@
+diff --git a/frontend/src/components/date-list/DateListGroup.tsx b/frontend/src/components/date-list/DateListGroup.tsx
+index dd4fc9f..e87d333 100644
+--- a/frontend/src/components/date-list/DateListGroup.tsx
++++ b/frontend/src/components/date-list/DateListGroup.tsx
+@@ -14,8 +14,9 @@ export default function DateListGroup({ date, children }: { date: string, childr
+             <AccordionSummary id={`${id}-heading`} aria-controls={`${id}-content`}
+                 expandIcon={<ExpandMoreRoundedIcon />}
+                 sx={{
+-                    p: 0, minHeight: 32,
+-                    "& .MuiAccordionSummary-content": { my: 0 },
++                    p: 0, minHeight: 32, width: "fit-content", flexDirection: "row-reverse", gap: 1,
++                    "& .MuiAccordionSummary-content": { my: 0, flexGrow: 0 },
++                    "&:hover:not(.Mui-disabled)": { bgcolor: "transparent" },
+                     "&.Mui-focusVisible": { bgcolor: "action.focus", borderRadius: 1 }
+                 }}>
+                 <Typography component="span" sx={{ fontSize: 16, fontWeight: 400 }}>
+diff --git a/frontend/src/components/date-list/DateListItem.tsx b/frontend/src/components/date-list/DateListItem.tsx
+index 7e50dfc..0b679e6 100644
+--- a/frontend/src/components/date-list/DateListItem.tsx
++++ b/frontend/src/components/date-list/DateListItem.tsx
+@@ -15,7 +15,7 @@ export default function DateListItem({ href, children, startAdornment, endAdornm
+             <ButtonBase component={Link} href={href} sx={{
+                 flex: 1, minWidth: 0, justifyContent: "flex-start", textAlign: "left",
+                 gap: { xs: 2, sm: 4 }, p: { xs: 2, sm: 3 },
+-                "&:hover, &.Mui-focusVisible": { bgcolor: "action.hover" }
++                "&.Mui-focusVisible": { bgcolor: "action.focus" }
+             }}>
+                 {startAdornment}
+                 <Box sx={{ minWidth: 0 }}>{children}</Box>

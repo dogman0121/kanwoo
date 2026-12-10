@@ -1,0 +1,40 @@
+diff --git a/frontend/src/components/date-list/DateList.tsx b/frontend/src/components/date-list/DateList.tsx
+index 0f8961f..e5e1c2c 100644
+--- a/frontend/src/components/date-list/DateList.tsx
++++ b/frontend/src/components/date-list/DateList.tsx
+@@ -2,5 +2,5 @@ import { Stack } from "@mui/material"
+ import { ReactNode } from "react"
+ 
+ export default function DateList({ children }: { children: ReactNode }) {
+-    return <Stack spacing={4} sx={{ py: 4 }}>{children}</Stack>
++    return <Stack spacing={4} sx={{ pt: 1, pb: 4 }}>{children}</Stack>
+ }
+diff --git a/frontend/src/components/date-list/DateListGroup.tsx b/frontend/src/components/date-list/DateListGroup.tsx
+index e87d333..8c4a296 100644
+--- a/frontend/src/components/date-list/DateListGroup.tsx
++++ b/frontend/src/components/date-list/DateListGroup.tsx
+@@ -12,18 +12,20 @@ export default function DateListGroup({ date, children }: { date: string, childr
+             slotProps={{ heading: { component: "h2" } }}
+             sx={{ bgcolor: "transparent", backgroundImage: "none", "&::before": { display: "none" } }}>
+             <AccordionSummary id={`${id}-heading`} aria-controls={`${id}-content`}
+-                expandIcon={<ExpandMoreRoundedIcon />}
++                expandIcon={<ExpandMoreRoundedIcon sx={{ fontSize: 18 }} />}
+                 sx={{
+-                    p: 0, minHeight: 32, width: "fit-content", flexDirection: "row-reverse", gap: 1,
++                    p: 0, minHeight: 0, width: "fit-content", flexDirection: "row-reverse", gap: 1,
++                    color: "text.secondary",
+                     "& .MuiAccordionSummary-content": { my: 0, flexGrow: 0 },
++                    "& .MuiAccordionSummary-expandIconWrapper": { color: "inherit" },
+                     "&:hover:not(.Mui-disabled)": { bgcolor: "transparent" },
+                     "&.Mui-focusVisible": { bgcolor: "action.focus", borderRadius: 1 }
+                 }}>
+-                <Typography component="span" sx={{ fontSize: 16, fontWeight: 400 }}>
++                <Typography component="span" sx={{ fontSize: 14, fontWeight: 500, lineHeight: "20px" }}>
+                     <time dateTime={date}>{formatDate(date)}</time>
+                 </Typography>
+             </AccordionSummary>
+-            <AccordionDetails sx={{ p: 0, mt: 2 }}>
++            <AccordionDetails sx={{ p: 0, mt: 1 }}>
+                 <Paper sx={{ borderRadius: 2, overflow: "hidden" }}>
+                     <Stack divider={<Divider />}>{children}</Stack>
+                 </Paper>

@@ -1,0 +1,11 @@
+diff --git a/frontend/src/components/date-list/DateListGroup.tsx b/frontend/src/components/date-list/DateListGroup.tsx
+--- a/frontend/src/components/date-list/DateListGroup.tsx
++++ b/frontend/src/components/date-list/DateListGroup.tsx
+@@ -29,6 +29,6 @@
+             <AccordionDetails sx={{ p: 0, mt: 1 }}>
+                 <Paper sx={{ borderRadius: 2, overflow: "hidden" }}>
+-                    <Stack divider={<Divider />}>{children}</Stack>
++                    <Stack divider={<Divider sx={{ mx: { xs: 2, sm: 3 } }} />}>{children}</Stack>
+                 </Paper>
+             </AccordionDetails>
+         </Accordion>

@@ -1,0 +1,35 @@
+"use client"
+
+import { Accordion, AccordionDetails, AccordionSummary, Divider, Paper, Stack, Typography } from "@mui/material"
+import ExpandMoreRoundedIcon from "@mui/icons-material/ExpandMoreRounded"
+import { ReactNode, useId } from "react"
+import { formatDate } from "./format-date"
+
+export default function DateListGroup({ date, children }: { date: string, children: ReactNode }) {
+    const id = useId()
+    return (
+        <Accordion defaultExpanded disableGutters elevation={0} square
+            slotProps={{ heading: { component: "h2" } }}
+            sx={{ bgcolor: "transparent", backgroundImage: "none", "&::before": { display: "none" } }}>
+            <AccordionSummary id={`${id}-heading`} aria-controls={`${id}-content`}
+                expandIcon={<ExpandMoreRoundedIcon sx={{ fontSize: 18 }} />}
+                sx={{
+                    p: 0, minHeight: 0, width: "fit-content", flexDirection: "row-reverse", gap: 1,
+                    color: "text.secondary",
+                    "& .MuiAccordionSummary-content": { my: 0, flexGrow: 0 },
+                    "& .MuiAccordionSummary-expandIconWrapper": { color: "inherit" },
+                    "&:hover:not(.Mui-disabled)": { bgcolor: "transparent" },
+                    "&.Mui-focusVisible": { bgcolor: "action.focus", borderRadius: 1 }
+                }}>
+                <Typography component="span" sx={{ fontSize: 14, fontWeight: 500, lineHeight: "20px" }}>
+                    <time dateTime={date}>{formatDate(date)}</time>
+                </Typography>
+            </AccordionSummary>
+            <AccordionDetails sx={{ p: 0, mt: 1 }}>
+                <Paper sx={{ borderRadius: 2, overflow: "hidden" }}>
+                    <Stack divider={<Divider sx={{ mx: { xs: 2, sm: 3 } }} />}>{children}</Stack>
+                </Paper>
+            </AccordionDetails>
+        </Accordion>
+    )
+}

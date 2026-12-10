@@ -14,6 +14,10 @@ export const progressApiConfig: ApiConfig = {
         }
     },
     "/history": {
+        DELETE: {
+            mode: "proxy",
+            url: "/progresses/history"
+        },
         GET: {
             mode: "proxy",
             url: "/progresses/history"

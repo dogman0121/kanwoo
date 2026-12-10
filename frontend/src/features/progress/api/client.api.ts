@@ -22,12 +22,12 @@ export const progressClientAPI = {
         return clientFetch.delete(`/home/progresses/${progressID}`)
     },
 
-    deleteHistory: (mode: string, historyIDs: number[]) => {
+    deleteHistory: (mode: "all" | "selected", historyIDs: number[]) => {
         return clientFetch.delete(`/history`, {
             body: JSON.stringify({
                 mode: mode,
-                progresses_ids: historyIDs
+                history_ids: historyIDs
             })
-        })
+        }, { use_json: true })
     }
 }

@@ -36,6 +36,7 @@ function convertUpdateInfoFormIntoFormdata(form: MangaUpdateInfoFormSchema) {
         status_id: Number(form.statusId),
         adult_id: Number(form.adultId),
         genres_ids: form.genresIds.map(Number),
+        name_translations: form.nameTranslations.map(({ lang_id, name }) => ({ lang: Number(lang_id), name })),
         poster: { action: prepareFileAction(form.poster) },
         background: { action: prepareFileAction(form.background) },
         promo_logo: { action: prepareFileAction(form.promoLogo) },

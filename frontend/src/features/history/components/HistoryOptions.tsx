@@ -12,25 +12,20 @@ export default function HistoryOptions() {
     const ids = useAppSelector(selectProgressesIDs)
 
     return (
-        <Box>
-            <Box sx={{ display: "flex", alignItems: "center", justifyContent: "end" }}>
-                <FormControlLabel
-                    control={<Checkbox checked={allSelected} disabled={deleting || !ids.length}
-                        onChange={(_event, checked) => dispatch(setAllSelected(checked))} />}
-                    label="Выбрать все"
-                />
-                <Button 
-                    variant="contained" 
-                    disabled={deleteDisabled} 
-                    loading={deleting}
-                    onClick={() => dispatch(deleteHistory())}
-                >
-                    Удалить
-                </Button>
-            </Box>
-            {allSelected && <Typography color="textSecondary" sx={{ mt: 1, textAlign: "right" }}>
-                Выбрана вся история, включая ещё не загруженные записи.
-            </Typography>}
+        <Box sx={{ display: "flex", alignItems: "center", justifyContent: "end" }}>
+            <FormControlLabel
+                control={<Checkbox checked={allSelected} disabled={deleting || !ids.length}
+                    onChange={(_event, checked) => dispatch(setAllSelected(checked))} />}
+                label="Выбрать все"
+            />
+            <Button 
+                variant="contained" 
+                disabled={deleteDisabled} 
+                loading={deleting}
+                onClick={() => dispatch(deleteHistory())}
+            >
+                Удалить
+            </Button>
         </Box>
     )
 }

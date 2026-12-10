@@ -274,16 +274,21 @@ export default function useScrollController({
 
     useLayoutEffect(() => {
         const firstChapter = chaptersOffsetsRef.current[0]
-        if (!readerInitialized || progressInitialized.current || !firstChapter) return
+        if (!readerInitialized || progressInitialized.current || !firstChapter) 
+            return
 
         progressInitialized.current = true
         const { top, bottom } = firstChapter
         const savedPosition = top + (bottom - top) * readingProcent
-        // At the end, align the viewport with the last page before the chapter footer.
-        // Keep short chapters anchored at their start.
-        const lastPagePosition = Math.max(top, bottom - document.documentElement.clientHeight)
+        
+        const lastPagePosition = Math.max(
+            top, 
+            bottom - document.documentElement.clientHeight
+        )
+
         window.scrollTo(0, Math.min(savedPosition, lastPagePosition))
         restoredScrollY.current = window.scrollY
+
     }, [chapters, readerInitialized, readingProcent, width])
 
     // CLICK HANDLERS
@@ -292,7 +297,9 @@ export default function useScrollController({
         if (!playground || !onClick) return
 
         playground.addEventListener("click", onClick)
-        return () => playground.removeEventListener("click", onClick)
+        return () => {
+            playground.removeEventListener("click", onClick)
+        }
     }, [onClick])
 
     /// SCROLL HANDLERS
@@ -328,7 +335,8 @@ export default function useScrollController({
         return () => {
             window.removeEventListener("scroll", emitScroll)
             handleScroll.cancel()
-            if (frame !== undefined) window.cancelAnimationFrame(frame)
+            if (frame !== undefined) 
+                window.cancelAnimationFrame(frame)
             scrollHandlerIsRunningRef.current = false
         }
     }, [readerInitialized])

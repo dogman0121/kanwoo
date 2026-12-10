@@ -110,61 +110,66 @@ export default function CommentsPanel({
                     </CommentsList>
                 }
             </BottomPanelBody>
-            {replyComment && (
-                <Paper
-                    elevation={0}
-                    sx={{
-                        borderRadius: "0",
-                        borderTopLeftRadius: "6px",
-                        borderTopRightRadius: "6px"
-                    }}
-                >
-                    <BottomPanelBody
-                        sx={{
-                            py: 1,
-                            display: "flex",
-                            flexDirection: "row",
-                            justifyContent: "space-between",
-                            alignItems: "center"
-                        }}
-                    >
-                        <Box>
-                            Ответ для {replyComment.comment.data.creator.name}
-                        </Box>
-                        <IconButton 
-                            size="small" 
-                            onClick={() => dispatch(setInputContext({parentCommentId: null, commentId: null}))}
-                        >
-                            <CloseRoundedIcon 
-                                sx={{
-                                    fontSize: "20px"
-                                }}
-                            />
-                        </IconButton>
-                        
-                    </BottomPanelBody>
-                </Paper>
-            )}
-            <BottomPanelBody
+            <Box
                 sx={{
-                    borderTop: "1px solid",
-                    borderColor: "divider",
                     position: "absolute",
-                    width: "100%",
                     bottom: 0
                 }}
             >
-                <CommentInput 
-                    size="small" 
-                    onSend={handleAddComment}
-                    onOpen={() => dispatch(openInput({
-                        parentCommentId: null, 
-                        commentId: null
-                    }))}
-                    onClose={() => dispatch(closeInput())}
-                    open={inputOpen}
-                />
-            </BottomPanelBody>
+                {replyComment && (
+                    <Box
+                        sx={{
+                            bgcolor: "background.paper",
+                            borderRadius: "0",
+                            borderTopLeftRadius: "6px",
+                            borderTopRightRadius: "6px"
+                        }}
+                    >
+                        <BottomPanelBody
+                            sx={{
+                                py: 1,
+                                display: "flex",
+                                flexDirection: "row",
+                                justifyContent: "space-between",
+                                alignItems: "center"
+                            }}
+                        >
+                            <Box>
+                                Ответ для {replyComment.comment.data.creator.name}
+                            </Box>
+                            <IconButton 
+                                size="small" 
+                                onClick={() => dispatch(setInputContext({parentCommentId: null, commentId: null}))}
+                            >
+                                <CloseRoundedIcon 
+                                    sx={{
+                                        fontSize: "20px"
+                                    }}
+                                />
+                            </IconButton>
+                            
+                        </BottomPanelBody>
+                    </Box>
+                )}
+                <BottomPanelBody
+                    sx={{
+                        borderTop: "1px solid",
+                        borderColor: "divider",
+                        width: "100%",
+                    }}
+                >
+                    <CommentInput 
+                        size="small" 
+                        onSend={handleAddComment}
+                        onOpen={() => dispatch(openInput({
+                            parentCommentId: null, 
+                            commentId: null
+                        }))}
+                        onClose={() => dispatch(closeInput())}
+                        open={inputOpen}
+                    />
+                </BottomPanelBody>
+            </Box>
         </>
     )
 

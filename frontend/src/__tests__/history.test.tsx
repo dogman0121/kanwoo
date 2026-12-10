@@ -3,7 +3,7 @@ import { act, fireEvent, render, screen, waitFor, within } from "@testing-librar
 import { combineReducers, configureStore } from "@reduxjs/toolkit"
 import { Provider } from "react-redux"
 import { progressClientAPI } from "@/features/progress/api/client.api"
-import reducer, { deleteHistory, initializeHistoryPage, loadHistory, selectDateHistory, selectDates, selectIsProgressSelected, setAllSelected, setProgressSelected } from "@/features/progress/states/auth-profile-history-page/slice"
+import reducer, { deleteHistory, initializeHistoryPage, loadHistory, selectDateHistory, selectDates, selectIsAllSelected, selectIsProgressSelected, setAllSelected, setProgressSelected } from "@/features/progress/states/auth-profile-history-page/slice"
 import HistoryList from "@/features/history/components/HistoryList"
 import HistoryOptions from "@/features/history/components/HistoryOptions"
 import { ReadingProgressContext } from "@/types/reading-progress"
@@ -145,7 +145,7 @@ function renderHistory() {
 
 test("groups items with dividers and separate chapter links and checkboxes", async () => {
     jest.mocked(progressClientAPI.getHistory).mockResolvedValue(page([1, 2, 3]))
-    renderHistory()
+    const store = renderHistory()
     const link = await screen.findByRole("link", { name: /Манга 1/ })
     expect(link).toHaveAttribute("href", "/chapters/11?")
     expect(within(link).queryByRole("checkbox")).toBeNull()
@@ -156,9 +156,10 @@ test("groups items with dividers and separate chapter links and checkboxes", asy
     expect(screen.getAllByRole("region")).toHaveLength(2)
     fireEvent.click(screen.getByRole("checkbox", { name: "Выбрать все" }))
     screen.getAllByRole("checkbox").forEach(checkbox => expect(checkbox).toBeChecked())
-    expect(screen.getByText(/Выбрана вся история/)).toBeInTheDocument()
+    expect(selectIsAllSelected(store.getState())).toBe(true)
     fireEvent.click(screen.getByRole("checkbox", { name: /Выбрать: Манга 1/ }))
     expect(screen.getByRole("checkbox", { name: "Выбрать все" })).not.toBeChecked()
+    expect(selectIsAllSelected(store.getState())).toBe(false)
     expect(screen.getByRole("checkbox", { name: /Выбрать: Манга 1/ })).not.toBeChecked()
     expect(screen.getByRole("checkbox", { name: /Выбрать: Манга 2/ })).toBeChecked()
 })
@@ -214,8 +215,12 @@ test("delete button reports failure, disables repeated actions while pending and
     await screen.findByRole("link", { name: /Манга 1/ })
     fireEvent.click(screen.getByRole("checkbox", { name: "Выбрать все" }))
     fireEvent.click(screen.getByRole("button", { name: "Удалить" }))
-    expect(screen.getByRole("button", { name: "Удаление…" })).toBeDisabled()
+    const deleteButton = screen.getByRole("button", { name: "Удалить" })
+    expect(deleteButton).toBeDisabled()
+    expect(within(deleteButton).getByRole("progressbar")).toBeInTheDocument()
     screen.getAllByRole("checkbox").forEach(checkbox => expect(checkbox).toBeDisabled())
+    fireEvent.click(deleteButton)
+    expect(progressClientAPI.deleteHistory).toHaveBeenCalledTimes(1)
     await act(async () => reject(new Error("network")))
     const message = await screen.findByText("Не удалось удалить историю. Попробуйте ещё раз.")
     expect(message.closest(".MuiSnackbar-root")).not.toBeNull()

@@ -16,7 +16,7 @@ import { initReader } from "@/features/reader/states/reader/slice"
 import usePageMetadata from "@/features/reader/hooks/usePageMetadata"
 import { ReadingModeEnum } from "@/features/translations/entities/reading-mode.enum"
 
-const mockInitializeNextChapter = jest.fn()
+const mockInitializeChapter = jest.fn()
 const mockReplace = jest.fn()
 const mockDispatch = jest.fn()
 let mockCurrentChapter: Chapter | undefined
@@ -46,7 +46,7 @@ function Navigation({ previous, next, autoScrollEnabled = false, onToggleAutoScr
     autoScrollEnabled?: boolean
     onToggleAutoScroll?: () => void
 }) {
-    const navigation = useReaderNavigation(previous, next, mockInitializeNextChapter)
+    const navigation = useReaderNavigation(previous, next, mockInitializeChapter)
     return (
         <NavigationButtons
             {...navigation}
@@ -59,6 +59,8 @@ function Navigation({ previous, next, autoScrollEnabled = false, onToggleAutoScr
 }
 
 test("chapter navigation and comments are handled through button callbacks", () => {
+    mockInitializeChapter.mockClear()
+    mockReplace.mockClear()
     const { rerender } = render(<Navigation next={20} />)
 
     const previousButton = screen.getByRole<HTMLButtonElement>("button", { name: "Предыдущая глава" })
@@ -66,10 +68,11 @@ test("chapter navigation and comments are handled through button callbacks", () 
     const nextButton = screen.getByRole<HTMLButtonElement>("button", { name: "Следующая глава" })
     expect(previousButton.disabled).toBe(true)
     fireEvent.click(previousButton)
+    expect(mockInitializeChapter).not.toHaveBeenCalled()
     expect(mockReplace).not.toHaveBeenCalled()
 
     fireEvent.click(nextButton)
-    expect(mockInitializeNextChapter).toHaveBeenCalledWith(20)
+    expect(mockInitializeChapter).toHaveBeenCalledWith(20)
     expect(mockReplace).not.toHaveBeenCalled()
     fireEvent.click(commentsButton)
     expect(mockDispatch).toHaveBeenCalledWith(toggleCommentsPanelOpen())
@@ -78,7 +81,8 @@ test("chapter navigation and comments are handled through button callbacks", () 
     expect(nextButton.disabled).toBe(true)
     fireEvent.click(nextButton)
     fireEvent.click(previousButton)
-    expect(mockReplace.mock.calls).toEqual([["/chapters/10?"]])
+    expect(mockInitializeChapter.mock.calls).toEqual([[20], [10]])
+    expect(mockReplace).not.toHaveBeenCalled()
 })
 
 test("chapter and auto-scroll buttons call their handlers", () => {

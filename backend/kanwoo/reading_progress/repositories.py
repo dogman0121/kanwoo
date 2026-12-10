@@ -32,13 +32,23 @@ class ReadingHistoryRepository(BaseRepository):
         return progresses, cursor, has_more
 
     def delete_all_history(self, profile_id):
-        self.db_session.execute(delete(ReadingHistory).filter(ReadingHistory.profile_id == profile_id))
+        history_ids = (
+            select(ReadingHistory.id)
+            .join(ReadingSession, ReadingHistory.reading_session_id == ReadingSession.id)
+            .where(ReadingSession.profile_id == profile_id)
+        )
+        self.db_session.execute(delete(ReadingHistory).where(ReadingHistory.id.in_(history_ids)))
 
     def delete_many_history(self, profile_id, progresses_ids):
-        self.db_session.execute(delete(ReadingHistory).filter(
-            ReadingHistory.profile_id == profile_id, 
-            ReadingHistory.id.in_(progresses_ids)
-        ))
+        history_ids = (
+            select(ReadingHistory.id)
+            .join(ReadingSession, ReadingHistory.reading_session_id == ReadingSession.id)
+            .where(
+                ReadingSession.profile_id == profile_id,
+                ReadingHistory.id.in_(progresses_ids)
+            )
+        )
+        self.db_session.execute(delete(ReadingHistory).where(ReadingHistory.id.in_(history_ids)))
 
     def get_chapter_progress(self, profile_id, chapter_id):
         stmt = (

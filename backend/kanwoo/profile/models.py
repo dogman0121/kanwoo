@@ -59,8 +59,8 @@ class Profile(BaseModel):
     collections: Mapped[List["Collection"]] = relationship(uselist=True, back_populates="creator")
     avatar: Mapped[ProfileAvatar | None] = relationship()
     unread_notifications: Mapped[List["Notification"]] = relationship(
-        back_populates="recipient", 
-        primaryjoin="and_(Profile.id==Notification.recipient_id, Notification.is_read==False)",
+        primaryjoin="and_(Profile.id==Notification.recipient_id, Notification.read_at.is_(None))",
+        viewonly=True,
         uselist=True
     )
 

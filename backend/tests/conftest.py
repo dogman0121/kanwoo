@@ -2,13 +2,24 @@ from dataclasses import dataclass
 
 import pytest
 from faker import Faker
+from sqlalchemy.ext.compiler import compiles
+from sqlalchemy.schema import CreateColumn
 
 from kanwoo import create_app, db, cache
 from kanwoo.models import Privacy
 from kanwoo.user.models import User
 from kanwoo.profile.models import Profile
+from kanwoo.notification.models import Notification
 
 from . import TestConfig
+
+
+@compiles(CreateColumn, "sqlite")
+def compile_notification_detail_for_sqlite(element, compiler, **kwargs):
+    # SQLite route tests create every table, including the PostgreSQL JSONB column.
+    if element.element is Notification.__table__.c.detail:
+        return "detail JSON DEFAULT '{}' NOT NULL"
+    return compiler.visit_create_column(element, **kwargs)
 
 @pytest.fixture
 def app():

@@ -142,11 +142,13 @@ class ReadingHistoryService:
 
         return history, cursor, has_more
 
-    def user_delete_selected_history(self, actor: Profile, history_ids: List[int]):
-        self.rh_repo.delete_many_history(actor.id, history_ids)
+    def delete_selected_history(self, actor: Profile, history_ids: List[int]):
+        with self.db_transaction:
+            self.rh_repo.delete_many_history(actor.id, history_ids)
 
-    def user_delete_all_history(self, actor: Profile):
-        self.rh_repo.delete_all_history(actor.id)
+    def delete_all_history(self, actor: Profile):
+        with self.db_transaction:
+            self.rh_repo.delete_all_history(actor.id)
 
     def user_get_history_context(self, actor: Profile, history_item: ReadingHistory, include_chapter=False, include_manga=False, include_translation=False):
         context = ReadingHistoryContextDTO(

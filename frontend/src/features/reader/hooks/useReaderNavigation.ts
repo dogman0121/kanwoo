@@ -6,28 +6,23 @@ import { closeChaptersPanel, toggleCommentsPanelOpen } from "../states/ui/slice"
 export default function useReaderNavigation(
     previousChapterId: number | undefined,
     nextChapterId: number | undefined,
-    initializeNextChapter: (chapterId: number) => void,
+    initializeChapter: (chapterId: number) => void,
     initializing = false
 ) {
-    const router = useRouter()
     const dispatch = useAppDispatch()
-
-    const goToChapter = (chapterId?: number) => {
-        if (!chapterId) return
-
-        router.replace(toHref(routes.chapters.item, { id: chapterId.toString() }))
-    }
 
     return {
         hasPreviousChapter: Boolean(previousChapterId),
         hasNextChapter: Boolean(nextChapterId) && !initializing,
-        onPreviousChapter: () => goToChapter(previousChapterId),
+        onPreviousChapter: () => {
+            if (previousChapterId && !initializing) initializeChapter(previousChapterId)
+        },
         onNextChapter: () => {
-            if (nextChapterId && !initializing) initializeNextChapter(nextChapterId)
+            if (nextChapterId && !initializing) initializeChapter(nextChapterId)
         },
         onSelectChapter: (chapterId: number) => {
             dispatch(closeChaptersPanel())
-            goToChapter(chapterId)
+            initializeChapter(chapterId)
         },
         onToggleComments: () => dispatch(toggleCommentsPanelOpen())
     }

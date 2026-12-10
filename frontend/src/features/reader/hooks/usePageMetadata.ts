@@ -22,7 +22,7 @@ export default function usePageMetadata({
 
         const chapterPath = toHref(routes.chapters.item, { id: currChapter.id.toString() }).split("?")[0]
         if (!pathDisabled && window.location.pathname !== chapterPath)
-            window.history.replaceState(null, "", chapterPath + window.location.search)
+            window.history.replaceState(window.history.state, "", chapterPath + window.location.search)
 
         if (!metadataDisabled)
             document.title = `Глава ${currChapter.chapter} ${currChapter.name || "Нет названия"} | Kanwoo`

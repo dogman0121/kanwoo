@@ -22,7 +22,7 @@ class GetReadingHistoryContextSchema(Schema):
 
 class DeleteReadingHistorySchema(Schema):
     mode = fields.Enum(DeleteReadingHistoryModeEnum, by_value=True)
-    hystory_ids = fields.List(fields.Integer(), allow_none = True)
+    history_ids = fields.List(fields.Integer(), allow_none = True)
 
 class UpdateReadingSessionSchema(Schema):
     chapter_id = fields.Integer()

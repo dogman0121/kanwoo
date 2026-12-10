@@ -8,19 +8,18 @@ export default function useVerticalScreenHandlers(
     { onProgressChanged, onLoadNextChapter, onChapterReadingFinished }: ReaderVariantHandlers
 ): Pick<VerticalScreenProps, "onProgressChanged" | "onLoadNextChapter" | "onChapterEnd"> {
     const handleProgress = useCallback((chapterIdx: number, pageNumber: number, procent: number) => {
-        const chapter = chapters[chapterIdx]
-        const page = chapter?.pages?.[pageNumber]
-        if (!page) return
-
-        onProgressChanged?.({
-            value: {
-                chapter,
-                chapterIdx,
-                page,
-                pageNumber,
-                procent
-            }
-        })
+    const chapter = chapters[chapterIdx]
+    const page = chapter?.pages?.[pageNumber]
+    
+    if (!page) return
+    onProgressChanged?.({
+        value: {
+            chapter,
+            chapterIdx,
+            page,
+            pageNumber,
+            procent
+        }})
     }, [chapters, onProgressChanged])
 
     const handleLoadNextChapter = useCallback((chapter: Chapter) => {

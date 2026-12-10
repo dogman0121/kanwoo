@@ -29,7 +29,7 @@ def update_manga_handler(
 
     name_translations_prepared = [
         NameTranslationDTO(
-            lang_id=translation.get('lang_id'),
+            lang_id=translation["lang"],
             name=translation.get("name")
         )
         for translation in update_data_schema.get("name_translations")

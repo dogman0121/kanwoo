@@ -1,6 +1,8 @@
-from PIL.ImageChops import offset
-from sqlalchemy import ForeignKey
+from typing import Any
+from sqlalchemy import ForeignKey, text, DateTime
 from sqlalchemy.orm import Mapped, mapped_column, relationship
+from sqlalchemy.dialects.postgresql import JSONB
+from sqlalchemy.ext.mutable import MutableDict
 
 from datetime import datetime, timezone
 
@@ -11,10 +13,15 @@ class NotificationSettings(BaseModel):
     __tablename__ = "notifications_settings"
 
     id: Mapped[int] = mapped_column(primary_key=True, autoincrement=True)
-    new_subscriptions: Mapped[bool] = mapped_column(default=True)
-    new_chapters: Mapped[bool] = mapped_column(default=True)
-    new_chapters_telegram: Mapped[bool] = mapped_column(default=False) 
-    profile_id: Mapped[int] = mapped_column(ForeignKey("profile.id"))
+    profile_new_subscriptions: Mapped[bool] = mapped_column(default=True)
+
+    translation_new_chapters: Mapped[bool] = mapped_column(default=True)
+    translation_new_chapters_telegram: Mapped[bool] = mapped_column(default=True)
+
+    comment_replies: Mapped[bool] = mapped_column(default=True)
+    comment_likes: Mapped[bool] = mapped_column(default=True)
+
+    profile_id: Mapped[int] = mapped_column(ForeignKey("profile.id", ondelete="CASCADE"))
 
     profile: Mapped["Profile"] = relationship()
 
@@ -29,20 +36,12 @@ class Notification(BaseModel):
     __tablename__ = "notification"
     
     id: Mapped[int] = mapped_column(primary_key=True, autoincrement=True)
+    type_id: Mapped[int] = mapped_column(ForeignKey("notification_type.id"))
     recipient_id: Mapped[int] = mapped_column(ForeignKey('profile.id'), nullable=False) # Кому пренадлежит уведомление
-    action: Mapped[str] = mapped_column(nullable=False)
-    content: Mapped[str] = mapped_column(nullable=True)
-    post_id: Mapped[int] = mapped_column(ForeignKey('post.id'))
-    chapter_id: Mapped[int] = mapped_column(ForeignKey('chapter.id'), nullable=True)
-    actor_id: Mapped[int] = mapped_column(ForeignKey('profile.id'), nullable=True) # Кто вызвал событие
-    comment_id: Mapped[int] = mapped_column(ForeignKey('comment.id'), nullable=True)
-    manga_id: Mapped[int] = mapped_column(ForeignKey('manga.id'), nullable=True)
-    is_read: Mapped[bool] = mapped_column(default=False)
-    is_deleted: Mapped[int] = mapped_column(default=False)
-    created_at: Mapped[datetime] = mapped_column(default=datetime.now(timezone.utc))
-
-    recipient: Mapped["Profile"] = relationship(foreign_keys=[recipient_id])
-    chapter: Mapped["Chapter"] = relationship()
-    actor: Mapped["Profile"] = relationship(foreign_keys=[actor_id])
-    comment: Mapped["Comment"] = relationship()
-    manga: Mapped["Manga"] = relationship()
+    detail: Mapped[dict[str, Any]] = mapped_column(
+        MutableDict.as_mutable(JSONB),
+        nullable=False,
+        server_default=text("'{}'::jsonb"),
+    ) 
+    created_at: Mapped[datetime] = mapped_column(DateTime, default=lambda: datetime.now(timezone.utc))
+    read_at: Mapped[datetime | None] = mapped_column(DateTime, nullable=True)

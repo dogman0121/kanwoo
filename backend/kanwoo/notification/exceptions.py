@@ -1,4 +1,4 @@
 from kanwoo.exceptions import ApiForbidden
 
 class NotificationDeleteNotAllowed(ApiForbidden):
-    pass
+    error = "notification_delete_not_allowed"

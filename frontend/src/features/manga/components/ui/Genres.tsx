@@ -7,11 +7,12 @@ import Link from "next/link";
 
 function GenreItem({genre}: {genre: {id: number, name: string}}) {
     return (
-        <Link href={`/catalog?genre=${genre.id}`}>
-            <Chip label={genre.name}
-                clickable
-            />
-        </Link>
+        <Chip 
+            component={Link}
+            href={`/catalog?genre=${genre.id}`}
+            label={genre.name}
+            clickable
+        />
     )
 }
 
@@ -23,6 +24,8 @@ export function GenresContainer({sx, ...props}: BoxProps) {
                 
                 columnGap: "5px",
                 rowGap: "5px",
+
+                flexWrap: "wrap",
                 ...sx
             }}
             {...props}

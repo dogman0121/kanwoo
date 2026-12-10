@@ -1,12 +1,15 @@
-from typing import List
+from dataclasses import asdict
 
 from kanwoo.database import DBTransaction
+from kanwoo.exceptions import ApiBadRequest
 from kanwoo.profile.models import Profile
 
-from .repositories import NotificationRepository
-from .permissions import NotificationPolicy
-from .entity import NotificationDeleteModeEnum
+from .dto import MangaModeratedNotification
+from .entity import NotificationDeleteModeEnum, NotificationTypeEnum
 from .exceptions import NotificationDeleteNotAllowed
+from .models import Notification
+from .permissions import NotificationPolicy
+from .repositories import NotificationRepository
 
 
 class NotificationService:
@@ -15,34 +18,60 @@ class NotificationService:
         self,
         notification_repo: NotificationRepository,
         notification_policy: NotificationPolicy,
-        db_transaction: DBTransaction
+        db_transaction: DBTransaction,
     ):
         self.notification_repo = notification_repo
         self.notification_policy = notification_policy
-        self.db_trasaction = db_transaction
+        self.db_transaction = db_transaction
 
-    def user_get_notifications(self, profile, page, per_page):
+    def get(self, profile: Profile, page=1, per_page=20):
         return self.notification_repo.get_profile_notifications(profile, page, per_page)
 
+    def create(self, recipient_id: int, data: MangaModeratedNotification) -> Notification:
+        notification_types = {
+            MangaModeratedNotification: NotificationTypeEnum.MANGA_MODERATED,
+        }
+        notification_type = notification_types.get(type(data))
+        
+        if notification_type is None:
+            raise TypeError("Unsupported notification dataclass")
 
-    def user_delete_notifications(self, profile: Profile, mode: NotificationDeleteModeEnum, notifications_ids: List[int] = []):
-        if mode == NotificationDeleteModeEnum.ALL:
-            self.notification_repo.delete_all_profile_notifications(profile)
-        if mode == NotificationDeleteModeEnum.SELECTED:
-            if self.notification_repo.check_notifications_recipient(profile, notifications_ids):
-                self.notification_repo.delete_selected_profile_notifications(profile, notifications_ids)
+        notification = Notification(
+            recipient_id=recipient_id,
+            type_id=notification_type.value,
+            detail=asdict(data),
+            read_at=None,
+        )
+        with self.db_transaction:
+            self.notification_repo.create(notification)
+            self.db_transaction.flush()
+
+        return notification
+
+    def delete(
+        self,
+        profile: Profile,
+        mode: NotificationDeleteModeEnum,
+        notifications_ids: list[int] | None = None,
+    ):
+        if mode not in (NotificationDeleteModeEnum.ALL, NotificationDeleteModeEnum.SELECTED):
+            raise ApiBadRequest(error="invalid_notification_delete_mode")
+        notification_ids = list(set(notifications_ids or []))
+        if mode == NotificationDeleteModeEnum.SELECTED and not notification_ids:
+            raise ApiBadRequest(error="notification_ids_required")
+
+        with self.db_transaction:
+            if mode == NotificationDeleteModeEnum.ALL:
+                self.notification_repo.delete_all_profile_notifications(profile)
             else:
-                raise NotificationDeleteNotAllowed()
+                notifications = self.notification_repo.get_selected_for_update(notification_ids)
+                if (
+                    len(notifications) != len(notification_ids)
+                    or not self.notification_policy.can_delete(profile, notifications)
+                ):
+                    raise NotificationDeleteNotAllowed()
+                self.notification_repo.delete_selected_profile_notifications(profile, notification_ids)
 
-    def user_read_notifications(self, profile: Profile):
-        return self.notification_repo.read_notifications(profile)
-
-
-    def system_send_user_subscribe_notification():
-        pass
-
-    def system_send_comment_reply_notification():
-        pass
-
-    def system_send_new_chapter_notification():
-        pass
+    def read(self, actor: Profile):
+        with self.db_transaction:
+            self.notification_repo.read_notifications(actor)

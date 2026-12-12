@@ -1,8 +1,8 @@
 "use client"
+import NotificationsMenu from "@/features/notifications/components/NotificationsMenu";
 
 import { 
     Avatar, 
-    Badge, 
     Box, 
     Button, 
     Divider, 
@@ -15,7 +15,6 @@ import {
     Typography, 
     useTheme
 } from "@mui/material"
-import NotificationsIcon from '@mui/icons-material/Notifications';
 import AddRoundedIcon from '@mui/icons-material/AddRounded';
 import MenuBookRoundedIcon from '@mui/icons-material/MenuBookRounded';
 import CollectionsBookmarkIcon from '@mui/icons-material/CollectionsBookmark';
@@ -33,7 +32,7 @@ import Profile from "../../../../_components/userMenu/Profile";
 import Logout from "../../mobile/components/Logout";
 import ThemeSwitch from "../../../../_components/userMenu/ThemeSwitch";
 import Link from "next/link";
-import { selectAuthProfile, selectUnredNotificationsCount } from "@/features/auth/states/auth-profile/auth-profile.slice";
+import { selectAuthProfile } from "@/features/auth/states/auth-profile/auth-profile.slice";
 import { setCreateCollectionDialogOpen } from "@/features/global/states/app/slice";
 
 
@@ -239,81 +238,6 @@ function UserMenuButton() {
     )
 }
 
-function NotificationButton () {
-    const notificationsCount = useAppSelector(selectUnredNotificationsCount);
-
-    const [notificationsMenuAnchorEl, setNotificationsMenuAnchorEl] = useState<HTMLButtonElement | null>(null);
-    
-    const handleOpenNotificationsMenu = (event: React.MouseEvent<HTMLButtonElement>) => {
-        setNotificationsMenuAnchorEl(event.currentTarget);
-    };
-
-    const handleCloseNotificationsMenu = () => {
-        setNotificationsMenuAnchorEl(null);
-    };
-
-    const notificationsMenuOpen = Boolean(notificationsMenuAnchorEl);
-
-    return (
-        <>
-            <IconButton
-                onClick={handleOpenNotificationsMenu}
-            >
-                <Badge
-                    badgeContent={notificationsCount}
-                    color="error"
-                    sx={{
-                        "&:hover .MuiBadge-badge": {
-                            opacity: 0,
-                            transition: "0.2s ease-in"
-                        }
-                    }}
-
-                >
-                    <NotificationsIcon 
-                        sx={{
-                            width: "22px",
-                            height: "22px"
-                        }}
-                    />
-                </Badge>
-            </IconButton>
-            <Menu
-                open={notificationsMenuOpen}
-                onClose={handleCloseNotificationsMenu}
-                anchorEl={notificationsMenuAnchorEl}
-                anchorOrigin={{
-                    vertical: 'bottom',
-                    horizontal: 'right',
-                }}
-                transformOrigin={{
-                    vertical: 'top',
-                    horizontal: 'right',
-                }}
-            >
-                <Box
-                    sx={{
-                        px: "16px",
-                        width: "300px"
-                    }}
-                >
-                    <Typography>
-                        Уведомления
-                    </Typography>
-                    <Typography 
-                        sx={{
-                            textAlign: "center"
-                        }}
-                    >
-                        Тут пока ничего нет!
-                    </Typography>
-                </Box>
-            </Menu>
-        </>
-    )
-}
-
-
 export default function AuthorizedUserNav() {
     return (
         <Box
@@ -325,7 +249,7 @@ export default function AuthorizedUserNav() {
             }}
         >
             <ContentCreatingButton />
-            <NotificationButton />
+            <NotificationsMenu />
             <UserMenuButton />
         </Box>
     )

@@ -1,4 +1,5 @@
 import { combineReducers, configureStore } from '@reduxjs/toolkit'
+import notificationsReducer from "@/features/notifications/states/slice"
 import { mangaPageReducer } from '../../features/manga/states/manga-page/reducer'
 import { homePageReducer } from '../../features/home/states/home-page/reducer'
 import adminMangaReducer from "@/features/admin/states/manga.slice"
@@ -18,6 +19,7 @@ import { commentsReducer } from "@/features/comment/states/reducer"
 import { authReducer } from '@/features/auth/states/reducer'
 
 const rootReducers = combineReducers({
+  notifications: notificationsReducer,
   global: globalReducer,
   auth: authReducer,
   reader: readerReducer,

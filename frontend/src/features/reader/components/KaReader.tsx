@@ -18,7 +18,7 @@ import useReaderNavigation from "../hooks/useReaderNavigation"
 import useReadingSettings from "../hooks/useReadingSettings"
 import HorizontalReader from "../readers/horizontal/Reader"
 import VerticalReader from "../readers/vertical/Reader"
-import { closeChaptersPanel, DrawersEnum, selectEndOfChapterReached, selectOpenedDrawer, selectReadingSettingsOpen, setCommentsPanelOpen, toggleChaptersPanelOpen } from "../states/ui/slice"
+import { closeChaptersPanel, closeCommentsPanel, DrawersEnum, selectEndOfChapterReached, selectOpenedDrawer, selectReadingSettingsOpen, toggleChaptersPanelOpen } from "../states/ui/slice"
 import { selectCurrentChapterBlock } from "../states/reader/selectors"
 import { selectReadingSettings } from "../states/reading-settings/selectors"
 import NavigationButtons from "./NavigationButtons"
@@ -137,7 +137,7 @@ export default function KaReader({
             <ReaderCommentsPanel
                 chapterId={currentChapter?.data.id}
                 open={openedDrawer === DrawersEnum.Comments}
-                onClose={() => dispatch(setCommentsPanelOpen(false))}
+                onClose={() => dispatch(closeCommentsPanel())}
             />
         </pageLoaderContext.Provider>
     )

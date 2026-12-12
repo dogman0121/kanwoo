@@ -1,5 +1,4 @@
 import WrappedText from "@/components/WrapperTypography";
-import getPassedDateString from "@/features/comment/lib/getPassedDateString";
 import { selectById } from "@/features/comment/states/comments/selectors";
 import { useAppSelector } from "@/lib/state/hooks";
 import { Avatar, Box, Typography } from "@mui/material";

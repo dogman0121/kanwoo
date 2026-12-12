@@ -1,6 +1,7 @@
 import { selectDeviceType } from "@/features/global/states/app/slice";
 import { createSlice, PayloadAction } from "@reduxjs/toolkit";
 import type { RootState as StoreState } from "@/lib/state/store";
+import { closeInput } from "@/features/comment/states/comments/slice";
 
 export enum DrawersEnum {
     Chapters = "chapters",
@@ -13,6 +14,7 @@ interface ReaderUiState {
     endOfChapterReached: boolean,
     readingSettingsOpen: boolean,
     openedDrawer: DrawersEnum | null,
+    commentsInputAutoFocus: boolean,
     snackbar: { open: boolean; message: string }
 }
 
@@ -22,6 +24,7 @@ const initialState: ReaderUiState = {
     endOfChapterReached: false,
     readingSettingsOpen: false,
     openedDrawer: null,
+    commentsInputAutoFocus: false,
     snackbar: { open: false, message: "" }
 }
 
@@ -56,15 +59,20 @@ const readerUiSlice = createSlice({
         setReadingSettingsOpen: (state, action: PayloadAction<boolean>) => {
             state.readingSettingsOpen = action.payload
         },
-        setCommentsPanelOpen: (state, action: PayloadAction<boolean>) => {
-            if (action.payload || state.openedDrawer === DrawersEnum.Comments) {
-                state.openedDrawer = action.payload ? DrawersEnum.Comments : null
-            }
+        closeCommentsPanel: (state) => {
+            state.commentsInputAutoFocus = false
+            if (state.openedDrawer === DrawersEnum.Comments) state.openedDrawer = null
+        },
+        openCommentsPanel: (state, action: PayloadAction<{ focused: boolean }>) => {
+            state.openedDrawer = DrawersEnum.Comments
+            state.commentsInputAutoFocus = action.payload.focused
         },
         toggleCommentsPanelOpen: (state) => {
+            state.commentsInputAutoFocus = false
             state.openedDrawer = state.openedDrawer === DrawersEnum.Comments ? null : DrawersEnum.Comments
         },
         toggleChaptersPanelOpen: (state) => {
+            state.commentsInputAutoFocus = false
             state.openedDrawer = state.openedDrawer === DrawersEnum.Chapters ? null : DrawersEnum.Chapters
         },
         closeChaptersPanel: (state) => {
@@ -73,7 +81,11 @@ const readerUiSlice = createSlice({
         toggleNavOpen: (state) => {
             state.navOpen = !state.navOpen
         }
-    }
+    },
+    extraReducers: (builder) => builder
+        .addCase(closeInput, (state) => {
+            state.commentsInputAutoFocus = false
+        })
 })
 
 export const {
@@ -84,7 +96,8 @@ export const {
     stopAutoScroll,
     setEndOfChapterReached,
     setReadingSettingsOpen,
-    setCommentsPanelOpen,
+    closeCommentsPanel,
+    openCommentsPanel,
     toggleNavOpen,
     toggleCommentsPanelOpen,
     toggleChaptersPanelOpen,
@@ -97,6 +110,7 @@ export const selectAutoScrollEnabled = (state: RootState) => state.reader.ui.aut
 export const selectEndOfChapterReached = (state: RootState) => state.reader.ui.endOfChapterReached
 export const selectReadingSettingsOpen = (state: RootState) => state.reader.ui.readingSettingsOpen
 export const selectOpenedDrawer = (state: RootState) => state.reader.ui.openedDrawer
+export const selectCommentsInputAutoFocus = (state: RootState) => state.reader.ui.commentsInputAutoFocus
 export const selectAutoScrollRunning = (state: RootState) =>
     selectAutoScrollEnabled(state) && !selectNavOpen(state) && selectOpenedDrawer(state) === null && !selectReadingSettingsOpen(state)
 export const selectOffsetEnabled = (state: StoreState) => selectOpenedDrawer(state) !== null && selectDeviceType(state) === "desktop"

@@ -296,9 +296,14 @@ export default function useScrollController({
         const playground = playgroundRef.current
         if (!playground || !onClick) return
 
-        playground.addEventListener("click", onClick)
+        const handleClick = (event: MouseEvent) => {
+            if (event.target instanceof Element && event.target.closest("[data-reader-ignore-gestures]")) return
+            onClick()
+        }
+
+        playground.addEventListener("click", handleClick)
         return () => {
-            playground.removeEventListener("click", onClick)
+            playground.removeEventListener("click", handleClick)
         }
     }, [onClick])
 

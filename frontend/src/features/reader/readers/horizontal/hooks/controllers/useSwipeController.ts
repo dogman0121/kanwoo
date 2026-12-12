@@ -59,7 +59,7 @@ export default function useSwipeController({
 
     const onPointerDown = (event: PointerEvent<HTMLElement>) => {
         if (event.button !== 0 || pointer.current !== null ||
-            (event.target instanceof Element && event.target.closest("button, a, input, textarea, select, [role='button']"))) return
+            (event.target instanceof Element && event.target.closest("button, a, input, textarea, select, [role='button'], [data-reader-ignore-gestures]"))) return
         const width = event.currentTarget.clientWidth
         if (!width) return
 

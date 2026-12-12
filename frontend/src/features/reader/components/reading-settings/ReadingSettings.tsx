@@ -2,13 +2,15 @@
 
 import { AppBackdropProps } from "@/components/app/AppBackdrop";
 import { useAppDispatch, useAppSelector } from "@/lib/state/hooks";
-import { Backdrop, Box, BoxProps, IconButton, ListItemButton, ListItemText, Modal, Paper, PaperProps, styled, SvgIcon, Switch, ToggleButton, ToggleButtonGroup, ToggleButtonGroupProps, Typography, useTheme } from "@mui/material";
-import { ChangeEvent, Children, MouseEvent, useState } from "react";
+import { Box, Button, ButtonBase, IconButton, ListItemButton, ListItemText, Modal, Paper, PaperProps, styled, SvgIcon, Switch, ToggleButton, ToggleButtonGroup, Typography, useTheme } from "@mui/material";
+import { ChangeEvent, Children, MouseEvent, useEffect, useState } from "react";
 import ReportRoundedIcon from "@mui/icons-material/ReportRounded"
 import ReplyRoundedIcon from "@mui/icons-material/ReplyRounded"
 import CloseRoundedIcon from "@mui/icons-material/CloseRounded"
 import CachedRoundedIcon from '@mui/icons-material/CachedRounded';
-import SpeedRoundedIcon from '@mui/icons-material/SpeedRounded';
+import ChevronRightRoundedIcon from '@mui/icons-material/ChevronRightRounded';
+import AddRoundedIcon from '@mui/icons-material/AddRounded';
+import RemoveRoundedIcon from '@mui/icons-material/RemoveRounded';
 import Slider from "@mui/material/Slider";
 import { openReportDialog, openShareBackdrop } from "@/features/global/states/app/slice";
 import { selectReadingSettings } from "../../states/reading-settings/selectors";
@@ -17,8 +19,6 @@ import { setAligment, setAutoSave, setAutoScrollSpeed, setInfinityChapter, setPa
 import { routes, toHref } from "@/constants/routes/main.routes";
 import HorizontalPreview from "./HorizontalPreview";
 import VerticalPreview from "./VerticalPreview";
-import { COMMENTS_DRAWER_WIDTH } from "@/constants/chapter-page";
-import useOffsetEnabled from "../../hooks/useOffsetEnabled";
 import useHorizontalCenter from "../../hooks/useHorizontalCenter";
 import { AUTO_SCROLL_MAX_SPEED, AUTO_SCROLL_MIN_SPEED, AUTO_SCROLL_SPEED_STEP } from "../../states/reading-settings/state";
 
@@ -84,6 +84,16 @@ export default function ReadingSettings({open, onClose}: AppBackdropProps) {
     const settings = useAppSelector(selectReadingSettings)
     const currChapter = useAppSelector(selectCurrentChapter)
     const leftStyle = useHorizontalCenter()
+    const [speedSettingsOpen, setSpeedSettingsOpen] = useState(false)
+
+    useEffect(() => {
+        if (!open) setSpeedSettingsOpen(false)
+    }, [open])
+
+    const handleClose = () => {
+        if (speedSettingsOpen) setSpeedSettingsOpen(false)
+        else onClose?.()
+    }
 
     const handleOpenShare = () => {
         if (!currChapter) return
@@ -104,7 +114,7 @@ export default function ReadingSettings({open, onClose}: AppBackdropProps) {
         <>
             <Modal
                 open={open}
-                onClick={onClose}
+                onClose={handleClose}
                 sx={{
                     zIndex: theme.zIndex.drawer + 1
                 }}
@@ -130,6 +140,64 @@ export default function ReadingSettings({open, onClose}: AppBackdropProps) {
                         gap: "10px"
                     }}
                 >
+                    {speedSettingsOpen ? (
+                    <BackdropBody sx={{ position: "relative" }}>
+                        <Typography id="reader-auto-scroll-speed" sx={{ fontWeight: 600, textAlign: "center", px: 3 }}>
+                            Скорость автопрокрутки
+                        </Typography>
+                        <Typography sx={{ mt: 2, textAlign: "center" }}>{settings.autoScrollSpeed}×</Typography>
+                        <Box sx={{ display: "flex", alignItems: "center", gap: 2 }}>
+                            <IconButton
+                                color="inherit"
+                                aria-label="Уменьшить скорость"
+                                disabled={settings.autoScrollSpeed <= AUTO_SCROLL_MIN_SPEED}
+                                onClick={() => dispatch(setAutoScrollSpeed(settings.autoScrollSpeed - AUTO_SCROLL_SPEED_STEP))}
+                            >
+                                <RemoveRoundedIcon />
+                            </IconButton>
+                            <Slider
+                                aria-labelledby="reader-auto-scroll-speed"
+                                min={AUTO_SCROLL_MIN_SPEED}
+                                max={AUTO_SCROLL_MAX_SPEED}
+                                step={AUTO_SCROLL_SPEED_STEP}
+                                value={settings.autoScrollSpeed}
+                                getAriaValueText={(value) => `${value}×`}
+                                onChange={(_, value) => {
+                                    if (typeof value === "number") dispatch(setAutoScrollSpeed(value))
+                                }}
+                            />
+                            <IconButton
+                                color="inherit"
+                                aria-label="Увеличить скорость"
+                                disabled={settings.autoScrollSpeed >= AUTO_SCROLL_MAX_SPEED}
+                                onClick={() => dispatch(setAutoScrollSpeed(settings.autoScrollSpeed + AUTO_SCROLL_SPEED_STEP))}
+                            >
+                                <AddRoundedIcon />
+                            </IconButton>
+                        </Box>
+                        <Box sx={{ display: "flex", justifyContent: "center", flexWrap: "wrap", gap: 1, mt: 1 }}>
+                            {[1, 0.5, 0.75, 1.25, 1.5, 2].map(speed => (
+                                <Button
+                                    key={speed}
+                                    color="inherit"
+                                    size="small"
+                                    variant="contained"
+                                    onClick={() => dispatch(setAutoScrollSpeed(speed))}
+                                >
+                                    {speed === 1 ? "1.0" : speed}
+                                </Button>
+                            ))}
+                        </Box>
+                        <IconButton
+                            aria-label="Вернуться к настройкам"
+                            sx={{ position: "absolute", right: "5px", top: "5px" }}
+                            onClick={handleClose}
+                        >
+                            <CloseRoundedIcon />
+                        </IconButton>
+                    </BackdropBody>
+                    ) : (
+                    <>
                     <BackdropBody
                         sx={{
                             position: "relative"
@@ -254,24 +322,23 @@ export default function ReadingSettings({open, onClose}: AppBackdropProps) {
                                     }}
                                 />
                             </SwitchSetting>
-                            <Box>
-                                <Box sx={{ display: "flex", alignItems: "center", gap: 1 }}>
-                                    <SpeedRoundedIcon />
-                                    <Typography id="reader-auto-scroll-speed">Скорость автопрокрутки</Typography>
-                                    <Typography sx={{ ml: "auto" }}>{settings.autoScrollSpeed}×</Typography>
-                                </Box>
-                                <Slider
-                                    aria-labelledby="reader-auto-scroll-speed"
-                                    min={AUTO_SCROLL_MIN_SPEED}
-                                    max={AUTO_SCROLL_MAX_SPEED}
-                                    step={AUTO_SCROLL_SPEED_STEP}
-                                    value={settings.autoScrollSpeed}
-                                    getAriaValueText={(value) => `${value}×`}
-                                    onChange={(_, value) => {
-                                        if (typeof value === "number") dispatch(setAutoScrollSpeed(value))
+                            <SwitchSetting>
+                                <Typography>Скорость автопрокрутки</Typography>
+                                <ButtonBase
+                                    aria-label={`Скорость автопрокрутки: ${settings.autoScrollSpeed}×`}
+                                    disableRipple
+                                    onClick={() => setSpeedSettingsOpen(true)}
+                                    sx={{
+                                        color: "text.secondary",
+                                        py: 1,
+                                        gap: 0,
+                                        "&.Mui-focusVisible": { outline: "2px solid currentColor", outlineOffset: 2 }
                                     }}
-                                />
-                            </Box>
+                                >
+                                    <Typography>{settings.autoScrollSpeed}×</Typography>
+                                    <ChevronRightRoundedIcon fontSize="small" />
+                                </ButtonBase>
+                            </SwitchSetting>
                         </Box>
                         <IconButton
                             sx={{
@@ -279,7 +346,8 @@ export default function ReadingSettings({open, onClose}: AppBackdropProps) {
                                 right: "5px",
                                 top: "5px"
                             }}
-                            onClick={onClose}   
+                            aria-label="Закрыть настройки"
+                            onClick={handleClose}
                         >
                             <CloseRoundedIcon />
                         </IconButton>
@@ -312,6 +380,8 @@ export default function ReadingSettings({open, onClose}: AppBackdropProps) {
                             <ReportRoundedIcon />
                         </BackdropListButton>
                     </BackdropBody>
+                    </>
+                    )}
                 </Box>
             </Modal>
         </>

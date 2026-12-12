@@ -108,7 +108,7 @@ function AuthorizedMobileMenu() {
                 <ProfileWidget />
                 <MyDivider />
                 <MenuList>
-                    <MenuItem>
+                    <MenuItem component={Link} href={routes.notifications.index}>
                         <ListItemIcon>
                             <NotificationsRoundedIcon />
                         </ListItemIcon>

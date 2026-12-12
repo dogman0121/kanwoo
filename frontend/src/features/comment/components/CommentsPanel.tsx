@@ -168,7 +168,7 @@ export default function CommentsPanel({
                             commentId: null
                         }))}
                         onClose={() => dispatch(closeInput())}
-                        open={inputOpen}
+                        open={open && inputOpen}
                     />
                 </BottomPanelBody>
             </Box>

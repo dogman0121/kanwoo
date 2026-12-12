@@ -1,4 +1,5 @@
 import { authApiConfig } from "@/features/auth/api/routes";
+import { notificationsApiConfig } from "@/features/notifications/api/routes";
 import { HTTP_METHODS } from "./methods.type";
 import { Node } from "./node.type";
 import { initApiConfig } from "./process-query";
@@ -39,6 +40,7 @@ export type ApiConfig = {
 }
 
 export const apiConfig: ApiConfig = {
+    ...notificationsApiConfig,
     ...globalApiConfig,
     ...readerRoutes,
     ...searchApiConfig,

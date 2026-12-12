@@ -62,6 +62,7 @@ export function makeSlice(
                 const blockId = state.ids[blockIdx]
 
                 state.entities[blockId].commentsIds.unshift(response.data.id)
+                state.entities[blockId].totalCount += 1
             })
 
             .addCase(fetchCommentsPreview.rejected, (state, action) => {

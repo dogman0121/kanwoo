@@ -1,5 +1,5 @@
 import { Typography } from "@mui/material"
-import getPassedDateString from "../../lib/getPassedDateString"
+import getPassedDateString from "@/lib/getPassedDateString"
 
 export default function CommentDatePassed({
     date

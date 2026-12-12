@@ -1,16 +1,15 @@
 "use client"
 
-import { Avatar, Box, Button, Paper, Skeleton, SxProps, Typography } from "@mui/material";
+import { Box, Button, Paper, SxProps, Typography } from "@mui/material";
 import EastRoundedIcon from '@mui/icons-material/EastRounded';
 import CommentInput from "@/features/comment/components/ui/CommentInput";
-import CommentSkeletonList from "./skeleton/CommentSkeletonList";
 import { useAppDispatch, useAppSelector } from "@/lib/state/hooks";
 import CommentsList from "./CommentsList";
-import { MouseEvent, Suspense, useEffect, useRef, useState } from "react";
+import { useEffect } from "react";
 import { Chapter } from "@/types/chapter";
 import PreviewComment from "@/features/comment/components/PreviewComment";
-import { setCommentsPanelOpen } from "../../states/ui/slice";
-import { addBlock, fetchComments, fetchCommentsPreview, selectCommentsBlockById } from "../../states/comments/slice";
+import { openCommentsPanel, toggleCommentsPanelOpen } from "../../states/ui/slice";
+import { addBlock, fetchCommentsPreview, selectCommentsBlockById } from "../../states/comments/slice";
 
 export interface CommentsPreviewProps {
     children?: React.ReactNode,
@@ -24,13 +23,10 @@ export default function CommentsPreview({
 }: CommentsPreviewProps) {
     const dispatch = useAppDispatch()
 
-    const containerRef = useRef<HTMLDivElement>(null)
-    const commentsButtonRef = useRef<HTMLButtonElement>(null)
-    const sendButtonRef = useRef<HTMLButtonElement>(null)
     const commentsBlock = useAppSelector(state => selectCommentsBlockById(state, chapter.id))
 
-    const handleShowComments = () => {    
-        dispatch(setCommentsPanelOpen(true))
+    const handleShowComments = () => {
+        dispatch(toggleCommentsPanelOpen())
     }
 
     useEffect(() => {
@@ -41,40 +37,13 @@ export default function CommentsPreview({
 
         if (commentsBlock.commentsIds.length == 0 && commentsBlock.hasMore)
             dispatch(fetchCommentsPreview(chapter.id))
-
-        return () => {}
-    }, [commentsBlock])
-
-    useEffect(() => {
-        const container = containerRef.current;
-        const commentsButton = commentsButtonRef.current
-        const sendButton = sendButtonRef.current
-        if (!container || !commentsButton || !sendButton) return;
-
-        const stop = (e: Event) => {
-            e.stopPropagation();
-        };
-
-        container.addEventListener("click", stop);
-        container.addEventListener("pointerdown", stop)
-        container.addEventListener("pointerup", stop)
-        commentsButton.addEventListener("click", handleShowComments);
-        sendButton.addEventListener("click", stop);
-
-        return () => {
-            container.removeEventListener("click", stop);
-            commentsButton.addEventListener("click", handleShowComments);
-            sendButton.addEventListener("click", stop);
-        };
-    }, [containerRef.current, commentsButtonRef.current, sendButtonRef.current]);
+    }, [dispatch, chapter.id, commentsBlock])
 
     if (!commentsBlock) return
 
     return (
         <Paper
             elevation={1}
-            ref={containerRef}
-            onClick={(event) => {event.stopPropagation()}}
             sx={{
                 width: "100%",
                 borderRadius: 2,
@@ -101,24 +70,21 @@ export default function CommentsPreview({
                         fontSize: "18px"
                     }}
                 >
-                    {commentsBlock?.totalCount != undefined ? 
-                        commentsBlock.totalCount : 
-                        "-"
-                    } комментариев
+                    {commentsBlock.totalCount ?? "-"} комментариев
                 </Typography>
                 <Button 
                     size="small" 
                     variant="contained" 
                     color="secondary" 
                     endIcon={<EastRoundedIcon />}
-                    ref={commentsButtonRef}
+                    onClick={handleShowComments}
                     sx={{
                         "&:hover": {
                             bgcolor: "secondary.main"
                         }
                     }}
                 >
-                    показать ещё
+                    Показать все
                 </Button>
             </Box>
             <Paper
@@ -131,23 +97,25 @@ export default function CommentsPreview({
                 }}
             >
                 <CommentsList>
-                    {commentsBlock?.commentsIds.slice(0, 3).map(
-                        commentId => (
-                            <PreviewComment
-                                commentId={commentId} 
-                                key={`comment_preview_comment_${commentId}`}
-                            />
+                    {commentsBlock.totalCount === 0 ? (
+                        <Typography color="textSecondary" align="center" sx={{ py: 2 }}>
+                            Нет комментариев
+                        </Typography>
+                    ) : (
+                        commentsBlock.commentsIds.slice(0, 3).map(
+                            commentId => (
+                                <PreviewComment
+                                    commentId={commentId}
+                                    key={`comment_preview_comment_${commentId}`}
+                                />
+                            )
                         )
                     )}
                 </CommentsList>
             </Paper>
             <CommentInput 
                 size="small"
-                slotProps={{
-                    sendButton: {
-                        ref: sendButtonRef
-                    }
-                }}
+                onOpen={() => dispatch(openCommentsPanel({ focused: true }))}
             />
         </Paper>
     )

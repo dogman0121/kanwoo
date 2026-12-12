@@ -1,0 +1,67 @@
+import type Notification from "../types/notification.type"
+import { NotificationType } from "../types/notification.type"
+
+export const notificationMock: Notification = {
+    id: 24,
+    type_id: NotificationType.MangaModerated,
+    detail: {
+        status: 1,
+        message: "Манга прошла модерацию и теперь доступна читателям."
+    },
+    created_at: new Date(Date.now() - 5 * 60 * 1000).toISOString(),
+    read_at: null
+}
+
+const examples: Pick<Notification, "type_id" | "detail">[] = [
+    notificationMock,
+    {
+        type_id: NotificationType.ProfileSubscribed,
+        detail: {
+            message: "На ваш профиль подписался новый читатель."
+        }
+    },
+    {
+        type_id: NotificationType.CommentReplied,
+        detail: {
+            message: "Вам ответили: «Спасибо за перевод! Очень жду продолжения этой истории»."
+        }
+    },
+    {
+        type_id: NotificationType.TranslationChapterAdded,
+        detail: {
+            message: "В переводе появилась новая глава. Приятного чтения!"
+        }
+    },
+    {
+        type_id: NotificationType.CommentLiked,
+        detail: {
+            message: "Другому читателю понравился ваш комментарий."
+        }
+    },
+    {
+        type_id: NotificationType.CommentDeleted,
+        detail: {
+            message: "Ваш комментарий удалён модератором. Причина: сообщение не относится к обсуждаемой главе."
+        }
+    },
+    {
+        type_id: NotificationType.MangaModerated,
+        detail: {
+            status: 2,
+            message: `Манга отправлена на доработку.
+Обновите обложку и дополните описание, затем отправьте заявку повторно.`
+        }
+    }
+]
+
+export const notificationsMock: Notification[] = Array.from({ length: 24 }, (_, index) => {
+    const date = new Date(Date.now() - (index * 3 * 60 + 5) * 60 * 1000)
+
+    return {
+        ...notificationMock,
+        ...examples[index % examples.length],
+        id: 24 - index,
+        created_at: date.toISOString(),
+        read_at: index % 3 === 2 ? date.toISOString() : null
+    }
+})

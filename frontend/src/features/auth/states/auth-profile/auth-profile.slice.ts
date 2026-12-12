@@ -1,5 +1,5 @@
 import { AuthProfile } from "@/types/profile";
-import { createSlice } from "@reduxjs/toolkit";
+import { createSlice, PayloadAction } from "@reduxjs/toolkit";
 
 export interface AuthProfileState {
     profile?: AuthProfile | null,
@@ -13,6 +13,10 @@ export const authProfileSlice = createSlice({
     name: "authProfile",
     initialState,
     reducers: {
+        setUnreadNotificationsCount: (state, action: PayloadAction<number>) => {
+            if (state.profile)
+                state.profile.unread_notifications_count = action.payload
+        },
         setAuthProfile: (state, action) => {
             state.profile = action.payload
         },
@@ -20,6 +24,7 @@ export const authProfileSlice = createSlice({
 })
 
 export const { 
+    setUnreadNotificationsCount,
     setAuthProfile,
 } = authProfileSlice.actions
 

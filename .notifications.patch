@@ -1,0 +1,1437 @@
+diff --git a/frontend/src/app/(default-layout)/_layouts/desktop/components/AuthorizedUserNav.tsx b/frontend/src/app/(default-layout)/_layouts/desktop/components/AuthorizedUserNav.tsx
+index ae17228..2a0ca67 100644
+--- a/frontend/src/app/(default-layout)/_layouts/desktop/components/AuthorizedUserNav.tsx
++++ b/frontend/src/app/(default-layout)/_layouts/desktop/components/AuthorizedUserNav.tsx
+@@ -1,8 +1,8 @@
+ "use client"
++import NotificationsMenu from "@/features/notifications/components/NotificationsMenu";
+ 
+ import { 
+     Avatar, 
+-    Badge, 
+     Box, 
+     Button, 
+     Divider, 
+@@ -15,7 +15,6 @@ import {
+     Typography, 
+     useTheme
+ } from "@mui/material"
+-import NotificationsIcon from '@mui/icons-material/Notifications';
+ import AddRoundedIcon from '@mui/icons-material/AddRounded';
+ import MenuBookRoundedIcon from '@mui/icons-material/MenuBookRounded';
+ import CollectionsBookmarkIcon from '@mui/icons-material/CollectionsBookmark';
+@@ -33,7 +32,7 @@ import Profile from "../../../../_components/userMenu/Profile";
+ import Logout from "../../mobile/components/Logout";
+ import ThemeSwitch from "../../../../_components/userMenu/ThemeSwitch";
+ import Link from "next/link";
+-import { selectAuthProfile, selectUnredNotificationsCount } from "@/features/auth/states/auth-profile/auth-profile.slice";
++import { selectAuthProfile } from "@/features/auth/states/auth-profile/auth-profile.slice";
+ import { setCreateCollectionDialogOpen } from "@/features/global/states/app/slice";
+ 
+ 
+@@ -239,81 +238,6 @@ function UserMenuButton() {
+     )
+ }
+ 
+-function NotificationButton () {
+-    const notificationsCount = useAppSelector(selectUnredNotificationsCount);
+-
+-    const [notificationsMenuAnchorEl, setNotificationsMenuAnchorEl] = useState<HTMLButtonElement | null>(null);
+-    
+-    const handleOpenNotificationsMenu = (event: React.MouseEvent<HTMLButtonElement>) => {
+-        setNotificationsMenuAnchorEl(event.currentTarget);
+-    };
+-
+-    const handleCloseNotificationsMenu = () => {
+-        setNotificationsMenuAnchorEl(null);
+-    };
+-
+-    const notificationsMenuOpen = Boolean(notificationsMenuAnchorEl);
+-
+-    return (
+-        <>
+-            <IconButton
+-                onClick={handleOpenNotificationsMenu}
+-            >
+-                <Badge
+-                    badgeContent={notificationsCount}
+-                    color="error"
+-                    sx={{
+-                        "&:hover .MuiBadge-badge": {
+-                            opacity: 0,
+-                            transition: "0.2s ease-in"
+-                        }
+-                    }}
+-
+-                >
+-                    <NotificationsIcon 
+-                        sx={{
+-                            width: "22px",
+-                            height: "22px"
+-                        }}
+-                    />
+-                </Badge>
+-            </IconButton>
+-            <Menu
+-                open={notificationsMenuOpen}
+-                onClose={handleCloseNotificationsMenu}
+-                anchorEl={notificationsMenuAnchorEl}
+-                anchorOrigin={{
+-                    vertical: 'bottom',
+-                    horizontal: 'right',
+-                }}
+-                transformOrigin={{
+-                    vertical: 'top',
+-                    horizontal: 'right',
+-                }}
+-            >
+-                <Box
+-                    sx={{
+-                        px: "16px",
+-                        width: "300px"
+-                    }}
+-                >
+-                    <Typography>
+-                        Уведомления
+-                    </Typography>
+-                    <Typography 
+-                        sx={{
+-                            textAlign: "center"
+-                        }}
+-                    >
+-                        Тут пока ничего нет!
+-                    </Typography>
+-                </Box>
+-            </Menu>
+-        </>
+-    )
+-}
+-
+-
+ export default function AuthorizedUserNav() {
+     return (
+         <Box
+@@ -325,8 +249,8 @@ export default function AuthorizedUserNav() {
+             }}
+         >
+             <ContentCreatingButton />
+-            <NotificationButton />
++            <NotificationsMenu />
+             <UserMenuButton />
+         </Box>
+     )
+-}
+\ No newline at end of file
++}
+diff --git a/frontend/src/app/(default-layout)/_layouts/mobile/components/MobileMenu.tsx b/frontend/src/app/(default-layout)/_layouts/mobile/components/MobileMenu.tsx
+index 375210d..5a4e405 100644
+--- a/frontend/src/app/(default-layout)/_layouts/mobile/components/MobileMenu.tsx
++++ b/frontend/src/app/(default-layout)/_layouts/mobile/components/MobileMenu.tsx
+@@ -108,7 +108,7 @@ function AuthorizedMobileMenu() {
+                 <ProfileWidget />
+                 <MyDivider />
+                 <MenuList>
+-                    <MenuItem>
++                    <MenuItem component={Link} href={routes.notifications.index}>
+                         <ListItemIcon>
+                             <NotificationsRoundedIcon />
+                         </ListItemIcon>
+diff --git a/frontend/src/components/date-list/DateListItem.tsx b/frontend/src/components/date-list/DateListItem.tsx
+index 0b679e6..7d7e1f7 100644
+--- a/frontend/src/components/date-list/DateListItem.tsx
++++ b/frontend/src/components/date-list/DateListItem.tsx
+@@ -5,21 +5,54 @@ import Link from "next/link"
+ import { ReactNode } from "react"
+ 
+ export default function DateListItem({ href, children, startAdornment, endAdornment }: {
+-    href: string,
++    href?: string,
+     children: ReactNode,
+     startAdornment?: ReactNode,
+     endAdornment?: ReactNode
+ }) {
++    const content = (
++        <>
++            {startAdornment}
++            <Box sx={{ minWidth: 0 }}>
++                {children}
++            </Box>
++        </>
++    )
++    const sx = {
++        flex: 1,
++        minWidth: 0,
++        display: "flex",
++        alignItems: "center",
++        justifyContent: "flex-start",
++        textAlign: "left",
++        gap: { xs: 2, sm: 4 },
++        p: { xs: 2, sm: 3 },
++        "&.Mui-focusVisible": {
++            bgcolor: "action.focus"
++        }
++    } as const
++
+     return (
+-        <Box sx={{ display: "flex", alignItems: "center", pr: { xs: 1, sm: 3 } }}>
+-            <ButtonBase component={Link} href={href} sx={{
+-                flex: 1, minWidth: 0, justifyContent: "flex-start", textAlign: "left",
+-                gap: { xs: 2, sm: 4 }, p: { xs: 2, sm: 3 },
+-                "&.Mui-focusVisible": { bgcolor: "action.focus" }
+-            }}>
+-                {startAdornment}
+-                <Box sx={{ minWidth: 0 }}>{children}</Box>
+-            </ButtonBase>
++        <Box
++            sx={{
++                display: "flex",
++                alignItems: "center",
++                pr: { xs: 1, sm: 3 }
++            }}
++        >
++            {href ? (
++                <ButtonBase
++                    component={Link}
++                    href={href}
++                    sx={sx}
++                >
++                    {content}
++                </ButtonBase>
++            ) : (
++                <Box sx={sx}>
++                    {content}
++                </Box>
++            )}
+             {endAdornment}
+         </Box>
+     )
+diff --git a/frontend/src/features/auth/states/auth-profile/auth-profile.slice.ts b/frontend/src/features/auth/states/auth-profile/auth-profile.slice.ts
+index 2b7abae..740209c 100644
+--- a/frontend/src/features/auth/states/auth-profile/auth-profile.slice.ts
++++ b/frontend/src/features/auth/states/auth-profile/auth-profile.slice.ts
+@@ -1,5 +1,5 @@
+ import { AuthProfile } from "@/types/profile";
+-import { createSlice } from "@reduxjs/toolkit";
++import { createSlice, PayloadAction } from "@reduxjs/toolkit";
+ 
+ export interface AuthProfileState {
+     profile?: AuthProfile | null,
+@@ -13,6 +13,10 @@ export const authProfileSlice = createSlice({
+     name: "authProfile",
+     initialState,
+     reducers: {
++        setUnreadNotificationsCount: (state, action: PayloadAction<number>) => {
++            if (state.profile)
++                state.profile.unread_notifications_count = action.payload
++        },
+         setAuthProfile: (state, action) => {
+             state.profile = action.payload
+         },
+@@ -20,6 +24,7 @@ export const authProfileSlice = createSlice({
+ })
+ 
+ export const { 
++    setUnreadNotificationsCount,
+     setAuthProfile,
+ } = authProfileSlice.actions
+ 
+@@ -30,4 +35,4 @@ export type RootState = {
+ export const selectAuthProfile = (state: RootState) => state.auth.authProfile.profile.profile
+ export const selectUnredNotificationsCount = (state: RootState) => state.auth.authProfile.profile.profile?.unread_notifications_count
+ 
+-export default authProfileSlice.reducer
+\ No newline at end of file
++export default authProfileSlice.reducer
+diff --git a/frontend/src/lib/api/api-config.type.ts b/frontend/src/lib/api/api-config.type.ts
+index 1404022..56d75f0 100644
+--- a/frontend/src/lib/api/api-config.type.ts
++++ b/frontend/src/lib/api/api-config.type.ts
+@@ -1,4 +1,5 @@
+ import { authApiConfig } from "@/features/auth/api/routes";
++import { notificationsApiConfig } from "@/features/notifications/api/routes";
+ import { HTTP_METHODS } from "./methods.type";
+ import { Node } from "./node.type";
+ import { initApiConfig } from "./process-query";
+@@ -39,6 +40,7 @@ export type ApiConfig = {
+ }
+ 
+ export const apiConfig: ApiConfig = {
++    ...notificationsApiConfig,
+     ...globalApiConfig,
+     ...readerRoutes,
+     ...searchApiConfig,
+@@ -56,4 +58,4 @@ export const apiConfig: ApiConfig = {
+     ...translationApiConfig
+ }
+ 
+-export const router: Node = initApiConfig(apiConfig)
+\ No newline at end of file
++export const router: Node = initApiConfig(apiConfig)
+diff --git a/frontend/src/lib/state/store.ts b/frontend/src/lib/state/store.ts
+index eba028e..772b1a3 100644
+--- a/frontend/src/lib/state/store.ts
++++ b/frontend/src/lib/state/store.ts
+@@ -1,4 +1,5 @@
+ import { combineReducers, configureStore } from '@reduxjs/toolkit'
++import notificationsReducer from "@/features/notifications/states/slice"
+ import { mangaPageReducer } from '../../features/manga/states/manga-page/reducer'
+ import { homePageReducer } from '../../features/home/states/home-page/reducer'
+ import adminMangaReducer from "@/features/admin/states/manga.slice"
+@@ -18,6 +19,7 @@ import { commentsReducer } from "@/features/comment/states/reducer"
+ import { authReducer } from '@/features/auth/states/reducer'
+ 
+ const rootReducers = combineReducers({
++  notifications: notificationsReducer,
+   global: globalReducer,
+   auth: authReducer,
+   reader: readerReducer,
+diff --git a/frontend/src/types/notification/notification.ts b/frontend/src/types/notification/notification.ts
+index 2aded7e..574a788 100644
+--- a/frontend/src/types/notification/notification.ts
++++ b/frontend/src/types/notification/notification.ts
+@@ -1,9 +1,16 @@
+-import { Manga } from "../manga";
+-import { Profile } from "../profile";
+-
++/** Wire format of NotificationSchema on the backend. */
++export enum NotificationType {
++    ProfileSubscribed = 0,
++    CommentLiked = 1,
++    CommentReplied = 2,
++    CommentDeleted = 3,
++    TranslationChapterAdded = 4,
++    MangaModerated = 5,
++}
+ export default interface Notification {
+-    id: number,
+-    manga: Manga,
+-    profile: Profile,
+-    creator: Profile
+-}
+\ No newline at end of file
++    id: number
++    type_id: number
++    detail: Record<string, unknown>
++    created_at: string
++    read_at: string | null
++}
+diff --git a/frontend/src/app/(default-layout)/notifications/page.tsx b/frontend/src/app/(default-layout)/notifications/page.tsx
+new file mode 100644
+--- /dev/null
++++ b/frontend/src/app/(default-layout)/notifications/page.tsx
+@@ -0,0 +1,6 @@
++import NotificationsPage from "@/features/notifications/pages/NotificationsPage"
++export default async function Page({ searchParams }: { searchParams: Promise<{ viewport?: string }> }) {
++    const { viewport } = await searchParams
++    
++    return <NotificationsPage desktop={viewport === "desktop"} />
++}
+diff --git a/frontend/src/__tests__/notifications.test.tsx b/frontend/src/__tests__/notifications.test.tsx
+new file mode 100644
+--- /dev/null
++++ b/frontend/src/__tests__/notifications.test.tsx
+@@ -0,0 +1,217 @@
++import "@testing-library/jest-dom"
++import { act, fireEvent, render, screen, waitFor } from "@testing-library/react"
++import { combineReducers, configureStore } from "@reduxjs/toolkit"
++import { Provider } from "react-redux"
++import reducer, { deleteNotifications, loadNotifications, readAllNotifications, setAllNotificationsSelected, setNotificationSelected } from "@/features/notifications/states/slice"
++import authReducer, { setAuthProfile } from "@/features/auth/states/auth-profile/auth-profile.slice"
++import appReducer from "@/features/global/states/app/slice"
++import { notificationsClientAPI as api } from "@/features/notifications/api/client.api"
++import NotificationsList from "@/features/notifications/components/NotificationsList"
++import NotificationsMenu from "@/features/notifications/components/NotificationsMenu"
++import NotificationsPage from "@/features/notifications/pages/NotificationsPage"
++import ReadAllNotificationsButton from "@/features/notifications/components/ReadAllNotificationsButton"
++import NotificationItem from "@/features/notifications/components/NotificationItem"
++import type Notification from "@/types/notification/notification"
++import type { AuthProfile } from "@/types/profile"
++import type { ReactNode } from "react"
++
++jest.mock("@/features/notifications/api/client.api", () => ({ notificationsClientAPI: {
++    list: jest.fn(), readAll: jest.fn(), profile: jest.fn(), remove: jest.fn(),
++} }))
++jest.mock("next/navigation", () => ({ notFound: jest.fn(() => null), useRouter: () => ({ back: jest.fn(), push: jest.fn() }) }))
++jest.mock("react-infinite-scroll-component", () => ({ __esModule: true,
++    default: ({ children, hasMore, next }: { children: ReactNode, hasMore: boolean, next: () => void }) =>
++        <>{children}{hasMore && <button onClick={next}>Следующая страница</button>}</>,
++}))
++const profile = { id: 1, name: "Тест", unread_notifications_count: 2 } as AuthProfile
++const entry = (id: number, type_id = 5, read_at: string | null = null): Notification => ({
++    id, type_id, read_at, detail: { status: 2, message: "Сообщение " + id },
++    created_at: id === 3 ? "2026-11-30T12:00:00" : "2026-12-01T12:00:00",
++})
++const page = (data = [entry(1), entry(2)], page = 1, total = data.length) => ({
++    data, pagination: { page, per_page: 20, total_count: total }, metadata: null, context: null, permission: null,
++})
++const createStore = () => {
++    const store = configureStore({ reducer: {
++        notifications: reducer,
++        auth: combineReducers({ authProfile: combineReducers({ profile: authReducer }) }),
++        global: combineReducers({ app: appReducer }),
++    } })
++    store.dispatch(setAuthProfile(profile))
++    return store
++}
++beforeEach(() => {
++    jest.resetAllMocks()
++    jest.mocked(api.list).mockResolvedValue(page())
++    jest.mocked(api.readAll).mockResolvedValue({ data: { success: true } } as never)
++    jest.mocked(api.remove).mockResolvedValue({ data: { success: true } } as never)
++    jest.mocked(api.profile).mockResolvedValue({ data: { ...profile, unread_notifications_count: 0 } } as never)
++})
++
++test("menu loads five recent notifications and links to the full page without marking read", async () => {
++    const store = createStore()
++    render(<Provider store={store}><NotificationsMenu /></Provider>)
++    fireEvent.click(screen.getByRole("button", { name: "Уведомления" }))
++    expect(await screen.findByText("Сообщение 1")).toBeInTheDocument()
++    expect(api.list).toHaveBeenCalledWith(1, 5)
++    expect(screen.getByRole("link", { name: "Показать все уведомления" })).toHaveAttribute("href", "/notifications")
++    expect(api.readAll).not.toHaveBeenCalled()
++})
++
++test("page groups dates and appends the next API page without duplicates", async () => {
++    const store = createStore()
++    jest.mocked(api.list).mockResolvedValueOnce(page([entry(1), entry(2)], 1, 21))
++        .mockResolvedValueOnce(page([entry(2), entry(3)], 2, 21))
++    render(<Provider store={store}><NotificationsPage desktop /></Provider>)
++    expect(await screen.findByText("Сообщение 1")).toBeInTheDocument()
++    fireEvent.click(screen.getByRole("button", { name: "Следующая страница" }))
++    expect(await screen.findByText("Сообщение 3")).toBeInTheDocument()
++    expect(api.list).toHaveBeenLastCalledWith(2, 20)
++    expect(screen.getAllByRole("heading", { level: 2 })).toHaveLength(2)
++    expect(screen.getAllByText("Сообщение 2")).toHaveLength(1)
++    expect(screen.queryByRole("button", { name: "Следующая страница" })).not.toBeInTheDocument()
++})
++
++test("read all refreshes the list and the authoritative profile count", async () => {
++    const store = createStore()
++    render(<Provider store={store}><ReadAllNotificationsButton /><NotificationsList /></Provider>)
++    await screen.findByText("Сообщение 1")
++    jest.mocked(api.list).mockResolvedValue(page([entry(1, 5, "2026-12-02T00:00:00")]))
++    fireEvent.click(screen.getByRole("button", { name: "Прочитать все" }))
++    await waitFor(() => expect(api.profile).toHaveBeenCalledTimes(1))
++    await waitFor(() => expect(screen.queryAllByLabelText("Не прочитано")).toHaveLength(0))
++    expect(store.getState().auth.authProfile.profile.profile?.unread_notifications_count).toBe(0)
++    expect(screen.getByRole("button", { name: "Прочитать все" })).toBeDisabled()
++})
++
++test("failed reading preserves entries and count and allows retry", async () => {
++    const store = createStore()
++    await store.dispatch(loadNotifications({ view: "page" }))
++    jest.mocked(api.readAll).mockRejectedValueOnce(new Error("offline"))
++    await store.dispatch(readAllNotifications())
++    expect(store.getState().notifications.page.items.map(item => item.id)).toEqual([1, 2])
++    expect(store.getState().notifications.page.items[0].read_at).toBeNull()
++    expect(store.getState().auth.authProfile.profile.profile?.unread_notifications_count).toBe(2)
++    expect(store.getState().notifications.reading).toBe(false)
++    expect(store.getState().global.app.ui.snackbar.context.type).toBe("error")
++})
++
++test("list failure can be retried and an empty response has an explicit state", async () => {
++    const store = createStore()
++    jest.mocked(api.list).mockRejectedValueOnce(new Error("offline")).mockResolvedValueOnce(page([]))
++    render(<Provider store={store}><NotificationsList /></Provider>)
++    fireEvent.click(await screen.findByRole("button", { name: "Повторить загрузку" }))
++    expect(await screen.findByText("У вас пока нет уведомлений.")).toBeInTheDocument()
++    expect(api.list).toHaveBeenLastCalledWith(1, 20)
++})
++
++test("profile and manga events have different visual components and unknown types have a fallback", () => {
++    const { rerender } = render(<NotificationItem notification={entry(1, 0)} />)
++    expect(screen.getByTestId("PersonRoundedIcon")).toBeInTheDocument()
++    expect(screen.getByText("Новый подписчик")).toBeInTheDocument()
++    rerender(<NotificationItem notification={entry(1, 5)} />)
++    expect(screen.getByTestId("MenuBookRoundedIcon")).toBeInTheDocument()
++    expect(screen.queryByRole("link")).not.toBeInTheDocument()
++    expect(screen.queryByRole("button")).not.toBeInTheDocument()
++    rerender(<NotificationItem notification={entry(1, 100)} />)
++    expect(screen.getByText("Новое уведомление")).toBeInTheDocument()
++})
++
++test("failed counter refresh does not report a successfully applied read mutation as failed", async () => {
++    const store = createStore()
++    jest.mocked(api.profile).mockRejectedValueOnce(new Error("offline"))
++    const result = await store.dispatch(readAllNotifications())
++    expect(readAllNotifications.fulfilled.match(result)).toBe(true)
++    expect(store.getState().notifications.page.items.map(item => item.id)).toEqual([1, 2])
++    expect(store.getState().global.app.ui.snackbar.context.message).toContain("прочитаны")
++})
++
++test("mobile page offers selection and deletion without read-all", async () => {
++    const store = createStore()
++    render(<Provider store={store}><NotificationsPage /></Provider>)
++    expect(await screen.findByText("Сообщение 1")).toBeInTheDocument()
++    expect(screen.getByRole("heading", { name: "Уведомления" })).toBeInTheDocument()
++    expect(screen.queryByRole("button", { name: "Прочитать все" })).not.toBeInTheDocument()
++    expect(screen.getByRole("checkbox", { name: "Выбрать все" })).toBeEnabled()
++    expect(screen.getByRole("button", { name: "Удалить" })).toBeDisabled()
++})
++
++
++test("selected deletion waits for success then reloads the page and menu and updates count", async () => {
++    const store = createStore()
++    await store.dispatch(loadNotifications({ view: "menu" }))
++    render(<Provider store={store}><NotificationsPage desktop /></Provider>)
++    await screen.findByText("Сообщение 1")
++    expect(screen.queryByRole("button", { name: "Прочитать все" })).not.toBeInTheDocument()
++    expect(screen.getByRole("button", { name: "Удалить" })).toBeDisabled()
++    fireEvent.click(screen.getByRole("checkbox", { name: "Выбрать уведомление 1" }))
++
++    let resolve!: (value: Awaited<ReturnType<typeof api.remove>>) => void
++    jest.mocked(api.remove).mockReturnValueOnce(new Promise(done => { resolve = done }))
++    jest.mocked(api.list).mockResolvedValue(page([entry(2)]))
++    fireEvent.click(screen.getByRole("button", { name: "Удалить" }))
++    expect(api.remove).toHaveBeenCalledWith("selected", [1])
++    expect(screen.getByText("Сообщение 1")).toBeInTheDocument()
++    expect(screen.getByRole("button", { name: "Удалить" })).toBeDisabled()
++    expect(screen.getByRole("checkbox", { name: "Выбрать уведомление 1" })).toBeDisabled()
++
++    await act(async () => { resolve({ data: { success: true } } as never) })
++    await waitFor(() => expect(screen.queryByText("Сообщение 1")).not.toBeInTheDocument())
++    expect(await screen.findByText("Сообщение 2")).toBeInTheDocument()
++    expect(api.list).toHaveBeenLastCalledWith(1, 20)
++    expect(store.getState().notifications.menu.items.map(item => item.id)).toEqual([2])
++    expect(store.getState().notifications.selectedIDs).toEqual([])
++    expect(store.getState().auth.authProfile.profile.profile?.unread_notifications_count).toBe(0)
++    expect(api.list).toHaveBeenNthCalledWith(3, 1, 5)
++    expect(api.list).toHaveBeenNthCalledWith(4, 1, 20)
++})
++
++test("select all applies to unloaded notifications and includes subsequently loaded pages", async () => {
++    const store = createStore()
++    jest.mocked(api.list).mockResolvedValueOnce(page([entry(1), entry(2)], 1, 21))
++        .mockResolvedValueOnce(page([entry(3)], 2, 21))
++        .mockResolvedValue(page([]))
++    render(<Provider store={store}><NotificationsPage desktop /></Provider>)
++    await screen.findByText("Сообщение 1")
++    fireEvent.click(screen.getByRole("checkbox", { name: "Выбрать все" }))
++    fireEvent.click(screen.getByRole("button", { name: "Следующая страница" }))
++    expect(await screen.findByRole("checkbox", { name: "Выбрать уведомление 3" })).toBeChecked()
++    fireEvent.click(screen.getByRole("button", { name: "Удалить" }))
++    expect(await screen.findByText("У вас пока нет уведомлений.")).toBeInTheDocument()
++    expect(api.remove).toHaveBeenCalledWith("all", [])
++    expect(screen.getByRole("button", { name: "Удалить" })).toBeDisabled()
++})
++
++test("deselecting an item after select all keeps the other loaded items selected", async () => {
++    const store = createStore()
++    await store.dispatch(loadNotifications({ view: "page" }))
++    store.dispatch(setAllNotificationsSelected(true))
++    store.dispatch(setNotificationSelected({ id: 1, selected: false }))
++    expect(store.getState().notifications.allSelected).toBe(false)
++    expect(store.getState().notifications.selectedIDs).toEqual([2])
++    await store.dispatch(deleteNotifications())
++    expect(api.remove).toHaveBeenCalledWith("selected", [2])
++})
++
++test("deletion failure retains notifications, selection and unread count", async () => {
++    const store = createStore()
++    await store.dispatch(loadNotifications({ view: "page" }))
++    store.dispatch(setNotificationSelected({ id: 1, selected: true }))
++    jest.mocked(api.remove).mockRejectedValueOnce(new Error("offline"))
++    const result = await store.dispatch(deleteNotifications())
++    expect(deleteNotifications.rejected.match(result)).toBe(true)
++    expect(store.getState().notifications.page.items.map(item => item.id)).toEqual([1, 2])
++    expect(store.getState().notifications.selectedIDs).toEqual([1])
++    expect(store.getState().notifications.deleting).toBe(false)
++    expect(store.getState().auth.authProfile.profile.profile?.unread_notifications_count).toBe(2)
++    expect(api.profile).not.toHaveBeenCalled()
++    expect(store.getState().global.app.ui.snackbar.context.message).toContain("Не удалось удалить")
++})
++
++test("delete is disabled in the page UI until notifications are selected", async () => {
++    const store = createStore()
++    render(<Provider store={store}><NotificationsPage desktop /></Provider>)
++    await screen.findByText("Сообщение 1")
++    fireEvent.click(screen.getByRole("button", { name: "Удалить" }))
++    expect(api.remove).not.toHaveBeenCalled()
++})
+diff --git a/frontend/src/__tests__/notificationsApi.test.ts b/frontend/src/__tests__/notificationsApi.test.ts
+new file mode 100644
+--- /dev/null
++++ b/frontend/src/__tests__/notificationsApi.test.ts
+@@ -0,0 +1,71 @@
++import { notificationsClientAPI as api } from "@/features/notifications/api/client.api"
++import { notificationsApiConfig } from "@/features/notifications/api/routes"
++import { clientFetch } from "@/lib/fetch/client-fetch.util"
++
++test("list preserves backend page pagination and both proxy routes", async () => {
++    const request = jest.spyOn(clientFetch, "get").mockResolvedValue({ data: [] } as never)
++    try {
++        await api.list(2, 5)
++        expect(request).toHaveBeenCalledWith("/notifications?page=2&per_page=5")
++        expect(notificationsApiConfig["/notifications"].GET).toEqual({ mode: "proxy", url: "/notifications" })
++        expect(notificationsApiConfig["/notifications/read"].POST).toEqual({ mode: "proxy", url: "/notifications/read" })
++    } finally { request.mockRestore() }
++})
++
++test("read all sends cookies and CSRF through the actual frontend client", async () => {
++    const oldName = process.env.NEXT_PUBLIC_CSRF_ACCESS_COOKIE_NAME
++    const oldFetch = global.fetch
++    process.env.NEXT_PUBLIC_CSRF_ACCESS_COOKIE_NAME = "notifications_csrf"
++    document.cookie = "notifications_csrf=token; path=/"
++    const fetchMock = jest.fn().mockResolvedValue({ json: async () => ({ data: { success: true } }) })
++    global.fetch = fetchMock
++    try {
++        await api.readAll()
++        expect(fetchMock).toHaveBeenCalledWith("/api/notifications/read", expect.objectContaining({ method: "POST", credentials: "include" }))
++        expect((fetchMock.mock.calls[0][1].headers as Headers).get("X-CSRF-TOKEN")).toBe("token")
++    } finally {
++        global.fetch = oldFetch
++        document.cookie = "notifications_csrf=; max-age=0; path=/"
++        if (oldName === undefined) delete process.env.NEXT_PUBLIC_CSRF_ACCESS_COOKIE_NAME
++        else process.env.NEXT_PUBLIC_CSRF_ACCESS_COOKIE_NAME = oldName
++    }
++})
++
++
++test("deletion uses the backend mode and notifications fields through the proxy", async () => {
++    const request = jest.spyOn(clientFetch, "delete").mockResolvedValue({ data: { success: true } } as never)
++    try {
++        await api.remove("selected", [1, 2])
++        expect(request).toHaveBeenCalledWith("/notifications", {
++            body: JSON.stringify({ mode: "selected", notifications: [1, 2] })
++        }, { use_json: true })
++        expect(notificationsApiConfig["/notifications"].DELETE).toEqual({ mode: "proxy", url: "/notifications" })
++    } finally {
++        request.mockRestore()
++    }
++})
++
++test("deleting all sends cookies, CSRF and JSON through the actual frontend client", async () => {
++    const oldName = process.env.NEXT_PUBLIC_CSRF_ACCESS_COOKIE_NAME
++    const oldFetch = global.fetch
++    process.env.NEXT_PUBLIC_CSRF_ACCESS_COOKIE_NAME = "notifications_csrf"
++    document.cookie = "notifications_csrf=token; path=/"
++    const fetchMock = jest.fn().mockResolvedValue({ json: async () => ({ data: { success: true } }) })
++    global.fetch = fetchMock
++    try {
++        await api.remove("all", [])
++        expect(fetchMock).toHaveBeenCalledWith("/api/notifications", expect.objectContaining({
++            method: "DELETE",
++            credentials: "include",
++            body: JSON.stringify({ mode: "all", notifications: [] })
++        }))
++        const headers = fetchMock.mock.calls[0][1].headers as Headers
++        expect(headers.get("X-CSRF-TOKEN")).toBe("token")
++        expect(headers.get("Content-Type")).toBe("application/json")
++    } finally {
++        global.fetch = oldFetch
++        document.cookie = "notifications_csrf=; max-age=0; path=/"
++        if (oldName === undefined) delete process.env.NEXT_PUBLIC_CSRF_ACCESS_COOKIE_NAME
++        else process.env.NEXT_PUBLIC_CSRF_ACCESS_COOKIE_NAME = oldName
++    }
++})
+diff --git a/frontend/src/features/notifications/api/client.api.ts b/frontend/src/features/notifications/api/client.api.ts
+new file mode 100644
+--- /dev/null
++++ b/frontend/src/features/notifications/api/client.api.ts
+@@ -0,0 +1,17 @@
++import { clientFetch } from "@/lib/fetch/client-fetch.util"
++import type { PagePagination } from "@/lib/fetch/api-response.types"
++import type Notification from "@/types/notification/notification"
++import type { AuthProfile } from "@/types/profile"
++export const notificationsClientAPI = {
++    list: (page = 1, perPage = 20) => clientFetch.get<Notification[], null, null, PagePagination>(
++        "/notifications?" + new URLSearchParams({ page: String(page), per_page: String(perPage) })
++    ),
++    readAll: () => clientFetch.post<{ success: boolean }>("/notifications/read"),
++    remove: (mode: "all" | "selected", ids: number[]) => clientFetch.delete("/notifications", {
++        body: JSON.stringify({
++            mode,
++            notifications: ids
++        })
++    }, { use_json: true }),
++    profile: () => clientFetch.get<AuthProfile>("/profiles/me"),
++}
+diff --git a/frontend/src/features/notifications/api/routes.ts b/frontend/src/features/notifications/api/routes.ts
+new file mode 100644
+--- /dev/null
++++ b/frontend/src/features/notifications/api/routes.ts
+@@ -0,0 +1,14 @@
++import type { ApiConfig } from "@/lib/api/api-config.type"
++export const notificationsApiConfig: ApiConfig = {
++    "/notifications": {
++        GET: {
++            mode: "proxy",
++            url: "/notifications"
++        },
++        DELETE: {
++            mode: "proxy",
++            url: "/notifications"
++        }
++    },
++    "/notifications/read": { POST: { mode: "proxy", url: "/notifications/read" } },
++}
+diff --git a/frontend/src/features/notifications/components/NotificationItem.tsx b/frontend/src/features/notifications/components/NotificationItem.tsx
+new file mode 100644
+--- /dev/null
++++ b/frontend/src/features/notifications/components/NotificationItem.tsx
+@@ -0,0 +1,157 @@
++"use client"
++
++import DateListItem from "@/components/date-list/DateListItem"
++import { Avatar, Box, Typography } from "@mui/material"
++import PersonRoundedIcon from "@mui/icons-material/PersonRounded"
++import MenuBookRoundedIcon from "@mui/icons-material/MenuBookRounded"
++import NotificationsRoundedIcon from "@mui/icons-material/NotificationsRounded"
++import type Notification from "@/types/notification/notification"
++import { NotificationType } from "@/types/notification/notification"
++import type { ReactNode } from "react"
++
++const labels: Record<number, string> = {
++    [NotificationType.ProfileSubscribed]: "Новый подписчик",
++    [NotificationType.CommentLiked]: "Ваш комментарий понравился",
++    [NotificationType.CommentReplied]: "Ответ на комментарий",
++    [NotificationType.CommentDeleted]: "Комментарий удалён",
++    [NotificationType.TranslationChapterAdded]: "Добавлена новая глава",
++    [NotificationType.MangaModerated]: "Результат модерации манги",
++}
++
++// Composition shares the date-list layout while event families own their appearance.
++type NotificationItemProps = {
++    notification: Notification,
++    endAdornment?: ReactNode
++}
++
++function NotificationItemLayout({ notification, adornment, endAdornment }: {
++    notification: Notification,
++    adornment: ReactNode,
++    endAdornment?: ReactNode
++}) {
++    const message = typeof notification.detail.message === "string" ? notification.detail.message : undefined
++
++    return (
++        <Box
++            sx={{
++                bgcolor: notification.read_at === null ? "action.hover" : "transparent"
++            }}
++        >
++            <DateListItem
++                startAdornment={adornment}
++                endAdornment={
++                    <>
++                        {notification.read_at === null && (
++                            <Box
++                                component="span"
++                                aria-label="Не прочитано"
++                                sx={{
++                                    width: 8,
++                                    height: 8,
++                                    flexShrink: 0,
++                                    mr: 1,
++                                    borderRadius: "50%",
++                                    bgcolor: "primary.main"
++                                }}
++                            />
++                        )}
++                        {endAdornment}
++                    </>
++                }
++            >
++                <Typography
++                    sx={{
++                        fontWeight: notification.read_at === null ? 600 : 400
++                    }}
++                >
++                    {labels[notification.type_id] ?? "Новое уведомление"}
++                </Typography>
++                {message && (
++                    <Typography
++                        variant="body2"
++                        sx={{
++                            whiteSpace: "pre-wrap",
++                            overflowWrap: "anywhere"
++                        }}
++                    >
++                        {message}
++                    </Typography>
++                )}
++                <Typography
++                    variant="caption"
++                    color="textSecondary"
++                    component="div"
++                >
++                    <time dateTime={notification.created_at}>
++                        {new Date(notification.created_at).toLocaleString("ru-RU")}
++                    </time>
++                </Typography>
++            </DateListItem>
++        </Box>
++    )
++}
++
++export function ProfileNotificationItem({ notification, endAdornment }: NotificationItemProps) {
++    return (
++        <NotificationItemLayout
++            notification={notification}
++            endAdornment={endAdornment}
++            adornment={
++                <Avatar sx={{ bgcolor: "primary.main" }}>
++                    <PersonRoundedIcon />
++                </Avatar>
++            }
++        />
++    )
++}
++
++export function MangaNotificationItem({ notification, endAdornment }: NotificationItemProps) {
++    return (
++        <NotificationItemLayout
++            notification={notification}
++            endAdornment={endAdornment}
++            adornment={
++                <Avatar
++                    variant="rounded"
++                    sx={{
++                        width: 40,
++                        height: 56,
++                        bgcolor: "secondary.main"
++                    }}
++                >
++                    <MenuBookRoundedIcon />
++                </Avatar>
++            }
++        />
++    )
++}
++
++export default function NotificationItem({ notification, endAdornment }: NotificationItemProps) {
++    if (notification.type_id >= NotificationType.ProfileSubscribed && notification.type_id <= NotificationType.CommentDeleted)
++        return (
++            <ProfileNotificationItem
++                notification={notification}
++                endAdornment={endAdornment}
++            />
++        )
++
++    if (notification.type_id === NotificationType.TranslationChapterAdded || notification.type_id === NotificationType.MangaModerated)
++        return (
++            <MangaNotificationItem
++                notification={notification}
++                endAdornment={endAdornment}
++            />
++        )
++
++    return (
++        <NotificationItemLayout
++            notification={notification}
++            endAdornment={endAdornment}
++            adornment={
++                <Avatar>
++                    <NotificationsRoundedIcon />
++                </Avatar>
++            }
++        />
++    )
++}
+diff --git a/frontend/src/features/notifications/components/NotificationsList.tsx b/frontend/src/features/notifications/components/NotificationsList.tsx
+new file mode 100644
+--- /dev/null
++++ b/frontend/src/features/notifications/components/NotificationsList.tsx
+@@ -0,0 +1,124 @@
++"use client"
++
++import { useEffect } from "react"
++import { Box, Button, Checkbox, CircularProgress, Typography } from "@mui/material"
++import DateList from "@/components/date-list/DateList"
++import DateListGroup from "@/components/date-list/DateListGroup"
++import { useAppDispatch, useAppSelector } from "@/lib/state/hooks"
++import { loadNotifications, NotificationView, setNotificationSelected } from "../states/slice"
++import NotificationItem from "./NotificationItem"
++import type Notification from "@/types/notification/notification"
++import InfiniteScroll from "react-infinite-scroll-component"
++
++export default function NotificationsList({ view = "page" }: { view?: NotificationView }) {
++    const dispatch = useAppDispatch()
++    const state = useAppSelector(state => state.notifications)
++    const profileID = useAppSelector(state => state.auth.authProfile.profile.profile?.id)
++    const list = state[view]
++
++    useEffect(() => {
++        dispatch(loadNotifications({ view }))
++    }, [dispatch, view, profileID])
++
++    const entries = list.items
++    const loader = (
++        <Box
++            sx={{
++                display: "flex",
++                justifyContent: "center",
++                py: 3
++            }}
++        >
++            <CircularProgress
++                aria-label="Загрузка уведомлений"
++                size={24}
++            />
++        </Box>
++    )
++    const groups = new Map<string, Notification[]>()
++
++    for (const entry of entries) {
++        const date = entry.created_at.split("T")[0]
++        groups.set(date, [...(groups.get(date) ?? []), entry])
++    }
++
++    const items = view === "menu" ? entries.map(entry => (
++        <NotificationItem
++            key={entry.id}
++            notification={entry}
++        />
++    )) : (
++        <DateList>
++            {Array.from(groups, ([date, entries]) => (
++                <DateListGroup
++                    key={date}
++                    date={date}
++                >
++                    {entries.map(entry => (
++                        <NotificationItem
++                            key={entry.id}
++                            notification={entry}
++                            endAdornment={
++                                <Checkbox
++                                    checked={state.allSelected || state.selectedIDs.includes(entry.id)}
++                                    disabled={state.deleting || state.reading}
++                                    slotProps={{
++                                        input: {
++                                            "aria-label": `Выбрать уведомление ${entry.id}`
++                                        }
++                                    }}
++                                    onChange={(_event, selected) => dispatch(setNotificationSelected({ id: entry.id, selected }))}
++                                />
++                            }
++                        />
++                    ))}
++                </DateListGroup>
++            ))}
++        </DateList>
++    )
++
++    return (
++        <>
++            {view === "page" ? (
++                <InfiniteScroll
++                    dataLength={entries.length}
++                    hasMore={list.page > 0 && list.page * 20 < list.total && !list.error && !state.reading && !state.deleting}
++                    next={() => dispatch(loadNotifications({ view, page: list.page + 1 }))}
++                    loader={loader}
++                    style={{ overflow: "hidden" }}
++                >
++                    {items}
++                </InfiniteScroll>
++            ) : items}
++            {(list.loading || state.reading || state.deleting) && loader}
++            {list.error && (
++                <Box
++                    sx={{
++                        textAlign: "center",
++                        p: 2
++                    }}
++                >
++                    <Typography color="error">
++                        Не удалось загрузить уведомления.
++                    </Typography>
++                    <Button
++                        onClick={() => dispatch(loadNotifications({ view, page: list.requestedPage }))}
++                    >
++                        Повторить загрузку
++                    </Button>
++                </Box>
++            )}
++            {!list.loading && !state.reading && !state.deleting && !list.error && !entries.length && (
++                <Typography
++                    color="textSecondary"
++                    sx={{
++                        textAlign: "center",
++                        p: 3
++                    }}
++                >
++                    У вас пока нет уведомлений.
++                </Typography>
++            )}
++        </>
++    )
++}
+diff --git a/frontend/src/features/notifications/components/NotificationsMenu.tsx b/frontend/src/features/notifications/components/NotificationsMenu.tsx
+new file mode 100644
+--- /dev/null
++++ b/frontend/src/features/notifications/components/NotificationsMenu.tsx
+@@ -0,0 +1,127 @@
++"use client"
++
++import { useState } from "react"
++import {
++    Badge,
++    Box,
++    Button,
++    Divider,
++    IconButton,
++    Menu,
++    Typography
++} from "@mui/material"
++import NotificationsIcon from "@mui/icons-material/Notifications"
++import Link from "next/link"
++import { routes } from "@/constants/routes/main.routes"
++import { selectUnredNotificationsCount } from "@/features/auth/states/auth-profile/auth-profile.slice"
++import { useAppSelector } from "@/lib/state/hooks"
++import NotificationsList from "./NotificationsList"
++import ReadAllNotificationsButton from "./ReadAllNotificationsButton"
++
++export default function NotificationsMenu() {
++    const count = useAppSelector(selectUnredNotificationsCount)
++    const [anchor, setAnchor] = useState<HTMLButtonElement | null>(null)
++
++    return (
++        <>
++            <IconButton
++                aria-label="Уведомления"
++                aria-expanded={!!anchor}
++                aria-controls={anchor ? "notifications-popover" : undefined}
++                onClick={event => setAnchor(event.currentTarget)}
++            >
++                <Badge
++                    badgeContent={count}
++                    color="error"
++                >
++                    <NotificationsIcon
++                        sx={{
++                            width: 22,
++                            height: 22
++                        }}
++                    />
++                </Badge>
++            </IconButton>
++            <Menu
++                disableAutoFocusItem
++                slotProps={{
++                    list: {
++                        component: "div",
++                        sx: {
++                            pb: 0
++                        }
++                    }
++                }}
++                id="notifications-popover"
++                open={!!anchor}
++                anchorEl={anchor}
++                onClose={() => setAnchor(null)}
++                anchorOrigin={{
++                    vertical: "bottom",
++                    horizontal: "right"
++                }}
++                transformOrigin={{
++                    vertical: "top",
++                    horizontal: "right"
++                }}
++            >
++                <Box
++                    sx={{
++                        width: 380,
++                        maxWidth: "calc(100vw - 32px)",
++                        "& .MuiButton-root:not(.Mui-disabled)": {
++                            color: "text.primary"
++                        }
++                    }}
++                >
++                    <Box
++                        sx={{
++                            px: 2,
++                            py: 1
++                        }}
++                    >
++                        <Typography
++                            component="h2"
++                            align="center"
++                            sx={{
++                                fontWeight: 600
++                            }}
++                        >
++                            Уведомления
++                        </Typography>
++                    </Box>
++                    <ReadAllNotificationsButton />
++                    <Divider sx={{ my: 1 }} />
++                    <Box
++                        sx={{
++                            maxHeight: "60vh",
++                            overflowY: "auto"
++                        }}
++                    >
++                        <NotificationsList view="menu" />
++                    </Box>
++                    <Divider />
++                    <Box
++                        sx={{
++                            bgcolor: "action.hover"
++                        }}
++                    >
++                        <Button
++                            component={Link}
++                            href={routes.notifications.index}
++                            fullWidth
++                            onClick={() => setAnchor(null)}
++                            sx={{
++                                px: 2,
++                                py: 2,
++                                borderRadius: 0
++                            }}
++                        >
++                            Показать все уведомления
++                        </Button>
++                    </Box>
++                </Box>
++            </Menu>
++        </>
++    )
++}
+diff --git a/frontend/src/features/notifications/components/NotificationsOptions.tsx b/frontend/src/features/notifications/components/NotificationsOptions.tsx
+new file mode 100644
+--- /dev/null
++++ b/frontend/src/features/notifications/components/NotificationsOptions.tsx
+@@ -0,0 +1,47 @@
++"use client"
++
++import { Box, Button, Checkbox, FormControlLabel } from "@mui/material"
++import { useAppDispatch, useAppSelector } from "@/lib/state/hooks"
++import {
++    deleteNotifications,
++    selectDeleteNotificationsDisabled,
++    setAllNotificationsSelected
++} from "../states/slice"
++
++export default function NotificationsOptions() {
++    const dispatch = useAppDispatch()
++    const allSelected = useAppSelector(state => state.notifications.allSelected)
++    const deleting = useAppSelector(state => state.notifications.deleting)
++    const reading = useAppSelector(state => state.notifications.reading)
++    const items = useAppSelector(state => state.notifications.page.items)
++    const deleteDisabled = useAppSelector(selectDeleteNotificationsDisabled)
++
++    return (
++        <Box
++            sx={{
++                display: "flex",
++                alignItems: "center",
++                justifyContent: "end"
++            }}
++        >
++            <FormControlLabel
++                control={
++                    <Checkbox
++                        checked={allSelected}
++                        disabled={deleting || reading || !items.length}
++                        onChange={(_event, checked) => dispatch(setAllNotificationsSelected(checked))}
++                    />
++                }
++                label="Выбрать все"
++            />
++            <Button
++                variant="contained"
++                disabled={deleteDisabled}
++                loading={deleting}
++                onClick={() => dispatch(deleteNotifications())}
++            >
++                Удалить
++            </Button>
++        </Box>
++    )
++}
+diff --git a/frontend/src/features/notifications/components/ReadAllNotificationsButton.tsx b/frontend/src/features/notifications/components/ReadAllNotificationsButton.tsx
+new file mode 100644
+--- /dev/null
++++ b/frontend/src/features/notifications/components/ReadAllNotificationsButton.tsx
+@@ -0,0 +1,38 @@
++"use client"
++
++import { Button } from "@mui/material"
++import MarkEmailReadIcon from "@mui/icons-material/MarkEmailRead"
++import { useAppDispatch, useAppSelector } from "@/lib/state/hooks"
++import { selectUnredNotificationsCount } from "@/features/auth/states/auth-profile/auth-profile.slice"
++import { readAllNotifications } from "../states/slice"
++
++export default function ReadAllNotificationsButton() {
++    const dispatch = useAppDispatch()
++    const reading = useAppSelector(state => state.notifications.reading)
++    const deleting = useAppSelector(state => state.notifications.deleting)
++    const count = useAppSelector(selectUnredNotificationsCount) ?? 0
++
++    return (
++        <Button
++            component={"button"}
++            fullWidth
++            startIcon={<MarkEmailReadIcon />}
++            disabled={reading || deleting || count === 0}
++            onClick={() => dispatch(readAllNotifications())}
++            sx={{
++                px: 2,
++                py: 1,
++                borderRadius: 0,
++                justifyContent: "flex-start",
++                color: "text.primary",
++                fontSize: "1rem",
++                "& .MuiButton-startIcon": {
++                    ml: 0,
++                    mr: 2
++                }
++            }}
++        >
++            {reading ? "Читаем…" : "Прочитать все"}
++        </Button>
++    )
++}
+diff --git a/frontend/src/features/notifications/pages/NotificationsPage.tsx b/frontend/src/features/notifications/pages/NotificationsPage.tsx
+new file mode 100644
+--- /dev/null
++++ b/frontend/src/features/notifications/pages/NotificationsPage.tsx
+@@ -0,0 +1,55 @@
++"use client"
++
++import { Box, Container } from "@mui/material"
++import { notFound } from "next/navigation"
++import { AppMobilePageHeader, BackButton } from "@/components/app/AppPageHeader"
++import { Typography } from "@mui/material"
++import MobileContainer from "@/components/MobileContainer"
++import { selectAuthProfile } from "@/features/auth/states/auth-profile/auth-profile.slice"
++import { useAppSelector } from "@/lib/state/hooks"
++import NotificationsList from "../components/NotificationsList"
++import NotificationsOptions from "../components/NotificationsOptions"
++
++export default function NotificationsPage({ desktop = false }: { desktop?: boolean }) {
++    const profile = useAppSelector(selectAuthProfile)
++
++    if (!profile)
++        return notFound()
++
++    const content = (
++        <>
++            <Box
++                sx={{
++                    display: "flex",
++                    justifyContent: "flex-end",
++                    py: 2
++                }}
++            >
++                <NotificationsOptions />
++            </Box>
++            <NotificationsList />
++        </>
++    )
++
++    return desktop ? (
++        <Container
++            maxWidth="lg"
++            sx={{ mt: 10 }}
++        >
++            <Typography variant="h1">
++                Уведомления
++            </Typography>
++            {content}
++        </Container>
++    ) : (
++        <>
++            <AppMobilePageHeader
++                label="Уведомления"
++                startAdornment={<BackButton />}
++            />
++            <MobileContainer>
++                {content}
++            </MobileContainer>
++        </>
++    )
++}
+diff --git a/frontend/src/features/notifications/states/slice.ts b/frontend/src/features/notifications/states/slice.ts
+new file mode 100644
+--- /dev/null
++++ b/frontend/src/features/notifications/states/slice.ts
+@@ -0,0 +1,187 @@
++import { createAsyncThunk, createSlice, PayloadAction } from "@reduxjs/toolkit"
++import type Notification from "@/types/notification/notification"
++import { notificationsClientAPI } from "../api/client.api"
++import {
++    setAuthProfile,
++    setUnreadNotificationsCount
++} from "@/features/auth/states/auth-profile/auth-profile.slice"
++import { openSnackbar } from "@/features/global/states/app/slice"
++
++export type NotificationView = "menu" | "page"
++
++const emptyView = () => ({
++    items: [] as Notification[],
++    page: 0,
++    requestedPage: 1,
++    total: 0,
++    loading: false,
++    error: false
++})
++
++const initialState = {
++    menu: emptyView(),
++    page: emptyView(),
++    reading: false,
++    deleting: false,
++    allSelected: false,
++    selectedIDs: [] as number[]
++}
++
++type RootState = { notifications: typeof initialState }
++
++export const loadNotifications = createAsyncThunk(
++    "notifications/load",
++    async ({ view, page = 1 }: { view: NotificationView, page?: number }) =>
++        notificationsClientAPI.list(page, view === "menu" ? 5 : 20)
++)
++
++export const readAllNotifications = createAsyncThunk(
++    "notifications/readAll",
++    async (_: void, { dispatch }) => {
++        try {
++            await notificationsClientAPI.readAll()
++        } catch (error) {
++            dispatch(openSnackbar({
++                type: "error",
++                message: "Не удалось прочитать уведомления. Попробуйте ещё раз."
++            }))
++            throw error
++        }
++
++        dispatch(invalidateNotifications())
++        await dispatch(loadNotifications({ view: "menu" }))
++        await dispatch(loadNotifications({ view: "page" }))
++
++        // A failed refresh must not turn a successful mutation into a failed one.
++        try {
++            const response = await notificationsClientAPI.profile()
++            dispatch(setUnreadNotificationsCount(response.data.unread_notifications_count))
++        } catch {
++            dispatch(openSnackbar({
++                type: "error",
++                message: "Уведомления прочитаны, но не удалось обновить счётчик. Повторите обновление."
++            }))
++        }
++    }
++)
++
++export const deleteNotifications = createAsyncThunk(
++    "notifications/delete",
++    async (_: void, { dispatch, getState }) => {
++        const state = (getState() as RootState).notifications
++        const mode = state.allSelected ? "all" : "selected"
++        const ids = state.allSelected ? [] : state.selectedIDs
++
++        try {
++            await notificationsClientAPI.remove(mode, ids)
++        } catch (error) {
++            dispatch(openSnackbar({
++                type: "error",
++                message: "Не удалось удалить уведомления. Попробуйте ещё раз."
++            }))
++            throw error
++        }
++
++        // Reload from page one because deletion shifts the API's page offsets.
++        dispatch(invalidateNotifications())
++        await dispatch(loadNotifications({ view: "menu" }))
++        await dispatch(loadNotifications({ view: "page" }))
++
++        try {
++            const response = await notificationsClientAPI.profile()
++            dispatch(setUnreadNotificationsCount(response.data.unread_notifications_count))
++        } catch {
++            dispatch(openSnackbar({
++                type: "error",
++                message: "Уведомления удалены, но не удалось обновить счётчик. Повторите обновление."
++            }))
++        }
++    }
++)
++
++const slice = createSlice({
++    name: "notifications",
++    initialState,
++    reducers: {
++        invalidateNotifications: state => {
++            state.menu = emptyView()
++            state.page = emptyView()
++            state.selectedIDs = []
++            state.allSelected = false
++        },
++        setAllNotificationsSelected: (state, action: PayloadAction<boolean>) => {
++            state.allSelected = action.payload
++            state.selectedIDs = []
++        },
++        setNotificationSelected: (state, action: PayloadAction<{ id: number, selected: boolean }>) => {
++            const { id, selected } = action.payload
++
++            if (state.allSelected) {
++                state.selectedIDs = state.page.items.map(item => item.id)
++                state.allSelected = false
++            }
++
++            state.selectedIDs = state.selectedIDs.filter(selectedID => selectedID !== id)
++
++            if (selected)
++                state.selectedIDs.push(id)
++        }
++    },
++    extraReducers: builder => builder
++        .addCase(setAuthProfile, () => initialState)
++        .addCase(loadNotifications.pending, (state, action) => {
++            const view = state[action.meta.arg.view]
++            view.loading = true
++            view.requestedPage = action.meta.arg.page ?? 1
++            view.error = false
++        })
++        .addCase(loadNotifications.fulfilled, (state, action) => {
++            const view = state[action.meta.arg.view]
++            const { data, pagination } = action.payload
++
++            view.items = pagination.page === 1 ? data : Array.from(
++                new Map([...view.items, ...data].map(item => [item.id, item])).values()
++            )
++
++            view.page = pagination.page
++            view.total = pagination.total_count
++            view.loading = false
++        })
++        .addCase(loadNotifications.rejected, (state, action) => {
++            const view = state[action.meta.arg.view]
++            view.loading = false
++            view.error = true
++        })
++        .addCase(readAllNotifications.pending, state => {
++            state.reading = true
++        })
++        .addCase(readAllNotifications.fulfilled, state => {
++            state.reading = false
++        })
++        .addCase(readAllNotifications.rejected, state => {
++            state.reading = false
++        })
++        .addCase(deleteNotifications.pending, state => {
++            state.deleting = true
++        })
++        .addCase(deleteNotifications.fulfilled, state => {
++            state.deleting = false
++        })
++        .addCase(deleteNotifications.rejected, state => {
++            state.deleting = false
++        })
++})
++
++export const selectDeleteNotificationsDisabled = (state: RootState) => {
++    const notifications = state.notifications
++    return notifications.page.loading || notifications.deleting || notifications.reading ||
++        !notifications.page.items.length || (!notifications.allSelected && !notifications.selectedIDs.length)
++}
++
++export const {
++    invalidateNotifications,
++    setAllNotificationsSelected,
++    setNotificationSelected
++} = slice.actions
++
++export default slice.reducer

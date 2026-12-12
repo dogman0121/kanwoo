@@ -1,0 +1,331 @@
+diff --git a/frontend/src/features/notifications/components/NotificationsMenu.tsx b/frontend/src/features/notifications/components/NotificationsMenu.tsx
+--- a/frontend/src/features/notifications/components/NotificationsMenu.tsx
++++ b/frontend/src/features/notifications/components/NotificationsMenu.tsx
+@@ -1,136 +1,127 @@
+-"use client"
+-
+-import { useState } from "react"
+-import {
+-    Badge,
+-    Box,
+-    Button,
+-    Divider,
+-    IconButton,
+-    ListItemIcon,
+-    ListItemText,
+-    Menu,
+-    Typography
+-} from "@mui/material"
+-import NotificationsIcon from "@mui/icons-material/Notifications"
+-import ArrowForwardIosRoundedIcon from "@mui/icons-material/ArrowForwardIosRounded"
+-import Link from "next/link"
+-import { routes } from "@/constants/routes/main.routes"
+-import { selectUnredNotificationsCount } from "@/features/auth/states/auth-profile/auth-profile.slice"
+-import { useAppSelector } from "@/lib/state/hooks"
+-import NotificationsList from "./NotificationsList"
+-import ReadAllNotificationsButton from "./ReadAllNotificationsButton"
+-
+-export default function NotificationsMenu() {
+-    const count = useAppSelector(selectUnredNotificationsCount)
+-    const [anchor, setAnchor] = useState<HTMLButtonElement | null>(null)
+-
+-    return (
+-        <>
+-            <IconButton
+-                aria-label="Уведомления"
+-                aria-expanded={!!anchor}
+-                aria-controls={anchor ? "notifications-popover" : undefined}
+-                onClick={event => setAnchor(event.currentTarget)}
+-            >
+-                <Badge
+-                    badgeContent={count}
+-                    color="error"
+-                >
+-                    <NotificationsIcon
+-                        sx={{
+-                            width: 22,
+-                            height: 22
+-                        }}
+-                    />
+-                </Badge>
+-            </IconButton>
+-            <Menu
+-                disableAutoFocusItem
+-                slotProps={{
+-                    list: {
+-                        component: "div"
+-                    }
+-                }}
+-                id="notifications-popover"
+-                open={!!anchor}
+-                anchorEl={anchor}
+-                onClose={() => setAnchor(null)}
+-                anchorOrigin={{
+-                    vertical: "bottom",
+-                    horizontal: "right"
+-                }}
+-                transformOrigin={{
+-                    vertical: "top",
+-                    horizontal: "right"
+-                }}
+-            >
+-                <Box
+-                    sx={{
+-                        width: 380,
+-                        maxWidth: "calc(100vw - 32px)",
+-                        "& .MuiButton-root:not(.Mui-disabled)": {
+-                            color: "text.primary"
+-                        }
+-                    }}
+-                >
+-                    <Box
+-                        sx={{
+-                            px: 2,
+-                            py: 1,
+-                            display: "flex",
+-                            alignItems: "center",
+-                            justifyContent: "space-between"
+-                        }}
+-                    >
+-                        <Typography
+-                            component="h2"
+-                            sx={{
+-                                fontWeight: 600
+-                            }}
+-                        >
+-                            Уведомления
+-                        </Typography>
+-                        <ReadAllNotificationsButton />
+-                    </Box>
+-                    <Divider sx={{ my: 1 }} />
+-                    <Box
+-                        sx={{
+-                            maxHeight: "60vh",
+-                            overflowY: "auto"
+-                        }}
+-                    >
+-                        <NotificationsList view="menu" />
+-                    </Box>
+-                    <Divider />
+-                    <Button
+-                        component={Link}
+-                        href={routes.notifications.index}
+-                        fullWidth
+-                        onClick={() => setAnchor(null)}
+-                        sx={{
+-                            px: 2,
+-                            py: 1,
+-                            borderRadius: 0,
+-                            justifyContent: "flex-start",
+-                            fontSize: "1rem"
+-                        }}
+-                    >
+-                        <ListItemIcon>
+-                            <NotificationsIcon />
+-                        </ListItemIcon>
+-                        <ListItemText>
+-                            Показать все уведомления
+-                        </ListItemText>
+-                        <ArrowForwardIosRoundedIcon
+-                            sx={{
+-                                fontSize: 14,
+-                                ml: 1
+-                            }}
+-                        />
+-                    </Button>
+-                </Box>
+-            </Menu>
+-        </>
+-    )
+-}
++"use client"
++
++import { useState } from "react"
++import {
++    Badge,
++    Box,
++    Button,
++    Divider,
++    IconButton,
++    Menu,
++    Typography
++} from "@mui/material"
++import NotificationsIcon from "@mui/icons-material/Notifications"
++import Link from "next/link"
++import { routes } from "@/constants/routes/main.routes"
++import { selectUnredNotificationsCount } from "@/features/auth/states/auth-profile/auth-profile.slice"
++import { useAppSelector } from "@/lib/state/hooks"
++import NotificationsList from "./NotificationsList"
++import ReadAllNotificationsButton from "./ReadAllNotificationsButton"
++
++export default function NotificationsMenu() {
++    const count = useAppSelector(selectUnredNotificationsCount)
++    const [anchor, setAnchor] = useState<HTMLButtonElement | null>(null)
++
++    return (
++        <>
++            <IconButton
++                aria-label="Уведомления"
++                aria-expanded={!!anchor}
++                aria-controls={anchor ? "notifications-popover" : undefined}
++                onClick={event => setAnchor(event.currentTarget)}
++            >
++                <Badge
++                    badgeContent={count}
++                    color="error"
++                >
++                    <NotificationsIcon
++                        sx={{
++                            width: 22,
++                            height: 22
++                        }}
++                    />
++                </Badge>
++            </IconButton>
++            <Menu
++                disableAutoFocusItem
++                slotProps={{
++                    list: {
++                        component: "div",
++                        sx: {
++                            pb: 0
++                        }
++                    }
++                }}
++                id="notifications-popover"
++                open={!!anchor}
++                anchorEl={anchor}
++                onClose={() => setAnchor(null)}
++                anchorOrigin={{
++                    vertical: "bottom",
++                    horizontal: "right"
++                }}
++                transformOrigin={{
++                    vertical: "top",
++                    horizontal: "right"
++                }}
++            >
++                <Box
++                    sx={{
++                        width: 380,
++                        maxWidth: "calc(100vw - 32px)",
++                        "& .MuiButton-root:not(.Mui-disabled)": {
++                            color: "text.primary"
++                        }
++                    }}
++                >
++                    <Box
++                        sx={{
++                            px: 2,
++                            py: 1
++                        }}
++                    >
++                        <Typography
++                            component="h2"
++                            align="center"
++                            sx={{
++                                fontWeight: 600
++                            }}
++                        >
++                            Уведомления
++                        </Typography>
++                    </Box>
++                    <ReadAllNotificationsButton />
++                    <Divider sx={{ my: 1 }} />
++                    <Box
++                        sx={{
++                            maxHeight: "60vh",
++                            overflowY: "auto"
++                        }}
++                    >
++                        <NotificationsList view="menu" />
++                    </Box>
++                    <Divider />
++                    <Box
++                        sx={{
++                            bgcolor: "action.hover"
++                        }}
++                    >
++                        <Button
++                            component={Link}
++                            href={routes.notifications.index}
++                            fullWidth
++                            onClick={() => setAnchor(null)}
++                            sx={{
++                                px: 2,
++                                py: 2,
++                                borderRadius: 0
++                            }}
++                        >
++                            Показать все уведомления
++                        </Button>
++                    </Box>
++                </Box>
++            </Menu>
++        </>
++    )
++}
+diff --git a/frontend/src/features/notifications/components/ReadAllNotificationsButton.tsx b/frontend/src/features/notifications/components/ReadAllNotificationsButton.tsx
+--- a/frontend/src/features/notifications/components/ReadAllNotificationsButton.tsx
++++ b/frontend/src/features/notifications/components/ReadAllNotificationsButton.tsx
+@@ -1,22 +1,38 @@
+-"use client"
+-
+-import { Button } from "@mui/material"
+-import { useAppDispatch, useAppSelector } from "@/lib/state/hooks"
+-import { selectUnredNotificationsCount } from "@/features/auth/states/auth-profile/auth-profile.slice"
+-import { readAllNotifications } from "../states/slice"
+-
+-export default function ReadAllNotificationsButton() {
+-    const dispatch = useAppDispatch()
+-    const reading = useAppSelector(state => state.notifications.reading)
+-    const deleting = useAppSelector(state => state.notifications.deleting)
+-    const count = useAppSelector(selectUnredNotificationsCount) ?? 0
+-
+-    return (
+-        <Button
+-            disabled={reading || deleting || count === 0}
+-            onClick={() => dispatch(readAllNotifications())}
+-        >
+-            {reading ? "Читаем…" : "Прочитать все"}
+-        </Button>
+-    )
+-}
++"use client"
++
++import { Button } from "@mui/material"
++import MarkEmailReadIcon from "@mui/icons-material/MarkEmailRead"
++import { useAppDispatch, useAppSelector } from "@/lib/state/hooks"
++import { selectUnredNotificationsCount } from "@/features/auth/states/auth-profile/auth-profile.slice"
++import { readAllNotifications } from "../states/slice"
++
++export default function ReadAllNotificationsButton() {
++    const dispatch = useAppDispatch()
++    const reading = useAppSelector(state => state.notifications.reading)
++    const deleting = useAppSelector(state => state.notifications.deleting)
++    const count = useAppSelector(selectUnredNotificationsCount) ?? 0
++
++    return (
++        <Button
++            component={"button"}
++            fullWidth
++            startIcon={<MarkEmailReadIcon />}
++            disabled={reading || deleting || count === 0}
++            onClick={() => dispatch(readAllNotifications())}
++            sx={{
++                px: 2,
++                py: 1,
++                borderRadius: 0,
++                justifyContent: "flex-start",
++                color: "text.primary",
++                fontSize: "1rem",
++                "& .MuiButton-startIcon": {
++                    ml: 0,
++                    mr: 2
++                }
++            }}
++        >
++            {reading ? "Читаем…" : "Прочитать все"}
++        </Button>
++    )
++}

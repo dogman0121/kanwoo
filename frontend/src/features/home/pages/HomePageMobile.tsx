@@ -3,8 +3,11 @@
 import SiteLogo from "@/components/SiteLogo"
 import { AppBar, IconButton, Slide, Toolbar, useScrollTrigger } from "@mui/material"
 import SearchRoundedIcon from '@mui/icons-material/SearchRounded';
+import NotificationsButton from "@/app/(default-layout)/_layouts/components/NotificationsButton";
+import { routes } from "@/constants/routes/main.routes";
+import { selectAuthProfile, selectUnredNotificationsCount } from "@/features/auth/states/auth-profile/auth-profile.slice";
 import { Box } from "@mui/system"
-import { useAppDispatch } from "@/lib/state/hooks";
+import { useAppDispatch, useAppSelector } from "@/lib/state/hooks";
 import { setSearchModalOpen } from "@/features/global/states/app/slice";
 import { HomePageMap } from "../types/hero";
 import HomeBlock from "../components/HomeBlock";
@@ -26,6 +29,8 @@ function HideOnScroll({children}: {children: React.ReactElement}) {
 
 function Header() {
     const dispatch = useAppDispatch()
+    const profile = useAppSelector(selectAuthProfile)
+    const count = useAppSelector(selectUnredNotificationsCount)
 
     return (
         <HideOnScroll>
@@ -40,11 +45,19 @@ function Header() {
                         }}
                     >
                         <SiteLogo />
-                        <IconButton
-                            onClick={() => dispatch(setSearchModalOpen(true))}
-                        >
-                            <SearchRoundedIcon />
-                        </IconButton>
+                        <Box sx={{ display: "flex", alignItems: "center" }}>
+                            {profile && (
+                                <NotificationsButton
+                                    count={count}
+                                    href={routes.notifications.index}
+                                />
+                            )}
+                            <IconButton
+                                onClick={() => dispatch(setSearchModalOpen(true))}
+                            >
+                                <SearchRoundedIcon />
+                            </IconButton>
+                        </Box>
                     </Box>
                 </Toolbar>
             </AppBar>

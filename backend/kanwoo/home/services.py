@@ -1,5 +1,5 @@
 from kanwoo.manga.services import MangaStatsService
-from kanwoo.chapter.services import ChapterService
+from kanwoo.chapter.services.chapter import ChapterService
 from kanwoo.reading_progress.services import ReadingBookmarkService
 from .dto import HeroBlockDTO, HeroMangaDataDTO, HomeMapItemDTO, LastAddedChaptersDTO, ReadingProgressDTO
 from .schemas import HeroBlockType

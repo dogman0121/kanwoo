@@ -18,6 +18,8 @@ class UpdateTranslationDTO:
     name: str
     privacy_id: int
     default_reading_mode_id: ReadingModeEnum
+    main_color: str | None = None
+    main_color_supplied: bool = False
 
 @dataclass
 class TranslationListContextDTO:

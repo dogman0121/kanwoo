@@ -1,5 +1,5 @@
 from sqlalchemy.ext.hybrid import hybrid_property, hybrid_method
-from sqlalchemy import ForeignKey, DateTime, or_, and_, func, select
+from sqlalchemy import ForeignKey, DateTime, String, or_, and_, func, select
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 from datetime import datetime
 from typing import Optional
@@ -22,6 +22,7 @@ class Translation(BaseModel):
 
     id: Mapped[int] = mapped_column(primary_key=True, autoincrement=True)
     name: Mapped[str] = mapped_column(nullable=True)
+    main_color: Mapped[str | None] = mapped_column(String(7))
     privacy_id: Mapped[int] = mapped_column(ForeignKey("privacy.id"), nullable=True)
     manga_id: Mapped[int] = mapped_column(ForeignKey("manga.id"))
     lang_id: Mapped[str] = mapped_column(ForeignKey("language.id"), nullable=True)

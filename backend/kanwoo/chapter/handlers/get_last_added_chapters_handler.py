@@ -5,7 +5,7 @@ from kanwoo.middleware import pagination
 from kanwoo.utils import respond
 from kanwoo.profile.middleware import profile_required
 from kanwoo.home.schemas import GetHomeChapterSchema
-from kanwoo.chapter.services import ChapterService
+from kanwoo.chapter.services.chapter import ChapterService
 from kanwoo.chapter.schemas import GetChapterSchemaMini, GetChapterContextSchema
 
 

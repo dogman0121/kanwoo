@@ -19,6 +19,7 @@ class ChapterDetailsDTO:
     privacy_id: int
     name: str | None = None
     extra_number: int | None = None
+    main_color: str | None = None
 
 
 @dataclass(frozen=True)
@@ -29,6 +30,7 @@ class CreateStudioChapterDTO(ChapterDetailsDTO):
 @dataclass(frozen=True)
 class UpdateStudioChapterDTO(ChapterDetailsDTO):
     pages: list[ChapterPageDTO]
+    main_color_supplied: bool = False
 
 
 @dataclass

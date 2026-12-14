@@ -8,7 +8,7 @@ from kanwoo.exceptions import ApiBadRequest
 from kanwoo.profile.middleware import profile_required
 from kanwoo.translation.services import TranslationPublicService
 
-from kanwoo.chapter.services import ChapterPublicService
+from kanwoo.chapter.services.chapter_public import ChapterPublicService
 from kanwoo.chapter.schemas import (
     GetChapterSchemaMini, 
 )

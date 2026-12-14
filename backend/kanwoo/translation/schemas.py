@@ -19,6 +19,7 @@ class GetTranslationSchemaMini(Schema):
     created_at = fields.DateTime()
 
 class GetTranslationSchemaFull(GetTranslationSchemaMini):
+    main_color = fields.String(allow_none=True, dump_default=None)
     creator = fields.Nested(GetProfileSchema)
     lang = fields.Nested(LanguageSchema)
     privacy = fields.Nested(PrivacySchema)

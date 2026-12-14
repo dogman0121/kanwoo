@@ -1,14 +1,14 @@
 from dependency_injector import providers, containers
 
 from .repositories import ChapterRepository
-from .services import (
-    ChapterPageService, 
-    ChapterPagesOptimizationService,
-    ChapterService,
-    ChapterContextService,
-    ChapterPublicService,
-    ChapterFrontendMetadataService
-)
+from kanwoo.chapter.services.chapter_page import ChapterPageService
+from kanwoo.chapter.services.chapter_pages_optimization import ChapterPagesOptimizationService
+from kanwoo.chapter.services.chapter_dynamic_light import ChapterDynamicLightService
+from kanwoo.chapter.services.chapter_dynamic_light_job import ChapterDynamicLightJobService
+from kanwoo.chapter.services.chapter import ChapterService
+from kanwoo.chapter.services.chapter_context import ChapterContextService
+from kanwoo.chapter.services.chapter_public import ChapterPublicService
+from kanwoo.chapter.services.chapter_frontend_metadata import ChapterFrontendMetadataService
 from .permissions import ChapterPolicy
 
 
@@ -30,6 +30,20 @@ class ChapterContainer(containers.DeclarativeContainer):
 
     chapter_policy = providers.Singleton(
         ChapterPolicy
+    )
+
+    chapter_dynamic_light_service = providers.Factory(
+        ChapterDynamicLightService,
+        image_factory=image_service_factory,
+        storage=file_storage,
+    )
+
+    chapter_dynamic_light_job_service = providers.Factory(
+        ChapterDynamicLightJobService,
+        repository=chapter_repo,
+        storage=file_storage,
+        dynamic_light=chapter_dynamic_light_service,
+        unit_of_work=unit_of_work,
     )
 
     chapter_pages_optimization_service = providers.Factory(

@@ -115,35 +115,6 @@ class Chapter(BaseModel):
         server_default=str(ChapterPagesOptimizationStatus.COMPLETED.value)
     )
 
-    privacy: Mapped["Privacy"] = relationship()
-    legacy_pages: Mapped[list[Page]] = relationship(
-        primaryjoin=lambda: and_(Chapter.id == Page.chapter_id, Page.is_deleted.is_(False)),
-        order_by="Page.order"
-    )
-    chapter_pages: Mapped[list[ChapterPage]] = relationship(
-        cascade="all, delete-orphan", order_by="ChapterPage.order"
-    )
-
-    @property
-    def pages(self) -> list[Page | ChapterPage | OptimizedPage]:
-        originals = self.studio_pages
-        completed = ChapterPagesOptimizationStatus.COMPLETED.value
-        if self.optimization_status_id != completed:
-            return originals
-
-        pages = []
-        for page in originals:
-            if isinstance(page, ChapterPage) and page.is_orig and page.process_status_id == completed:
-                pages.extend(sorted(page.optimized_pages, key=lambda part: part.order))
-            else:
-                pages.append(page)
-        return pages
-
-    @property
-    def studio_pages(self) -> list[Page | ChapterPage]:
-        legacy = [page for page in self.legacy_pages if not page.is_deleted]
-        return sorted([*legacy, *self.chapter_pages], key=lambda page: page.order)
-
     translation: Mapped["Translation"] = relationship(back_populates="chapters")
     creator: Mapped["Profile"] = relationship()
     manga: Mapped["Manga"] = relationship(
@@ -152,6 +123,15 @@ class Chapter(BaseModel):
         secondary="translation",
         secondaryjoin="Translation.manga_id == Manga.id", 
         viewonly=True
+    )
+
+    privacy: Mapped["Privacy"] = relationship()
+    legacy_pages: Mapped[list[Page]] = relationship(
+        primaryjoin=lambda: and_(Chapter.id == Page.chapter_id, Page.is_deleted.is_(False)),
+        order_by="Page.order"
+    )
+    chapter_pages: Mapped[list[ChapterPage]] = relationship(
+        cascade="all, delete-orphan", order_by="ChapterPage.order"
     )
 
     __table_args__ = (
@@ -167,6 +147,26 @@ class Chapter(BaseModel):
             postgresql_nulls_not_distinct=True,
         ),
     )
+
+    @property
+    def studio_pages(self) -> list[Page | ChapterPage]:
+        legacy = [page for page in self.legacy_pages if not page.is_deleted]
+        return sorted([*legacy, *self.chapter_pages], key=lambda page: page.order)
+
+    @property
+    def pages(self) -> list[Page | ChapterPage | OptimizedPage]:
+        originals = self.studio_pages
+        completed = ChapterPagesOptimizationStatus.COMPLETED.value
+        if self.optimization_status_id != completed:
+            return originals
+
+        pages = []
+        for page in originals:
+            if isinstance(page, ChapterPage) and page.is_orig and page.process_status_id == completed:
+                pages.extend(sorted(page.optimized_pages, key=lambda part: part.order))
+            else:
+                pages.append(page)
+        return pages
 
     @hybrid_property
     def next_chapter(self):

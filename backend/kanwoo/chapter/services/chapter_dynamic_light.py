@@ -9,6 +9,7 @@ from PIL import Image
 
 from kanwoo.file_storage import FileStorageMixin
 from kanwoo.image import ImageServiceFactory, Img
+from kanwoo.logs import log_runtime
 
 
 CELL_SIZE = 50
@@ -65,6 +66,7 @@ class ChapterDynamicLightService:
         self.background_color_frequency_weight_func = background_color_frequency_weight_func
         self.background_color_bin_size = background_color_bin_size
 
+    @log_runtime
     def _generate_page_map(self, page: Img) -> Img:
         with Image.open(BytesIO(page.bytes)) as image:
             image_pixels = np.array(image.convert("RGB"))
@@ -90,6 +92,7 @@ class ChapterDynamicLightService:
             output_format="WEBP",
         )
 
+    @log_runtime
     def _merge_pages(self, pages: list[Img]) -> Image.Image:
         with ExitStack() as stack:
             images = list(map(
@@ -132,6 +135,7 @@ class ChapterDynamicLightService:
 
         return np.average(group_colors, axis=0, weights=weights)
 
+    @log_runtime
     def _generate_page_background_map(self, pages: list[Img]) -> Img:
         """Создаёт обе стороны карты фона по краям объединённых страниц."""
 
@@ -194,10 +198,12 @@ class ChapterDynamicLightService:
             output_format="WEBP",
         )
 
+    @log_runtime
     def generate_page_maps(self, pages: list[Img]) -> list[Img]:
         """Создаёт карты переданных страниц в исходном порядке."""
         return list(map(self._generate_page_map, pages))
 
+    @log_runtime
     def generate_background_map(self, pages: list[Img]) -> Img:
         """Создаёт общую карту фона для переданных страниц."""
         return self._generate_page_background_map(pages)

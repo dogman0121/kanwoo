@@ -7,9 +7,12 @@ import { Chapter, ChapterContext, ChapterMetadata } from "@/types/chapter"
 import { ReadingProgress } from "@/types/reading-progress"
 import { GetChapterPageResponseData, GetChapterPageResponseMetadata } from "./types"
 import { Comment, CommentContext } from "@/features/comment/types"
+import type { ChapterMedia } from "../types/chapter.type"
 
 
 export const chapterClientApi = {
+
+    getMedia: (chapterId: number) => clientFetch.get<ChapterMedia>(`/chapters/${chapterId}/media`),
 
     getChapterPage: async (chapterId: number) => {
         const result = await clientFetch.get<GetChapterPageResponseData, GetChapterPageResponseMetadata>(`/chapters/${chapterId}/pages/main`)

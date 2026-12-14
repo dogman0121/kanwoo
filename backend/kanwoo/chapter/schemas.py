@@ -38,6 +38,16 @@ class GetChapterSchemaFull(GetChapterSchemaMini):
     pages = fields.List(fields.Nested(GetPageSchema))
     creator = fields.Nested(GetProfileSchema)
 
+class GetChapterInfoSchema(GetChapterSchemaFull):
+    class Meta:
+        exclude = ("pages", "background_color_map")
+
+
+class GetChapterMediaSchema(Schema):
+    background_color_map = Base64Bytes(dump_only=True, allow_none=True, dump_default=None)
+    pages = fields.List(fields.Nested(GetPageSchema))
+
+
 class GetChapterContextSchema(Schema):
     translation = fields.Nested("GetTranslationSchemaFull")
     manga = fields.Nested("GetMangaSchemaMini")

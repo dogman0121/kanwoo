@@ -1,7 +1,7 @@
 import { serverFetch } from "@/lib/fetch/server-fetch.util"
 import { GetChapterPageResponseData, GetChapterPageResponseMetadata, GetChapterPageResponsePagination } from "./types"
 import { PageMetadata } from "@/lib/types/PageMetadata.type"
-import { Chapter } from "../types/chapter.type"
+import { ChapterInfo } from "../types/chapter.type"
 import { ChapterContext } from "../types"
 
 export const chapterServerApi = {
@@ -21,7 +21,7 @@ export const chapterServerApi = {
         return result
     },
     getChapter: async (chapterId: number) => {
-        const result = await serverFetch.get<Chapter, null, ChapterContext>(`/chapters/${chapterId}`)
+        const result = await serverFetch.get<ChapterInfo, null, ChapterContext>(`/chapters/${chapterId}`)
 
         return result
     },

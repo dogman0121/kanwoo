@@ -30,3 +30,10 @@ export type Context = {
     manga: MangaShort,
     translation: Translation
 }
+
+export type ChapterInfo = Omit<Chapter, "pages" | "background_color_map">
+
+export type ChapterMedia = {
+    pages: Page[],
+    background_color_map: string | null
+}

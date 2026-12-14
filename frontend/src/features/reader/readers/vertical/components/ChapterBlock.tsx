@@ -2,11 +2,12 @@
 
 import { Box } from "@mui/material";
 import { useAppSelector } from "@/lib/state/hooks";
-import { RefObject } from "react";
+import { RefObject, useRef } from "react";
 import { Chapter } from "@/types/chapter";
 import ReaderPage from "@/features/reader/components/ReaderPage";
 import ChapterFooterInner from "@/features/reader/components/ChapterFooterInner";
 import useColorMapUrl from "@/features/reader/hooks/useColorMapUrl";
+import useDynamicLightController from "@/features/reader/hooks/controllers/useDynamicLightController";
 import { selectChapterBackgroundColor } from "@/features/reader/states/reader/selectors";
 import { MAX_CHAPTER_WIDTH } from "@/constants/reader";
 
@@ -46,7 +47,9 @@ export default function ChapterBlock({
 }: VerticalChapterProps) {
     const pages = chapter.pages!
     const backgroundColor = useAppSelector(state => selectChapterBackgroundColor(state, chapter.id))
-    const backgroundColorMapUrl = useColorMapUrl(chapter.background_color_map)
+    const imageAreaRef = useRef<HTMLElement | null>(null)
+    const { enabled: dynamicLightEnabled } = useDynamicLightController(imageAreaRef, MAX_CHAPTER_WIDTH)
+    const backgroundColorMapUrl = useColorMapUrl(dynamicLightEnabled ? chapter.background_color_map : null)
 
     if (!pages) return
 
@@ -58,6 +61,7 @@ export default function ChapterBlock({
             }}
         >
             <Box
+                ref={imageAreaRef}
                 sx={{
                     width: "100%",
                     backgroundImage: backgroundColorMapUrl ? `url("${backgroundColorMapUrl}")` : undefined,

@@ -39,6 +39,10 @@ export const readingSettingsSlice = createSlice({
             state.settings.infinityChapter = action.payload
             saveReadingSettings(state.settings)
         },
+        setDynamiLightEnabled: (state, action: PayloadAction<boolean>) => {
+            state.settings.dynamiLightEnabled = action.payload
+            saveReadingSettings(state.settings)
+        },
         setAutoScrollSpeed: (state, action: PayloadAction<number>) => {
             if (!Number.isFinite(action.payload)) return
 
@@ -53,6 +57,9 @@ export const readingSettingsSlice = createSlice({
                     const saved = JSON.parse(readingSettingsJson) as Partial<ReadingSettings>
 
                     state.settings = { ...initialState.settings, ...saved }
+                    if (typeof state.settings.dynamiLightEnabled !== "boolean") {
+                        state.settings.dynamiLightEnabled = initialState.settings.dynamiLightEnabled
+                    }
                     
                     const speed = state.settings.autoScrollSpeed
                     if (!Number.isFinite(speed) || speed < AUTO_SCROLL_MIN_SPEED || speed > AUTO_SCROLL_MAX_SPEED) {
@@ -74,6 +81,7 @@ export const {
     setAligment,
     setAutoSave,
     setInfinityChapter,
+    setDynamiLightEnabled,
     setPageNumbers,
     setAutoScrollSpeed,
     loadSettings

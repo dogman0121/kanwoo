@@ -15,7 +15,7 @@ import Slider from "@mui/material/Slider";
 import { openReportDialog, openShareBackdrop } from "@/features/global/states/app/slice";
 import { selectReadingSettings } from "../../states/reading-settings/selectors";
 import { selectCurrentChapter } from "../../states/reader/selectors";
-import { setAligment, setAutoSave, setAutoScrollSpeed, setInfinityChapter, setPageNumbers } from "../../states/reading-settings/slice";
+import { setAligment, setAutoSave, setAutoScrollSpeed, setDynamiLightEnabled, setInfinityChapter, setPageNumbers } from "../../states/reading-settings/slice";
 import { routes, toHref } from "@/constants/routes/main.routes";
 import HorizontalPreview from "./HorizontalPreview";
 import VerticalPreview from "./VerticalPreview";
@@ -320,6 +320,14 @@ export default function ReadingSettings({open, onClose}: AppBackdropProps) {
                                     onChange={(event: ChangeEvent<HTMLInputElement>) => {
                                         dispatch(setInfinityChapter(event.target.checked))
                                     }}
+                                />
+                            </SwitchSetting>
+                            <SwitchSetting>
+                                <Typography>Динамическое свечение</Typography>
+                                <Switch
+                                    slotProps={{ input: { "aria-label": "Динамическое свечение" } }}
+                                    checked={settings.dynamiLightEnabled}
+                                    onChange={event => dispatch(setDynamiLightEnabled(event.target.checked))}
                                 />
                             </SwitchSetting>
                             <SwitchSetting>

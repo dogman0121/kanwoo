@@ -8,7 +8,7 @@ from kanwoo.profile.middleware import profile_required
 from kanwoo.chapter.services.chapter_public import ChapterPublicService
 from kanwoo.chapter.services.chapter_context import ChapterContextService
 from kanwoo.chapter.schemas import (
-    GetChapterSchemaFull, 
+    GetChapterInfoSchema,
     GetChapterContextSchema
 )
 
@@ -30,7 +30,7 @@ def get_chapter_handler(
     )
 
     response = respond(
-        data=GetChapterSchemaFull().dump(chapter), 
+        data=GetChapterInfoSchema().dump(chapter),
         context=GetChapterContextSchema().dump(chapter_context)
     )
 

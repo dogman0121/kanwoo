@@ -39,6 +39,7 @@ export const fetchChapter = createAsyncThunk(
 export function serializeUpdateChapter(form: ChapterUpdateFormSchema, uploads: Record<string, ChapterUploadStatus>) {
     return JSON.stringify({
         name: form.name.trim() || null,
+        main_color: form.mainColor?.toUpperCase() || null,
         chapter: Number(form.chapter),
         privacy_id: Number(form.privacyId),
         extra_number: form.isExtra ? Number(form.extraNumber) : null,

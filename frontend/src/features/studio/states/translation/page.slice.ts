@@ -31,6 +31,7 @@ type RootState = {
 export function serializeCreateChapter(form: ChapterCreateFormSchema, uploads: Record<string, ChapterUploadStatus>) {
     return JSON.stringify({
         name: form.name.trim() || null,
+        main_color: form.mainColor?.toUpperCase() || null,
         chapter: Number(form.chapter),
         privacy_id: Number(form.privacyId),
         extra_number: form.isExtra ? Number(form.extraNumber) : null,
@@ -95,9 +96,10 @@ export const fetchTranslation = createAsyncThunk(
     }
 )
 
-function prepareUpdateTranslationFormData(formData: TranslationUpdateInfoFormSchema) {
+export function prepareUpdateTranslationFormData(formData: TranslationUpdateInfoFormSchema) {
     return {
         name: formData.name,
+        main_color: formData.mainColor?.toUpperCase() || null,
         privacy_id: formData.privacyId,
         default_reading_mode_id: formData.defaultReadingModeId
     }

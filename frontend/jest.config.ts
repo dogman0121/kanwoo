@@ -12,7 +12,10 @@ const config: Config = {
 
   transform: {
     '^.+\\.(ts|tsx)$': ['ts-jest', { tsconfig: 'tsconfig.json' }],
+    '^.+\\.m?js$': ['babel-jest', {presets: [['@babel/preset-env', {targets: {node: 'current'}}]]}],
   },
+  transformIgnorePatterns: ['/node_modules/(?!(mui-color-input|@ctrl/tinycolor)/)'],
+  modulePathIgnorePatterns: ['<rootDir>/.next/'],
   
   // Добавьте остальные ваши личные настройки проекта ниже (массивы сетапов, маппинг путей и т.д.)
   moduleNameMapper: {

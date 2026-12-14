@@ -6,18 +6,21 @@ import PrivacySelect, { Privacy } from "@/components/PrivacySelect";
 import EditInput from "@/components/edit/Input";
 import EditSelect from "@/components/edit/EditSelect";
 import { ReadingModeEnum } from "@/features/translations/entities/reading-mode.enum";
+import MainColorInput from "./inputs/MainColorInput";
 
 
-const convertDataIntoForm = (translation: StudioTranslation) => {
+export const convertDataIntoForm = (translation: StudioTranslation) => {
     return {
         name: translation.name,
-        privacy: translation.privacy.id,
+        privacyId: translation.privacy.id,
+        mainColor: translation.main_color ?? "",
         defaultReadingModeId: translation.default_reading_mode?.id || ReadingModeEnum.VERTICAL
     }
 }
 
 export interface TranslationUpdateInfoFormSchema {
     name: string,
+    mainColor: string,
     privacyId: Privacy,
     defaultReadingModeId: number
 }
@@ -27,6 +30,7 @@ export const useUpdateTranslationInfoForm = (translation?: StudioTranslation | n
         mode: "onChange",
         defaultValues: {
             name: "",
+            mainColor: "",
             privacyId: Privacy.PRIVATE,
             defaultReadingModeId: ReadingModeEnum.VERTICAL
         }
@@ -74,6 +78,13 @@ export default function UpdateTranslationInfoForm({
                                 ...field
                             }}
                         />
+                    )}
+                />
+                <Controller
+                    control={control}
+                    name="mainColor"
+                    render={({field: {ref, ...field}, fieldState}) => (
+                        <MainColorInput {...field} inputRef={ref} error={fieldState.invalid} helperText={fieldState.error?.message} />
                     )}
                 />
                 <Controller

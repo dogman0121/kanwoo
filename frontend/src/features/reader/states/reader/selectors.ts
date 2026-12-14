@@ -51,6 +51,16 @@ export const selectCurrentChapterBlock = (state: RootState) => {
     return null
 }
 
+export const selectChapterBackgroundColor = (state: RootState, chapterId: number) => {
+    const chapter = selectChapterBlockById(state, chapterId)
+    return chapter?.data.main_color || chapter?.context?.translation.main_color || "#FFFFFF"
+}
+
+export const selectCurrentChapterBackgroundColor = (state: RootState) => {
+    const chapterId = selectCurrentChapterId(state)
+    return chapterId == null ? "#FFFFFF" : selectChapterBackgroundColor(state, chapterId)
+}
+
 export const selectPrevChapter = createSelector(
     [selectChapters, selectCurrentChapterIndex],
     (

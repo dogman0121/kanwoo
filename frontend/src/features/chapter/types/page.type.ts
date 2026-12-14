@@ -1,4 +1,5 @@
 export type Page = {
+    color_map?: string | null,
     width: number,
     height: number,
     uuid: string,

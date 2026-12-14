@@ -14,6 +14,7 @@ export type TranslationShort = {
 }
 
 export type Translation = TranslationShort & {
+    main_color?: string | null,
     name: string
     privacy: Privacy,
     lang: Language,

@@ -12,6 +12,8 @@ export type ChapterShort = {
 }
 
 export type Chapter = ChapterShort & {
+    main_color?: string | null,
+    background_color_map?: string | null,
     privacy: Privacy,
     pages?: Page[],
     created_at: string,

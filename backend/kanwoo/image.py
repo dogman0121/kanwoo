@@ -1,5 +1,6 @@
 from kanwoo.entities import File
 
+from contextlib import closing
 import numpy as np
 from numpy.typing import ArrayLike
 from typing import Tuple
@@ -31,7 +32,7 @@ class Img:
 
     @staticmethod
     def from_file(file: File) -> "Img":
-        with Image.open(io.BytesIO(file.bytes)) as image:
+        with io.BytesIO(file.bytes) as stream, closing(Image.open(stream)) as image:
             image.load()
             width, height = image.size
 
@@ -50,14 +51,17 @@ class Img:
         output_format = output_format.upper()
         filename = Path(filename).with_suffix(f".{output_format.lower()}").name
 
-        out = io.BytesIO()
-        save_options = {"lossless": True} if output_format == "WEBP" else {}
-        img.save(out, format=output_format, **save_options)
+        with io.BytesIO() as out:
+            save_options = {"lossless": True} if output_format == "WEBP" else {}
+            img.save(out, format=output_format, **save_options)
+
+            out_bytes = out.getvalue()
+
 
         return Img(
             filename,
             content_type=Image.MIME[output_format],
-            bytes=out.getvalue(),
+            bytes=out_bytes,
             width=width,
             height=height
         )

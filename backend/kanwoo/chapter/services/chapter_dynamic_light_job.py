@@ -33,6 +33,53 @@ class ChapterDynamicLightJobService:
     def _get_page_keys(pages: list[OptimizedPage]) -> list[tuple[int, str, str, str]]:
         return [(page.chapter_id, page.source_uuid, page.file_uuid, page.path) for page in pages]
 
+    def _load_images(self, pages: list[OptimizedPage]) -> list[Img]:
+        return [Img.from_file(self.storage.read(page.path)) for page in pages]
+
+    def _compute_page_maps(
+        self, pages: list[OptimizedPage], images: list[Img],
+    ) -> dict[tuple[int, str, str, str], Img]:
+        pending = [
+            (page, image) for page, image in zip(pages, images, strict=True)
+            if page.color_map is None
+        ]
+        maps = self.dynamic_light.generate_page_maps([image for _, image in pending])
+        keys = self._get_page_keys([page for page, _ in pending])
+        return dict(zip(keys, maps, strict=True))
+
+    def _get_chapter_for_save(
+        self, chapter_id: int, page_keys: list[tuple[int, str, str, str]],
+    ) -> Chapter | None:
+        chapter = self.repository.get_chapter_by_id(chapter_id, public=False, for_update=True)
+        if chapter is None or chapter.optimization_status_id != ChapterPagesOptimizationStatus.COMPLETED.value:
+            return None
+        if self._get_page_keys(self._get_optimized_pages(chapter)) != page_keys:
+            raise ChapterPagesChangedError()
+        return chapter
+
+    def _save_page_maps(
+        self,
+        chapter_id: int,
+        page_keys: list[tuple[int, str, str, str]],
+        maps: dict[tuple[int, str, str, str], Img],
+    ) -> Chapter | None:
+        with self.unit_of_work:
+            chapter = self._get_chapter_for_save(chapter_id, page_keys)
+            if chapter is None:
+                return None
+            for page, key in zip(self._get_optimized_pages(chapter), page_keys, strict=True):
+                if page.color_map is None and key in maps:
+                    page.color_map = maps[key].bytes
+        return chapter
+
+    def _save_background_map(
+        self, chapter_id: int, page_keys: list[tuple[int, str, str, str]], background_map: Img,
+    ) -> None:
+        with self.unit_of_work:
+            chapter = self._get_chapter_for_save(chapter_id, page_keys)
+            if chapter is not None and chapter.background_color_map is None:
+                chapter.background_color_map = background_map.bytes
+
     @log_runtime
     def compute(self, chapter_id: int) -> None:
         completed = ChapterPagesOptimizationStatus.COMPLETED.value
@@ -51,29 +98,14 @@ class ChapterDynamicLightJobService:
 
         page_keys = self._get_page_keys(pages)
         pages_to_load = pages if needs_background else pending_pages
-        images = list(map(lambda page: Img.from_file(self.storage.read(page.path)), pages_to_load))
+        images = self._load_images(pages_to_load)
 
-        pending_images = [
-            image for page, image in zip(pages_to_load, images, strict=True)
-            if page.color_map is None
-        ]
-        page_maps = self.dynamic_light.generate_page_maps(pending_images)
-        pending_maps = dict(zip(self._get_page_keys(pending_pages), page_maps, strict=True))
-
-        background_map = self.dynamic_light.generate_background_map(images) if needs_background else None
-
-        with self.unit_of_work:
-            chapter = self.repository.get_chapter_by_id(chapter_id, public=False, for_update=True)
-            if chapter is None or chapter.optimization_status_id != completed:
+        if pending_pages:
+            pending_maps = self._compute_page_maps(pages_to_load, images)
+            chapter = self._save_page_maps(chapter_id, page_keys, pending_maps)
+            if chapter is None:
                 return
 
-            pages = self._get_optimized_pages(chapter)
-            if self._get_page_keys(pages) != page_keys:
-                raise ChapterPagesChangedError()
-
-            for page, key in zip(pages, page_keys, strict=True):
-                if page.color_map is None and key in pending_maps:
-                    page.color_map = pending_maps[key].bytes
-
-            if chapter.background_color_map is None and background_map is not None:
-                chapter.background_color_map = background_map.bytes
+        if needs_background and chapter.background_color_map is None:
+            background_map = self.dynamic_light.generate_background_map(images)
+            self._save_background_map(chapter_id, page_keys, background_map)

@@ -101,6 +101,59 @@ def test_compute_keeps_previous_maps_when_s3_read_fails(session):
     assert chapter.chapter_pages[0].optimized_pages[0].color_map is None
 
 
+def test_compute_preserves_committed_page_maps_when_background_fails_and_resumes(session):
+    chapter = make_chapter()
+    session.add(chapter)
+    session.commit()
+    service = make_service(session)
+    generate_background = service.dynamic_light.generate_background_map
+    service.dynamic_light.generate_background_map = Mock(side_effect=RuntimeError("background failed"))
+
+    with pytest.raises(RuntimeError, match="background failed"):
+        service.compute(chapter.id)
+
+    session.rollback()
+    session.expire_all()
+    saved_maps = [part.color_map for part in chapter.chapter_pages[0].optimized_pages]
+    assert all(saved_maps)
+    assert chapter.background_color_map is None
+
+    service.dynamic_light.generate_page_maps = Mock(wraps=service.dynamic_light.generate_page_maps)
+    service.dynamic_light.generate_background_map = Mock(wraps=generate_background)
+    service.compute(chapter.id)
+    session.expire_all()
+
+    service.dynamic_light.generate_page_maps.assert_not_called()
+    assert [part.color_map for part in chapter.chapter_pages[0].optimized_pages] == saved_maps
+    assert chapter.background_color_map is not None
+
+
+def test_compute_preserves_page_maps_when_background_commit_fails(session, monkeypatch):
+    chapter = make_chapter()
+    session.add(chapter)
+    session.commit()
+    service = make_service(session)
+    commit = session.commit
+    commit_calls = 0
+
+    def fail_second_commit():
+        nonlocal commit_calls
+        commit_calls += 1
+        if commit_calls == 2:
+            raise RuntimeError("background commit failed")
+        commit()
+
+    monkeypatch.setattr(session, "commit", fail_second_commit)
+
+    with pytest.raises(RuntimeError, match="background commit failed"):
+        service.compute(chapter.id)
+
+    session.expire_all()
+    assert commit_calls == 2
+    assert all(part.color_map for part in chapter.chapter_pages[0].optimized_pages)
+    assert chapter.background_color_map is None
+
+
 def test_compute_rolls_back_map_writes_when_commit_fails(session, monkeypatch):
     chapter = make_chapter()
     chapter.background_color_map = b"previous"
@@ -135,6 +188,26 @@ def test_compute_rejects_results_when_page_order_changed():
 
     with pytest.raises(ChapterPagesChangedError):
         service.compute(1)
+
+
+def test_compute_rechecks_page_order_before_saving_background():
+    original, after_maps, changed = make_chapter(), make_chapter(), make_chapter()
+    changed.chapter_pages[0].optimized_pages[0].order = 1
+    changed.chapter_pages[0].optimized_pages[1].order = 0
+    repository = Mock()
+    repository.get_chapter_by_id.side_effect = [original, after_maps, changed]
+    generator = Mock()
+    generator.generate_page_maps.return_value = [Mock(bytes=b"computed"), Mock(bytes=b"computed")]
+    storage = Mock()
+    storage.read.return_value = Img.from_pixels_array(np.zeros((1, 1, 3), dtype=np.uint8)).file
+    service = ChapterDynamicLightJobService(repository, storage, generator, MagicMock())
+
+    with pytest.raises(ChapterPagesChangedError):
+        service.compute(1)
+
+    assert all(part.color_map == b"computed" for part in after_maps.chapter_pages[0].optimized_pages)
+    assert changed.background_color_map is None
+    generator.generate_background_map.assert_called_once()
 
 
 @pytest.mark.parametrize("chapter", [None, Chapter(optimization_status_id=1), Chapter(

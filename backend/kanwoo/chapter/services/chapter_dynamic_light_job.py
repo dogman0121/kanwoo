@@ -4,6 +4,7 @@ from kanwoo.chapter.repositories import ChapterRepository
 from kanwoo.chapter.services.chapter_dynamic_light import ChapterDynamicLightService
 from kanwoo.file_storage import S3Storage
 from kanwoo.image import Img
+from kanwoo.logs import log_runtime
 from kanwoo.unit_of_work import UnitOfWork
 
 
@@ -32,6 +33,7 @@ class ChapterDynamicLightJobService:
     def _get_page_keys(pages: list[OptimizedPage]) -> list[tuple[int, str, str, str]]:
         return [(page.chapter_id, page.source_uuid, page.file_uuid, page.path) for page in pages]
 
+    @log_runtime
     def compute(self, chapter_id: int) -> None:
         completed = ChapterPagesOptimizationStatus.COMPLETED.value
         chapter = self.repository.get_chapter_by_id(chapter_id, public=False)

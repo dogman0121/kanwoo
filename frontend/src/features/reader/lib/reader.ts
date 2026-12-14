@@ -1,5 +1,6 @@
 import PageLoader from "./page-loader";
 import { readerClientAPI } from "../api/client.api";
+import { chapterClientApi } from "@/features/chapter/api/client.api";
 import { ReaderMode } from "@/features/types/reader-mode";
 import { ReadingProgress, ReadingProgressContext } from "@/types/reading-progress";
 import { Entity } from "@/lib/types/Entity.type";
@@ -68,11 +69,22 @@ class Reader {
         await this.initializeWithChapter({ chapter, mode })
     }
 
+    private async loadChapterMedia(chapter: ReaderChapter): Promise<ReaderChapter> {
+        const media = await chapterClientApi.getMedia(chapter.data.id)
+        return { ...chapter, data: { ...chapter.data, ...media.data } }
+    }
+
     async initializeWithChapter({ chapter, mode }: { chapter: ReaderChapter, mode: ReaderMode }) {
         if (this.destroyed) return
 
+        if (!chapter.data.pages) {
+            chapter = await this.loadChapterMedia(chapter)
+            if (this.destroyed) 
+                return
+        }
+
         const pages = chapter.data.pages
-        if (!pages) throw new Error("Missing chapter pages")
+        if (!pages?.length) throw new Error("Missing chapter pages")
 
         const progress = await this.sessionController.initialize({
             mode: mode,
@@ -102,10 +114,6 @@ class Reader {
     setPage(chapterID: number, pageNumber: number, procent: number, isFinished: boolean = false) {
         this.pageLoader.setPage(chapterID, pageNumber)
         this.sessionController.setProgress(chapterID, pageNumber, procent, isFinished)
-    }
-
-    finishChapter(chapterId: number, pageNumber: number) {
-        
     }
 
     appendChapter(chapter: ReaderChapter) {

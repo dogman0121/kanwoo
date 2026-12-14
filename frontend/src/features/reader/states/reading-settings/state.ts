@@ -7,6 +7,7 @@ export interface ReadingSettings {
     autoSave: boolean,
     pageNumbers: boolean,
     infinityChapter: boolean,
+    dynamiLightEnabled: boolean,
     autoScrollSpeed: number
 }
 
@@ -20,6 +21,7 @@ export const initialState: ReadingSettingsState = {
         autoSave: true,
         pageNumbers: false,
         infinityChapter: false,
+        dynamiLightEnabled: true,
         autoScrollSpeed: 1
     },
     isHydrated: false

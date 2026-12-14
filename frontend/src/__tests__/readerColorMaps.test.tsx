@@ -1,4 +1,4 @@
-import { act, fireEvent, render, renderHook, screen } from "@testing-library/react"
+import { act, fireEvent, render as renderUI, renderHook, screen } from "@testing-library/react"
 import { Provider } from "react-redux"
 import base64ToFile from "@/lib/base64ToFile"
 import ReaderPage from "@/features/reader/components/ReaderPage"
@@ -27,6 +27,10 @@ const page: Page = {
     orig_filename: "page.webp", color_map: "AQID"
 }
 
+function render(ui: React.ReactElement) {
+    return renderUI(ui, { wrapper: ({ children }) => <Provider store={makeStore()}>{children}</Provider> })
+}
+
 function getPageGlowStyle(pageElement: HTMLElement) {
     for (const sheet of document.styleSheets) {
         for (const rule of sheet.cssRules) {
@@ -41,10 +45,13 @@ function getPageGlowStyle(pageElement: HTMLElement) {
 }
 
 beforeEach(() => {
+    jest.spyOn(HTMLElement.prototype, "getBoundingClientRect").mockReturnValue({ width: 500 } as DOMRect)
     Object.defineProperty(URL, "createObjectURL", { configurable: true, value: jest.fn(() => "blob:map") })
     Object.defineProperty(URL, "revokeObjectURL", { configurable: true, value: jest.fn() })
     jest.mocked(usePageLoader).mockReturnValue(undefined)
 })
+
+afterEach(() => jest.restoreAllMocks())
 
 test("base64 is decoded into a File with its bytes, name and MIME type", async () => {
     const file = base64ToFile("AQID/w==", "mask.webp", "image/webp")
@@ -110,7 +117,7 @@ test("the page map appears until the image is loaded, including when the page ch
     expect(screen.queryByAltText("Страница")).toBeNull()
     unmount()
     expect(loader.removeLoadingCallback).toHaveBeenCalledTimes(2)
-    expect(URL.revokeObjectURL).toHaveBeenCalledTimes(1)
+    expect(URL.revokeObjectURL).toHaveBeenCalledTimes(jest.mocked(URL.createObjectURL).mock.calls.length)
 })
 
 test("a page without a map keeps its aspect ratio while loading", () => {

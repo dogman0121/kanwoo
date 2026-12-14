@@ -5,7 +5,7 @@ from flask import Flask, jsonify
 import pytest
 
 from kanwoo.chapter.models import Chapter, ChapterPage, OptimizedPage, Page
-from kanwoo.chapter.schemas import GetChapterSchemaFull, GetPageSchema
+from kanwoo.chapter.schemas import GetChapterInfoSchema, GetChapterMediaSchema, GetChapterSchemaFull, GetPageSchema
 from kanwoo.models import FileModel
 from kanwoo.translation.models import Translation
 from kanwoo.translation.schemas import GetTranslationSchemaFull
@@ -73,3 +73,41 @@ def test_main_color_is_returned_as_hex_for_translation_and_chapter():
     ):
         assert schema(only=("main_color",)).dump(model) == {"main_color": "#AABBCC"}
         assert schema(only=("main_color",)).dump(SimpleNamespace()) == {"main_color": None}
+
+
+def test_chapter_info_does_not_read_or_serialize_media():
+    class ChapterWithoutMedia:
+        id = 1
+        main_color = "#AABBCC"
+
+        @property
+        def pages(self):
+            raise AssertionError("Chapter info must not load pages")
+
+        @property
+        def background_color_map(self):
+            raise AssertionError("Chapter info must not load color maps")
+
+    result = GetChapterInfoSchema().dump(ChapterWithoutMedia())
+    assert result["id"] == 1
+    assert "pages" not in result
+    assert "background_color_map" not in result
+
+
+@pytest.mark.parametrize("raw", [None, b"\x00\xff\xfe\x80"])
+def test_media_contains_only_pages_and_background_map(monkeypatch, raw):
+    monkeypatch.setattr("kanwoo.chapter.schemas.file_storage.get_url", lambda path: f"https://example.test/{path}")
+    page = SimpleNamespace(
+        uuid="page", path="pages/page", width=2, height=3,
+        orig_filename="page.webp", color_map=raw,
+    )
+    chapter = SimpleNamespace(id=1, pages=[page], background_color_map=raw)
+    result = GetChapterMediaSchema().dump(chapter)
+    assert set(result) == {"pages", "background_color_map"}
+    assert result["pages"][0]["link"] == "https://example.test/pages/page"
+    if raw is None:
+        assert result["background_color_map"] is None
+        assert result["pages"][0]["color_map"] is None
+    else:
+        assert b64decode(result["background_color_map"], validate=True) == raw
+        assert b64decode(result["pages"][0]["color_map"], validate=True) == raw

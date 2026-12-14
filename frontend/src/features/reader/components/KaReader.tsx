@@ -27,14 +27,14 @@ import { ReaderHeader } from "./ReaderHeader"
 import ReaderChaptersPanel from "./ReaderChaptersPanel"
 import ReaderCommentsPanel from "./comments/ReaderCommentsPanel"
 import { Entity } from "@/lib/types/Entity.type"
-import { Chapter } from "@/features/chapter/types/chapter.type"
+import { ChapterInfo } from "@/features/chapter/types/chapter.type"
 import { ChapterContext } from "@/features/chapter/types"
 
 export default function KaReader({
     initChapter,
     disablePath = false
 }: {
-    initChapter: Entity<Chapter, ChapterContext>,
+    initChapter: Entity<ChapterInfo, ChapterContext>,
     disablePath?: boolean
 }) {
     const dispatch = useAppDispatch()
@@ -46,16 +46,29 @@ export default function KaReader({
     const openedDrawer = useAppSelector(selectOpenedDrawer)
     const readingSettingsOpen = useAppSelector(selectReadingSettingsOpen)
     const { infinityChapter, pageNumbers } = useAppSelector(selectReadingSettings)
-    const { enabled: autoScrollEnabled, start: startAutoplay, stop: stopAutoplay } = useAutoplayController()
+    const { 
+        enabled: autoScrollEnabled, 
+        start: startAutoplay, 
+        stop: stopAutoplay 
+    } = useAutoplayController()
 
     const { show: showSnackbar, close: closeSnackbar } = useReaderSnackbarController()
 
     const { settingsLoaded } = useReadingSettings()
-    const { reader, readingMode, variantHandlers, initialize, initializing, initializationFailed } = useReader(
+    const { 
+        reader, 
+        readingMode, 
+        variantHandlers, 
+        initialize, 
+        initializing, 
+        initializationFailed 
+    } = useReader(
         initChapter,
         authProfile ? ReaderMode.AUTHORIZED : ReaderMode.ANONYMUS
     )
+    
     usePageMetadata({ enabled: !!reader, pathDisabled: disablePath, metadataDisabled: disablePath })
+    
     const { onSelectChapter, ...navigation } = useReaderNavigation(
         currentChapter?.data.prev_chapter_id,
         currentChapter?.data.next_chapter_id,

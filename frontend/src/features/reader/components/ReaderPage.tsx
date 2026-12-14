@@ -1,11 +1,12 @@
 "use client"
 
-import { CSSProperties, RefObject, useEffect, useState } from "react"
+import { CSSProperties, RefObject, useCallback, useRef } from "react"
 import Page from "@/types/chapter/page"
 import { Box } from "@mui/material"
 import Image from "next/image"
-import usePageLoader from "../hooks/usePageLoader"
 import useColorMapUrl from "../hooks/useColorMapUrl"
+import useDynamicLightController from "../hooks/controllers/useDynamicLightController"
+import usePagePlaceholderController from "../hooks/controllers/usePagePlaceholderController"
 
 export interface ReaderPageProps {
     page: Page,
@@ -20,44 +21,24 @@ export default function ReaderPage({
     disableRender,
     ref
 }: ReaderPageProps) {
-    const pageLoader = usePageLoader()
-    const hasLink = typeof page.link === "string" && Boolean(page.link.trim())
-
-    const colorMapUrl = useColorMapUrl(page.color_map)
-    const [loadedImage, setLoadedImage] = useState<{ page: Page, url: string } | null>(null)
-    const [renderedImageUrl, setRenderedImageUrl] = useState<string | null>(null)
-    const imageUrl = loadedImage?.page === page ? loadedImage.url : null
-    const isImageReady = Boolean(imageUrl && renderedImageUrl === imageUrl)
+    const imageRef = useRef<HTMLElement | null>(null)
+    const setImageRef = useCallback((element: HTMLElement | null) => {
+        imageRef.current = element
+        if (ref) ref.current = element
+    }, [ref])
+    const { enabled: dynamicLightEnabled } = useDynamicLightController(imageRef)
+    const colorMapUrl = useColorMapUrl(!disableRender && dynamicLightEnabled ? page.color_map : null)
+    const { imageUrl, isImageReady, placeholderUrl, onImageLoaded } = usePagePlaceholderController(page, disableRender)
     const aspectRatio = `${page.width} / ${page.height}`
-
-    useEffect(() => {
-        if (!hasLink) return
-
-        const onPageLoaded = () => {
-            const imageUrl = pageLoader?.getPageImageUrlByUUID(page.uuid)
-            if (imageUrl) setLoadedImage({ page, url: imageUrl })
-        }
-
-        const imageUrl = pageLoader?.getPageImageUrlByUUID(page.uuid)
-        if (imageUrl) {
-            setLoadedImage({ page, url: imageUrl })
-        } else {
-            pageLoader?.addLoadingCallback(page, onPageLoaded)
-        }
-
-        return () => {
-            pageLoader?.removeLoadingCallback(page, onPageLoaded)
-        }
-    }, [hasLink, page, pageLoader])
 
     return (
         <Box
-            ref={ref}
+            ref={setImageRef}
             style={{ aspectRatio, ...style }}
             sx={{
                 position: "relative",
                 isolation: "isolate",
-                "&::before": colorMapUrl && !disableRender ? {
+                "&::before": colorMapUrl && !disableRender && dynamicLightEnabled ? {
                     content: '\"\"',
                     position: "absolute",
                     inset: 0,
@@ -70,20 +51,20 @@ export default function ReaderPage({
             }}
         >
             <Box sx={{ position: "absolute", inset: 0, overflow: "hidden" }}>
-                {!disableRender && colorMapUrl && !isImageReady && (
+                {!disableRender && placeholderUrl && (
                     <Box
                         role="img"
                         aria-label="Страница загружается"
                         sx={{
                             position: "absolute",
                             inset: 0,
-                            backgroundImage: `url("${colorMapUrl}")`,
+                            backgroundImage: `url("${placeholderUrl}")`,
                             backgroundSize: "100% 100%",
                             filter: "blur(6px)",
                         }}
                     />
                 )}
-                {!disableRender && hasLink && imageUrl && (
+                {!disableRender && imageUrl && (
                     <Image
                         alt="Страница"
                         width={page.width}
@@ -91,7 +72,7 @@ export default function ReaderPage({
                         draggable={false}
                         onDragStart={() => false}
                         src={imageUrl}
-                        onLoad={() => setRenderedImageUrl(imageUrl)}
+                        onLoad={onImageLoaded}
                         style={{
                             position: "relative",
                             width: "100%",

@@ -115,6 +115,17 @@ test("clicking outside the main settings closes them once", () => {
     expect(onClose).toHaveBeenCalledTimes(1)
 })
 
+test("dynamic light can be disabled and saved from reading settings", () => {
+    const store = makeStore()
+    store.dispatch(initReader({ chapter: { data: chapter }, pageNumber: 0, procent: 0 }))
+    render(<Provider store={store}><ReadingSettings open onClose={jest.fn()} /></Provider>)
+    const toggle = screen.getByRole("switch", { name: "Динамическое свечение" }) as HTMLInputElement
+    expect(toggle.checked).toBe(true)
+    fireEvent.click(toggle)
+    expect(store.getState().reader.settings.settings.dynamiLightEnabled).toBe(false)
+    expect(JSON.parse(localStorage.getItem("reading_settings")!).dynamiLightEnabled).toBe(false)
+})
+
 test("speed opens a separate settings view and returns with the updated value", () => {
     const store = makeStore()
     store.dispatch(initReader({ chapter: { data: chapter }, pageNumber: 0, procent: 0 }))

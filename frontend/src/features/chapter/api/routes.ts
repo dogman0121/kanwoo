@@ -1,6 +1,12 @@
 import { ApiConfig } from "@/lib/api/api-config.type";
 
 export const chapterApiConfig: ApiConfig = {
+    "/chapters/:id/media": {
+        GET: {
+            mode: "proxy",
+            url: "/chapters/:id/media"
+        }
+    },
     "/chapters/:id": {
         GET: {
             mode: "proxy",

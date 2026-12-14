@@ -1,7 +1,7 @@
 "use client"
 
-import { createAsyncThunk } from "@reduxjs/toolkit"
 import { readerClientAPI } from "../api/client.api"
+import { chapterClientApi } from "@/features/chapter/api/client.api"
 import { useCallback, useEffect, useRef, useState, useTransition } from "react"
 import { useAppDispatch } from "@/lib/state/hooks"
 import { ReaderMode } from "@/features/types/reader-mode"
@@ -15,14 +15,14 @@ import useReadingMode from "./useReadingMode"
 
 import { setEndOfChapterReached } from "../states/ui/slice"
 
-const fetchReaderChapter = createAsyncThunk(
-    "reader/fetchChapter",
-    async (chapterId: number) => {
-        const chapter = await readerClientAPI.getChapter(chapterId)
-        if (!chapter.data.pages?.length) throw new Error("The next chapter has no pages")
-        return chapter
-    }
-)
+async function fetchReaderChapter(chapterId: number) {
+    const [chapter, media] = await Promise.all([
+        readerClientAPI.getChapter(chapterId),
+        chapterClientApi.getMedia(chapterId)
+    ])
+    if (!media.data.pages.length) throw new Error("The next chapter has no pages")
+    return { ...chapter, data: { ...chapter.data, ...media.data } }
+}
 
 export default function useReader(initChapter: ReaderChapter, mode: ReaderMode) {
     const dispatch = useAppDispatch()
@@ -122,7 +122,7 @@ export default function useReader(initChapter: ReaderChapter, mode: ReaderMode) 
         const existing = loads.get(id)
         if (existing) return existing
 
-        const request = dispatch(fetchReaderChapter(id)).unwrap().then(next => {
+        const request = fetchReaderChapter(id).then(next => {
             reader.appendChapter(next)
         }).catch(error => {
             if (loads.get(id) !== request) return

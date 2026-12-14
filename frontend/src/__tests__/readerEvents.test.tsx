@@ -10,9 +10,10 @@ import Reader, { ReaderEventsType, type ReaderProps } from "@/features/reader/li
 import { ReaderMode } from "@/features/types/reader-mode"
 import useReader from "@/features/reader/hooks/useReader"
 import { readerClientAPI } from "@/features/reader/api/client.api"
+import { chapterClientApi } from "@/features/chapter/api/client.api"
 import type { ReaderChapter } from "@/features/reader/lib/reader"
 import ReadingSessionController from "@/features/reader/lib/session-controller"
-import { initReader } from "@/features/reader/states/reader/slice"
+import { addChapter, initReader } from "@/features/reader/states/reader/slice"
 import usePageMetadata from "@/features/reader/hooks/usePageMetadata"
 import { ReadingModeEnum } from "@/features/translations/entities/reading-mode.enum"
 
@@ -191,12 +192,16 @@ test("a destroyed reader skips chapter setup when an in-flight fetch completes",
 
 test("initializes from the server chapter and commits a client transition only after initialization", async () => {
     const initialChapter = {
-        data: { ...chapter, pages: [] },
+        data: { ...chapter, pages: undefined },
         context: {
             translation: { id: 1, default_reading_mode: { id: ReadingModeEnum.VERTICAL } }
         } as NonNullable<ReaderChapter["context"]>
     }
     const nextChapter = { ...initialChapter, data: { ...initialChapter.data, id: 2 } }
+    const fetchMedia = jest.spyOn(chapterClientApi, "getMedia").mockResolvedValue({
+        data: { pages, background_color_map: null },
+        context: null, metadata: null, pagination: null, permission: null
+    })
     let rejectRequest!: (error: Error) => void
     const pendingRequest = new Promise<never>((_, reject) => {
         rejectRequest = reject
@@ -224,6 +229,7 @@ test("initializes from the server chapter and commits a client transition only a
             expect(result.current.initializing).toBe(false)
         })
         expect(fetchNextChapter).not.toHaveBeenCalled()
+        expect(fetchMedia).toHaveBeenCalledWith(1)
 
         act(() => {
             result.current.initialize(2)
@@ -249,11 +255,72 @@ test("initializes from the server chapter and commits a client transition only a
         expect(window.location.pathname + window.location.search).toBe("/chapters/2?viewport=desktop")
         expect(mockReplace).not.toHaveBeenCalled()
     } finally {
+        fetchMedia.mockRestore()
         fetchNextChapter.mockRestore()
         session.mockRestore()
         mockDispatch.mockReset()
         mockCurrentChapter = undefined
         window.history.replaceState(null, "", previousUrl)
+    }
+})
+
+test("infinite reading loads chapter info and media once before appending", async () => {
+    const initialChapter: ReaderChapter = {
+        data: { ...chapter, next_chapter_id: 2 },
+        context: { translation: { id: 1, default_reading_mode: { id: ReadingModeEnum.VERTICAL } } } as NonNullable<ReaderChapter["context"]>
+    }
+    const info = jest.spyOn(readerClientAPI, "getChapter").mockResolvedValue({
+        data: { ...initialChapter.data, id: 2, pages: undefined },
+        context: initialChapter.context!, metadata: null, pagination: null, permission: null
+    })
+    const media = jest.spyOn(chapterClientApi, "getMedia").mockResolvedValue({
+        data: { pages, background_color_map: "AQID" },
+        context: null, metadata: null, pagination: null, permission: null
+    })
+    const session = jest.spyOn(ReadingSessionController.prototype, "initialize").mockResolvedValue(null)
+    mockDispatch.mockClear()
+    const { result, unmount } = renderHook(() => useReader(initialChapter, ReaderMode.ANONYMUS))
+    try {
+        await waitFor(() => expect(result.current.reader?.currChapterID).toBe(1))
+        await act(async () => {
+            const event = { value: { chapter: initialChapter.data } }
+            const first = result.current.variantHandlers.onLoadNextChapter!(event)
+            const duplicate = result.current.variantHandlers.onLoadNextChapter!(event)
+            expect(first).toBe(duplicate)
+            await first
+        })
+        expect(info).toHaveBeenCalledTimes(1)
+        expect(media).toHaveBeenCalledWith(2)
+        expect(media).toHaveBeenCalledTimes(1)
+        const append = mockDispatch.mock.calls.map(([action]) => action).find(addChapter.match)
+        expect(append?.payload.data).toMatchObject({ id: 2, pages, background_color_map: "AQID" })
+        expect(result.current.reader?.getPageLoader().hasChapter(2)).toBe(true)
+    } finally {
+        unmount()
+        info.mockRestore()
+        media.mockRestore()
+        session.mockRestore()
+    }
+})
+
+test.each([[], null])("empty or failed media does not initialize the reader", async mediaPages => {
+    const initialChapter: ReaderChapter = { data: { ...chapter, pages: undefined } }
+    const media = jest.spyOn(chapterClientApi, "getMedia")
+    if (mediaPages === null) media.mockRejectedValue(new Error("unavailable"))
+    else media.mockResolvedValue({
+        data: { pages: mediaPages, background_color_map: null },
+        context: null, metadata: null, pagination: null, permission: null
+    })
+    const session = jest.spyOn(ReadingSessionController.prototype, "initialize")
+    const { result, unmount } = renderHook(() => useReader(initialChapter, ReaderMode.ANONYMUS))
+    try {
+        await waitFor(() => expect(result.current.initializationFailed).toBe(true))
+        expect(result.current.reader).toBeNull()
+        expect(session).not.toHaveBeenCalled()
+    } finally {
+        unmount()
+        media.mockRestore()
+        session.mockRestore()
     }
 })
 

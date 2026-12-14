@@ -1,5 +1,5 @@
 from collections.abc import Callable
-from contextlib import ExitStack
+from contextlib import closing
 from io import BytesIO
 from pathlib import Path
 
@@ -69,8 +69,9 @@ class ChapterDynamicLightService:
 
     @log_runtime
     def _generate_page_map(self, page: Img) -> Img:
-        with Image.open(BytesIO(page.bytes)) as image:
-            image_pixels = np.array(image.convert("RGB"))
+        with BytesIO(page.bytes) as stream, closing(Image.open(stream)) as image:
+            with closing(image.convert("RGB")) as rgb_image:
+                image_pixels = np.array(rgb_image)
 
         height, width, _ = image_pixels.shape
 
@@ -96,30 +97,30 @@ class ChapterDynamicLightService:
     @log_runtime
     def _merge_pages(self, pages: list[Img]) -> Image.Image:
         logger.info("_merge_pages: starting, pages=%d", len(pages))
-        with ExitStack() as stack:
-            images = []
+        width = max(page.width for page in pages)
+        height = sum(page.height for page in pages)
+
+        logger.info("_merge_pages: creating canvas, size=%dx%d", width, height)
+        output_image = Image.new("RGB", (width, height))
+        logger.info("_merge_pages: canvas created")
+
+        try:
+            y = 0
             for index, page in enumerate(pages, start=1):
                 logger.info("_merge_pages: opening page=%d/%d, bytes=%d", index, len(pages), len(page.bytes))
-                image = stack.enter_context(Image.open(BytesIO(page.bytes)))
-                images.append(image)
-                logger.info(
-                    "_merge_pages: opened page=%d/%d, size=%dx%d, mode=%s",
-                    index, len(pages), image.width, image.height, image.mode,
-                )
-
-            width = max(map(lambda image: image.width, images))
-            height = sum(map(lambda image: image.height, images))
-
-            logger.info("_merge_pages: creating canvas, size=%dx%d", width, height)
-            output_image = Image.new("RGB", (width, height))
-            logger.info("_merge_pages: canvas created")
-
-            y = 0
-            for index, image in enumerate(images, start=1):
-                logger.info("_merge_pages: pasting page=%d/%d, y=%d", index, len(images), y)
-                output_image.paste(image, (0, y))
-                y += image.height
-                logger.info("_merge_pages: pasted page=%d/%d", index, len(images))
+                with BytesIO(page.bytes) as stream, closing(Image.open(stream)) as image:
+                    logger.info(
+                        "_merge_pages: opened page=%d/%d, size=%dx%d, mode=%s",
+                        index, len(pages), image.width, image.height, image.mode,
+                    )
+                    logger.info("_merge_pages: pasting page=%d/%d, y=%d", index, len(pages), y)
+                    output_image.paste(image, (0, y))
+                    y += image.height
+                    logger.info("_merge_pages: pasted page=%d/%d", index, len(pages))
+                logger.info("_merge_pages: closed page=%d/%d and its byte stream", index, len(pages))
+        except BaseException:
+            output_image.close()
+            raise
 
         logger.info("_merge_pages: completed, source images closed")
         return output_image
@@ -151,7 +152,7 @@ class ChapterDynamicLightService:
     def _generate_page_background_map(self, pages: list[Img]) -> Img:
         """Создаёт обе стороны карты фона по краям объединённых страниц."""
 
-        with self._merge_pages(pages) as image:
+        with closing(self._merge_pages(pages)) as image:
             logger.info("_generate_page_background_map: converting canvas to NumPy")
             image_pixels = np.array(image)
             logger.info("_generate_page_background_map: NumPy array created, bytes=%d", image_pixels.nbytes)

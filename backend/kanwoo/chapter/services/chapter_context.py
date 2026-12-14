@@ -1,9 +1,11 @@
+from kanwoo.logs import log_runtime
 from kanwoo.chapter.dto import ChapterContextDTO
 from kanwoo.chapter.models import Chapter
 
 
 class ChapterContextService:
 
+    @log_runtime
     def get(
         self,
         actor,

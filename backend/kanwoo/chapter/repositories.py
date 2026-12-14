@@ -2,6 +2,7 @@ from sqlalchemy import select, exists, func, or_
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import selectinload
 
+from kanwoo.logs import log_runtime
 from kanwoo.entities import Privacy
 from kanwoo.models import cursor_paginate
 from kanwoo.repositories import BaseRepository
@@ -49,6 +50,7 @@ class ChapterRepository(BaseRepository):
     def system_get_chapter_by_id(self, chapter_id):
         return self.db_session.execute(select(Chapter).filter_by(chapter_id)).scalar()
 
+    @log_runtime
     def get_chapter_by_id(self, chapter_id: int, public=True, *, for_update=False):
         stmt = (select(Chapter)
             .where(

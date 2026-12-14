@@ -9,7 +9,7 @@ from kanwoo.report.schemas import ReportCreateSchema
 from kanwoo.report.services import ReportService
 
 from .permissions import ChapterPolicy
-from .services import ChapterService
+from kanwoo.chapter.services.chapter import ChapterService
 from .schemas import (
     ChapterReadingProgressSchema, 
     ChapterUpdateReadingProgressSchema,

@@ -1,0 +1,38 @@
+.page-container {
+    display: flex;
+    position: relative; /* Чтобы ::before позиционировался относительно этого блока */
+    overflow: hidden;   /* Обрезает размытые края картинки, чтобы они не вылезали за рамки */
+}
+
+/* Выносим фоновую картинку на отдельный слой и размываем её */
+.page-container::before {
+    content: "";
+    position: absolute;
+    inset: 0;
+    background-image: url("output/background-masks/image2.webp");
+    background-size: 100% 100%;
+    /* filter: blur(20px); */
+    
+    /* Увеличиваем и сдвигаем (X — вправо/влево, Y — вниз/вверх) */
+    
+    z-index: -1;
+}
+
+
+.page {
+    position: relative;
+    margin: 0 auto;
+    z-index: 0;
+}
+
+.page-mask {
+    position: absolute;
+    left: 0;
+    top: 0;
+
+    width: 100%;
+    height: 100%;
+    transform: scaleX(1.3);
+    filter: blur(20px);
+    z-index: -1;
+}

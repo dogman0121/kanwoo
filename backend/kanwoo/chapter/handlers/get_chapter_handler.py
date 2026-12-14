@@ -1,11 +1,12 @@
-from flask import request, Blueprint
+import sys
 from dependency_injector.wiring import inject, Provide
 
 from kanwoo import AppContainer
 from kanwoo.utils import respond
 from kanwoo.profile.middleware import profile_required
 
-from kanwoo.chapter.services import ChapterPublicService, ChapterContextService
+from kanwoo.chapter.services.chapter_public import ChapterPublicService
+from kanwoo.chapter.services.chapter_context import ChapterContextService
 from kanwoo.chapter.schemas import (
     GetChapterSchemaFull, 
     GetChapterContextSchema
@@ -28,7 +29,9 @@ def get_chapter_handler(
         include_manga=True
     )
 
-    return respond(
+    response = respond(
         data=GetChapterSchemaFull().dump(chapter), 
         context=GetChapterContextSchema().dump(chapter_context)
     )
+
+    return response

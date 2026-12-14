@@ -4,7 +4,7 @@ from marshmallow import fields, post_load, Schema, validate, validates_schema, V
 
 from .dto import ChapterPageDTO, CreateStudioChapterDTO, UpdateStudioChapterDTO
 
-from kanwoo.schemas import File
+from kanwoo.schemas import File, HexColor
 from kanwoo.main.schemas import validate_upload_token
 from kanwoo.entities import FileAction, Privacy
 from kanwoo.manga.schemas import (
@@ -75,6 +75,7 @@ class GetStudioTranslationSchema(GetTranslationSchemaFull):
     name = fields.String()
 
 class UpdateStudioTranslationSchema(Schema):
+    main_color = HexColor(allow_none=True)
     name = fields.String()
     privacy_id = fields.Integer()
     default_reading_mode_id = fields.Enum(ReadingModeEnum, by_value=True)
@@ -113,6 +114,7 @@ class UploadedChapterPageSchema(Schema):
 
 
 class StudioChapterDetailsSchema(Schema):
+    main_color = HexColor(allow_none=True)
     name = fields.String(allow_none=True)
     chapter = fields.Integer(required=True, strict=True)
     privacy_id = fields.Integer(required=True, strict=True, validate=validate.OneOf([1, 2, 3]))
@@ -168,7 +170,7 @@ class UpdateStudioChapterSchema(StudioChapterDetailsSchema):
 
     @post_load
     def to_dto(self, data, **kwargs):
-        return UpdateStudioChapterDTO(**data)
+        return UpdateStudioChapterDTO(**data, main_color_supplied="main_color" in data)
 
 
 def validate_file_actions(data, file_fields, update_action):
@@ -291,6 +293,7 @@ class GetStudioProfilePermissionSchema(GetProfilePermissionsSchema):
     pass
 
 class GetStudioCreateChapterFormSchema(Schema):
+    main_color = fields.String(allow_none=True)
     name = fields.String()
     chapter = fields.Integer()
     privacy_id = fields.Integer()

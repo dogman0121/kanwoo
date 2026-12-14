@@ -1,8 +1,23 @@
 from werkzeug.datastructures import FileStorage
 from marshmallow import Schema, fields, ValidationError
 import json
+import re
+from base64 import b64encode
 
 from kanwoo.entities import convert_to_file
+
+class Base64Bytes(fields.String):
+    def _serialize(self, value: bytes | None, attr, obj, **kwargs) -> str | None:
+        return b64encode(value).decode("ascii") if value is not None else None
+
+
+class HexColor(fields.String):
+    def _deserialize(self, value, attr, data, **kwargs) -> str:
+        color = super()._deserialize(value, attr, data, **kwargs)
+        if not re.fullmatch(r"#[0-9a-fA-F]{6}", color):
+            raise ValidationError("Укажите цвет в формате #RRGGBB.")
+        return color.upper()
+
 
 class File(fields.Raw):
 

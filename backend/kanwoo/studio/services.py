@@ -6,7 +6,7 @@ from kanwoo.chapter.entity import ChapterPagesOptimizationStatus
 from kanwoo.chapter.exceptions import ChapterNotFoundException, ChapterUpdateNotAllowed, ChapterWithNumberAlreadyExists
 from kanwoo.chapter.models import Chapter, ChapterPage
 from kanwoo.chapter.repositories import ChapterRepository
-from kanwoo.chapter.services import ChapterPagesOptimizationService
+from kanwoo.chapter.services.chapter_pages_optimization import ChapterPagesOptimizationService
 from kanwoo.exceptions import ApiBadRequest, ApiException, ApiForbidden
 from kanwoo.file_storage import CHAPTER_OBJECT_PREFIX, S3Storage
 from kanwoo.database import DBTransaction
@@ -78,6 +78,7 @@ class StudioChapterService:
             privacy_id=data.privacy_id,
             name=data.name,
             extra_number=data.extra_number,
+            main_color=data.main_color,
             optimization_status_id=ChapterPagesOptimizationStatus.WAITING.value,
             chapter_pages=[
                 ChapterPage(
@@ -111,7 +112,12 @@ class StudioChapterService:
             ):
                 raise ChapterWithNumberAlreadyExists()
 
+            previous_page_order = tuple(page.uuid for page in chapter.chapter_pages)
             has_new_pages = self._update_pages(chapter, data.pages)
+            pages_changed = previous_page_order != tuple(page.uuid for page in chapter.chapter_pages)
+            if data.main_color_supplied:
+                chapter.main_color = data.main_color
+
             chapter.update({
                 "name": data.name,
                 "chapter": number[0],
@@ -121,6 +127,9 @@ class StudioChapterService:
             self.chapter_repo.flush_chapter()
             if has_new_pages:
                 chapter.optimization_status_id = ChapterPagesOptimizationStatus.WAITING.value
+
+            if has_new_pages or pages_changed:
+                chapter.background_color_map = None
                 self.unit_of_work.after_commit(partial(self.optimization_service.enqueue_chapter, chapter_id))
             return chapter
 
@@ -419,6 +428,9 @@ class StudioTranslationService:
     def update_translation(self, actor: Profile, translation: Translation, data: UpdateTranslationDTO) -> Translation:
         if not self.translation_policy.can_edit(actor, translation):
             raise TranslationUpdateNotAllowed()
+
+        if data.main_color_supplied:
+            translation.main_color = data.main_color
 
         self.translation_repo.update_translation(
             translation,

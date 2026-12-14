@@ -4,7 +4,7 @@ from flask import request
 from kanwoo import AppContainer, respond
 from kanwoo.exceptions import ApiBadRequest
 from kanwoo.profile.middleware import profile_required
-from kanwoo.chapter.services import ChapterService
+from kanwoo.chapter.services.chapter import ChapterService
 from kanwoo.manga.services import MangaService
 from kanwoo.comment.services import CommentService
 from kanwoo.comment.schemas import CreateCommentSchema, GetCommentSchema, GetCommentContextSchema

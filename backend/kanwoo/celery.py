@@ -3,7 +3,7 @@ from collections.abc import Mapping
 from celery import Celery, Task
 from flask import Flask
 
-from kanwoo.chapter.tasks import MAKE_OPTIMIZE_CHAPTER_PAGES_TASKS_NAME
+from kanwoo.chapter.tasks import MAKE_COMPUTE_DYNAMIC_LIGHT_TASKS_NAME, MAKE_OPTIMIZE_CHAPTER_PAGES_TASKS_NAME
 
 
 def create_celery_app(app: Flask) -> Celery:
@@ -24,6 +24,12 @@ def setup_cron_tasks(celery_app):
             3600,
             sender.signature(MAKE_OPTIMIZE_CHAPTER_PAGES_TASKS_NAME),
             name="optimize-waiting-chapters-hourly",
+        )
+
+        sender.add_periodic_task(
+            3600,
+            sender.signature(MAKE_COMPUTE_DYNAMIC_LIGHT_TASKS_NAME),
+            name="compute-missing-dynamic-light-hourly",
         )
 
 def configure_celery(celery_app: Celery, config: Mapping[str, object]) -> None:

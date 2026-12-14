@@ -1,16 +1,23 @@
+from functools import partial
+
+from botocore.exceptions import ConnectionClosedError, ConnectTimeoutError, EndpointConnectionError, ReadTimeoutError
 from celery import shared_task
 from dependency_injector.wiring import Provide, inject
+from kombu.exceptions import OperationalError
 
 from kanwoo.unit_of_work import UnitOfWork
 
 from .entity import ChapterPagesOptimizationStatus
 from .repositories import ChapterRepository
-from .services import ChapterPagesOptimizationService
+from kanwoo.chapter.services.chapter_pages_optimization import ChapterPagesOptimizationService
+from kanwoo.chapter.services.chapter_dynamic_light_job import ChapterDynamicLightJobService, ChapterPagesChangedError
+from kanwoo.chapter.models import OptimizedPage
 
 MAKE_OPTIMIZE_CHAPTER_PAGES_TASKS_NAME = "kanwoo.chapter.tasks.make_optimize_chapter_pages_tasks"
+MAKE_COMPUTE_DYNAMIC_LIGHT_TASKS_NAME = "kanwoo.chapter.tasks.make_compute_dynamic_light_tasks"
 
 
-@shared_task
+@shared_task(autoretry_for=(OperationalError,), retry_backoff=True, max_retries=3)
 @inject
 def optimize_chapter_pages(
     chapter_id: int,
@@ -23,7 +30,16 @@ def optimize_chapter_pages(
     completed = ChapterPagesOptimizationStatus.COMPLETED.value
 
     chapter = repository.get_chapter_by_id(chapter_id, public=False)
-    if chapter is None or chapter.optimization_status_id != waiting:
+    if chapter is None:
+        return
+
+    if chapter.optimization_status_id == completed:
+        pages = [page for page in chapter.pages if isinstance(page, OptimizedPage)]
+        if pages and (chapter.background_color_map is None or any(page.color_map is None for page in pages)):
+            compute_dynamic_light.delay(chapter_id)
+        return
+
+    if chapter.optimization_status_id != waiting:
         return
 
     original_pages = repository.get_chapter_original_pages(chapter.id)
@@ -49,6 +65,41 @@ def optimize_chapter_pages(
             page.process_status_id = completed
 
         chapter.optimization_status_id = completed
+        chapter.background_color_map = None
+        uow.after_commit(partial(compute_dynamic_light.delay, chapter_id))
+
+
+@shared_task(
+    name="kanwoo.chapter.tasks.compute_dynamic_light",
+    autoretry_for=(
+        ChapterPagesChangedError, ConnectionClosedError, ConnectTimeoutError,
+        EndpointConnectionError, ReadTimeoutError,
+    ),
+    retry_backoff=True,
+    max_retries=3,
+)
+@inject
+def compute_dynamic_light(
+    chapter_id: int,
+    *,
+    service: ChapterDynamicLightJobService = Provide["chapter_container.chapter_dynamic_light_job_service"],
+) -> None:
+    service.compute(chapter_id)
+
+
+@shared_task(
+    name=MAKE_COMPUTE_DYNAMIC_LIGHT_TASKS_NAME,
+    autoretry_for=(OperationalError,),
+    retry_backoff=True,
+    max_retries=3,
+)
+@inject
+def make_compute_dynamic_light_tasks(
+    *,
+    repository: ChapterRepository = Provide["chapter_container.chapter_repo"],
+) -> None:
+    for chapter_id in repository.get_incomplete_dynamic_light_ids():
+        compute_dynamic_light.delay(chapter_id)
 
 
 @shared_task(name=MAKE_OPTIMIZE_CHAPTER_PAGES_TASKS_NAME)

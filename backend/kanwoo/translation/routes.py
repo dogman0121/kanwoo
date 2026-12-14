@@ -4,7 +4,7 @@ from dependency_injector.wiring import inject, Provide
 from kanwoo import AppContainer
 from kanwoo.utils import respond
 from kanwoo.profile.middleware import profile_required
-from kanwoo.chapter.services import ChapterService
+from kanwoo.chapter.services.chapter import ChapterService
 from kanwoo.chapter.schemas import GetChapterSchemaFull
 from kanwoo.manga.services import MangaService
 

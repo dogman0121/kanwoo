@@ -1,12 +1,15 @@
 from kanwoo.entities import File
 
+import numpy as np
+from numpy.typing import ArrayLike
 from typing import Tuple
+from pathlib import Path
 from PIL import Image, ImageOps
 import io
 
 class Img:
-    width: str
-    height: str
+    width: int
+    height: int
     file: File
 
     def __init__(self, filename, content_type, bytes, width, height):
@@ -25,6 +28,39 @@ class Img:
     @property
     def bytes(self):
         return self.file.bytes
+
+    @staticmethod
+    def from_file(file: File) -> "Img":
+        with Image.open(io.BytesIO(file.bytes)) as image:
+            image.load()
+            width, height = image.size
+
+        return Img(file.filename, file.content_type, file.bytes, width, height)
+
+    @staticmethod
+    def from_pixels_array(
+        arr: ArrayLike,
+        filename: str = "image",
+        output_format: str = "WEBP",
+    ) -> "Img":
+        
+        img = Image.fromarray(arr)
+        width, height = img.size
+        
+        output_format = output_format.upper()
+        filename = Path(filename).with_suffix(f".{output_format.lower()}").name
+
+        out = io.BytesIO()
+        save_options = {"lossless": True} if output_format == "WEBP" else {}
+        img.save(out, format=output_format, **save_options)
+
+        return Img(
+            filename,
+            content_type=Image.MIME[output_format],
+            bytes=out.getvalue(),
+            width=width,
+            height=height
+        )
 
     def __repr__(self):
         return f"<Image: {self.filename}>"

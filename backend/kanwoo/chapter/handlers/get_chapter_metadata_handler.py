@@ -3,7 +3,7 @@ from dependency_injector.wiring import Provide, inject
 from kanwoo import AppContainer, respond
 from kanwoo.frontend_metadata import FrontendMetadataSchema
 from kanwoo.profile.middleware import profile_required
-from kanwoo.chapter.services import ChapterFrontendMetadataService
+from kanwoo.chapter.services.chapter_frontend_metadata import ChapterFrontendMetadataService
 
 
 @profile_required(optional=True)

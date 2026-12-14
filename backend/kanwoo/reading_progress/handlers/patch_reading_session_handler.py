@@ -2,7 +2,7 @@ from flask import request
 from dependency_injector.wiring import Provide, inject
 
 from kanwoo import AppContainer
-from kanwoo.chapter.services import ChapterService
+from kanwoo.chapter.services.chapter import ChapterService
 from kanwoo.database import DBTransaction
 from kanwoo.utils import respond
 from kanwoo.profile.middleware import profile_required

@@ -5,12 +5,13 @@ from dependency_injector.wiring import Provide, inject
 from kanwoo import file_storage
 from kanwoo.file_storage import CHAPTER_OBJECT_PREFIX, LEGACY_CHAPTER_OBJECT_PREFIX, S3Storage
 
-from kanwoo.schemas import PrivacySchema, RefAttrSchema
+from kanwoo.schemas import Base64Bytes, PrivacySchema, RefAttrSchema
 from kanwoo.profile.schemas import GetProfileSchema
 
 from marshmallow import Schema, fields
 
 class GetPageSchema(Schema):
+    color_map = Base64Bytes(dump_only=True, allow_none=True, dump_default=None)
     uuid = fields.String()
     link = fields.Method("get_link")
     orig_filename = fields.String()
@@ -28,6 +29,8 @@ class GetChapterSchemaMini(Schema):
     created_at = fields.DateTime()
 
 class GetChapterSchemaFull(GetChapterSchemaMini):
+    main_color = fields.String(allow_none=True, dump_default=None)
+    background_color_map = Base64Bytes(dump_only=True, allow_none=True, dump_default=None)
     # pages_count = fields.Integer()
     privacy = fields.Nested(PrivacySchema)
     next_chapter_id = fields.Integer()

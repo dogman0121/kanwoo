@@ -22,6 +22,7 @@ def get_create_chapter_form_handler(
     return respond(
         GetStudioCreateChapterFormSchema().dump({
             "name": "",
+            "main_color": None,
             "chapter": last_chapter_number + 1,
             "extra_number": None,
             "privacy_id": Privacy.PRIVATE.value,

@@ -1,6 +1,6 @@
 from typing import Optional
 
-from sqlalchemy import CheckConstraint, ForeignKey, ForeignKeyConstraint, UniqueConstraint, and_, or_, select, func
+from sqlalchemy import CheckConstraint, ForeignKey, ForeignKeyConstraint, LargeBinary, String, UniqueConstraint, and_, or_, select, func
 from sqlalchemy.orm import Mapped, mapped_column, relationship, object_session, aliased
 from sqlalchemy.ext.hybrid import hybrid_property, hybrid_method
 
@@ -64,6 +64,7 @@ class OptimizedPage(BaseModel):
     width: Mapped[int] = mapped_column()
     height: Mapped[int] = mapped_column()
     order: Mapped[int] = mapped_column()
+    color_map: Mapped[bytes | None] = mapped_column(LargeBinary, deferred=True)
     file: Mapped[FileModel] = relationship(lazy="joined")
     source_page: Mapped[ChapterPage] = relationship(back_populates="optimized_pages")
 
@@ -95,6 +96,8 @@ class Chapter(BaseModel):
 
     id: Mapped[int] = mapped_column(autoincrement=True, primary_key=True)
     name: Mapped[str] = mapped_column(nullable=True)
+    main_color: Mapped[str | None] = mapped_column(String(7))
+    background_color_map: Mapped[bytes | None] = mapped_column(LargeBinary, deferred=True)
     tome: Mapped[int] = mapped_column(nullable=True)
     chapter: Mapped[int] = mapped_column(nullable=False)
     extra_number: Mapped[int] = mapped_column(nullable=True)

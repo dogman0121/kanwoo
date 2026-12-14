@@ -8,7 +8,7 @@ from kanwoo.repositories import BaseRepository
 
 from .exceptions import ChapterWithNumberAlreadyExists
 from .entity import ChapterPagesOptimizationStatus
-from .models import CHAPTER_NUMBER_CONSTRAINT, Chapter, Page, ChapterPage
+from .models import CHAPTER_NUMBER_CONSTRAINT, Chapter, Page, ChapterPage, OptimizedPage
 
 class ChapterRepository(BaseRepository):
 
@@ -16,6 +16,34 @@ class ChapterRepository(BaseRepository):
         stmt = select(Chapter.id).where(
             Chapter.optimization_status_id == ChapterPagesOptimizationStatus.WAITING.value
         ).order_by(Chapter.id)
+        return list(self.db_session.scalars(stmt))
+
+    def get_incomplete_dynamic_light_ids(self) -> list[int]:
+        completed = ChapterPagesOptimizationStatus.COMPLETED.value
+        optimized_pages = (
+            select(OptimizedPage.file_uuid)
+            .join(OptimizedPage.source_page)
+            .where(
+                OptimizedPage.chapter_id == Chapter.id,
+                ChapterPage.is_orig.is_(True),
+                ChapterPage.process_status_id == completed,
+            )
+            .correlate(Chapter)
+        )
+
+        stmt = (
+            select(Chapter.id)
+            .where(
+                Chapter.optimization_status_id == completed,
+                optimized_pages.exists(),
+                or_(
+                    Chapter.background_color_map.is_(None),
+                    optimized_pages.where(OptimizedPage.color_map.is_(None)).exists(),
+                ),
+            )
+            .order_by(Chapter.id)
+        )
+
         return list(self.db_session.scalars(stmt))
 
     def system_get_chapter_by_id(self, chapter_id):
@@ -39,7 +67,7 @@ class ChapterRepository(BaseRepository):
         if for_update:
             stmt = (
                 stmt.with_for_update()
-                .options(selectinload(Chapter.chapter_pages))
+                .options(selectinload(Chapter.chapter_pages).selectinload(ChapterPage.optimized_pages))
                 .execution_options(populate_existing=True)
             )
 

@@ -4,6 +4,7 @@ import React from "react";
 import useOffsetEnabled from "../hooks/useOffsetEnabled";
 import { useAppSelector } from "@/lib/state/hooks";
 import { selectEndOfChapterReached, selectNavOpen } from "../states/ui/slice";
+import { selectCurrentChapterBackgroundColor } from "../states/reader/selectors";
 
 export interface ReaderComposerProps {
     progressBar?: React.ReactElement
@@ -52,9 +53,10 @@ export default function ReaderComposer({
     screen
 }: ReaderComposerProps) {
     const { offsetEnabled } = useOffsetEnabled()
+    const backgroundColor = useAppSelector(selectCurrentChapterBackgroundColor)
 
     return (
-        <Box>
+        <Box sx={{ bgcolor: backgroundColor, minHeight: "100dvh" }}>
             {!progressBarDisabled && progressBar && (
                 <ProgressBarWrapper
                     offsetEnabled={offsetEnabled}

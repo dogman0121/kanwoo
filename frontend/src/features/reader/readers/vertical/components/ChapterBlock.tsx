@@ -1,14 +1,13 @@
 "use client"
 
 import { Box } from "@mui/material";
-import { useAppDispatch } from "@/lib/state/hooks";
-import { RefObject, useEffect, useRef } from "react";
-import Page from "@/types/chapter/page";
+import { useAppSelector } from "@/lib/state/hooks";
+import { RefObject } from "react";
 import { Chapter } from "@/types/chapter";
-import useWindowWidth from "@/features/reader/hooks/useWindowWidth";
 import ReaderPage from "@/features/reader/components/ReaderPage";
 import ChapterFooterInner from "@/features/reader/components/ChapterFooterInner";
-import { NavigationButtonsShadow } from "@/features/reader/components/NavigationButtons";
+import useColorMapUrl from "@/features/reader/hooks/useColorMapUrl";
+import { selectChapterBackgroundColor } from "@/features/reader/states/reader/selectors";
 import { MAX_CHAPTER_WIDTH } from "@/constants/reader";
 
 function ChapterFooter({
@@ -34,18 +33,6 @@ function ChapterFooter({
     )
 }
 
-const calculatePagesOffsets = (pages: Page[], windowWidth: number) => {
-    const offsets = [0];
-
-    for (let page of pages) {
-        const height = page.height * (windowWidth / page.width)
-
-        offsets.push(offsets[offsets.length-1] + height)
-    }
-
-    return offsets
-}
-
 export interface VerticalChapterProps {
     chapter: Chapter,
     ref?: RefObject<HTMLElement> | ((el: HTMLElement) => void)
@@ -58,6 +45,8 @@ export default function ChapterBlock({
     ref
 }: VerticalChapterProps) {
     const pages = chapter.pages!
+    const backgroundColor = useAppSelector(state => selectChapterBackgroundColor(state, chapter.id))
+    const backgroundColorMapUrl = useColorMapUrl(chapter.background_color_map)
 
     if (!pages) return
 
@@ -65,14 +54,15 @@ export default function ChapterBlock({
         <Box
             ref={ref}
             sx={{
-                bgcolor: "#FFFFFF"
+                bgcolor: backgroundColor
             }}
         >
             <Box
                 sx={{
-                    maxWidth: MAX_CHAPTER_WIDTH,
                     width: "100%",
-                    mx: "auto",
+                    backgroundImage: backgroundColorMapUrl ? `url("${backgroundColorMapUrl}")` : undefined,
+                    backgroundSize: "100% 100%",
+                    backgroundRepeat: "no-repeat",
 
                     display: "flex",
                     flexDirection: "column",
@@ -80,12 +70,16 @@ export default function ChapterBlock({
                     
                 }}
             >
-                {pages.map((page, ind) => (
-                    <ReaderPage
+                {pages.map((page) => (
+                    <Box
                         key={`reader_chapter_${chapter.id}_page_${page.uuid}`}
-                        page={page}
-                        //disableRender={ind < startRenderIdx || endRenderIdx < ind}
-                    />
+                        sx={{ overflow: "hidden" }}
+                    >
+                        <ReaderPage
+                            page={page}
+                            style={{ width: "100%", maxWidth: MAX_CHAPTER_WIDTH, height: "auto", margin: "0 auto" }}
+                        />
+                    </Box>
                 ))}
             </Box>
             <ChapterFooter chapter={chapter}/>

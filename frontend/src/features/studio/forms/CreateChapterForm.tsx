@@ -9,11 +9,13 @@ import EditInput from "@/components/edit/Input"
 import EditLabel from "@/components/edit/Label"
 import EditCaption from "@/components/edit/Caption"
 import ChapterPagesInput from "./inputs/ChapterPagesInput"
+import MainColorInput from "./inputs/MainColorInput"
 
 
 export function getDefaultValues() {
     return {
         name: "",
+        mainColor: "",
         chapter: 1,
         isExtra: false,
         extraNumber: 1,
@@ -24,6 +26,7 @@ export function getDefaultValues() {
 
 export type ChapterCreateFormSchema = {
     name: string,
+    mainColor: string,
     chapter: number,
     isExtra: boolean,
     extraNumber: number,
@@ -44,6 +47,7 @@ export function useCreateForm({
 
             return {
                 name: data.name,
+                mainColor: data.main_color ?? "",
                 chapter: data.chapter,
                 isExtra: data.extra_number != null,
                 extraNumber: data.extra_number ?? 0,
@@ -113,6 +117,13 @@ export default function CreateChapterForm({
                                 ...props
                             }}
                         />
+                    )}
+                />
+                <Controller
+                    control={methods.control}
+                    name="mainColor"
+                    render={({field: {ref, ...field}, fieldState}) => (
+                        <MainColorInput {...field} inputRef={ref} error={fieldState.invalid} helperText={fieldState.error?.message} />
                     )}
                 />
                 <Controller

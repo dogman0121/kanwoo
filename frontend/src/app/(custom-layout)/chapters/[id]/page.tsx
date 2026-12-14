@@ -2,9 +2,7 @@ import { Metadata } from "next"
 import { notFound } from "next/navigation"
 import { chapterServerApi } from "@/features/chapter/api/server.api"
 import { ApiError, SuccessResponse } from "@/lib/fetch/api-response.types"
-import PPage from "./PPage"
 import ChapterPage from "@/features/chapter/pages/ChapterPage"
-import { Entity } from "@/lib/types/Entity.type"
 
 function getChapterID(id: string) {
     const chapterID = Number(id)
@@ -60,6 +58,7 @@ export default async function Page({
         data: chapter.data,
         context: chapter.context,
     }
+
 
     return <ChapterPage chapter={chapterEntity} />
 }

@@ -8,7 +8,7 @@ import ChapterFooter from "./ChapterFooter"
 import OffsetContainer from "@/features/reader/components/ui/OffsetContainer"
 import { selectEndOfChapterReached, selectOffsetEnabled, setEndOfChapterReached } from "@/features/reader/states/ui/slice"
 import useNavigationController from "@/features/reader/hooks/controllers/useNavigationController"
-import { selectCurrentChapterIndex, selectCurrentPageNumber, selectInitialized } from "@/features/reader/states/reader/selectors"
+import { selectChapterBackgroundColor, selectCurrentChapterIndex, selectCurrentPageNumber, selectInitialized } from "@/features/reader/states/reader/selectors"
 import usePageController from "../hooks/controllers/usePageController"
 import useAutoplayController from "@/features/reader/hooks/controllers/useAutoplayController"
 import AutoplayConfirmation from "@/features/reader/components/AutoplayConfirmation"
@@ -19,19 +19,21 @@ import { useEffect, useLayoutEffect } from "react"
 import useWakeController from "@/features/reader/hooks/controllers/useWakeController"
 import type { Chapter } from "@/types/chapter"
 
-function PageContainer({sx, ...props}: BoxProps){
+function PageContainer({chapterId, sx, ...props}: BoxProps & { chapterId: number }){
+    const backgroundColor = useAppSelector(state => selectChapterBackgroundColor(state, chapterId))
     return (
         <Box
             sx={{
                 width: "var(--page-width)",
                 minHeight: "100%",
+                overflow: "hidden",
 
                 position: "relative",
 
                 flexShrink: 0,
                 flexGrow: 0,
                 // Цвет заднего фона
-                backgroundColor: "#FFFFFF",
+                backgroundColor,
                 ...sx
             }}
             {...props} 
@@ -39,15 +41,18 @@ function PageContainer({sx, ...props}: BoxProps){
     )
 }
 
-const StyledReaderPage = ({sx, ...props}: ReaderPageProps) => {
+const StyledReaderPage = ({page, style, ...props}: ReaderPageProps) => {
     return (
         <ReaderPage 
-            sx={{
+            page={page}
+            style={{
                 margin: "0 auto",
                 display: "block",
 
                 maxWidth: "100%",
                 maxHeight: "100%",
+                width: `min(100%, ${100 * page.width / page.height}dvh)`,
+                height: "auto",
 
                 position: "absolute",
                 left: "50%",
@@ -55,7 +60,7 @@ const StyledReaderPage = ({sx, ...props}: ReaderPageProps) => {
 
                 transform: "translate(-50%, -50%)",
                 
-                ...sx
+                ...style
             }} 
             {...props}
         />
@@ -236,12 +241,13 @@ export default function HorizontalScreen({
                         >
                             {chapter.pages!.map((page, ind) => (
                                 <PageContainer
+                                    chapterId={chapter.id}
                                     key={`reader_chapter_${chapter.id}_page_${ind}`}
                                 >
                                     <StyledReaderPage page={page} />
                                 </PageContainer>
                             ))}
-                            <PageContainer>
+                            <PageContainer chapterId={chapter.id}>
                                 <ChapterFooter chapter={chapter}/>
                             </PageContainer>
                         </Box>

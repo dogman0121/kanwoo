@@ -9,10 +9,12 @@ import EditLabel from "@/components/edit/Label"
 import EditCaption from "@/components/edit/Caption"
 import ChapterPagesInput from "./inputs/ChapterPagesInput"
 import { EditFile } from "@/components/edit/MultipleFilesInput"
+import MainColorInput from "./inputs/MainColorInput"
 
 export function convertDataIntoForm(chapter?: Chapter | null) {
     return {
         name: chapter?.name || "",
+        mainColor: chapter?.main_color ?? "",
         chapter: chapter?.chapter ?? 1,
         isExtra: chapter?.extra_number != null,
         extraNumber: chapter?.extra_number ?? 1,
@@ -27,6 +29,7 @@ export function convertDataIntoForm(chapter?: Chapter | null) {
 
 export type ChapterUpdateFormSchema = {
     name: string,
+    mainColor: string,
     chapter: number,
     isExtra: boolean,
     extraNumber: number,
@@ -89,6 +92,13 @@ export default function UpdateChapterInfoForm({
                                 ...props
                             }}
                         />
+                    )}
+                />
+                <Controller
+                    control={control}
+                    name="mainColor"
+                    render={({field: {ref, ...field}, fieldState}) => (
+                        <MainColorInput {...field} inputRef={ref} error={fieldState.invalid} helperText={fieldState.error?.message} />
                     )}
                 />
                 <Controller

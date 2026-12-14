@@ -5,5 +5,5 @@ import { ReferenceEntity } from "../reference-entity"
 export type Context = {
     viewer: Record<string, unknown>
     manga: MangaShort,
-    translation: TranslationShort & { default_reading_mode: ReferenceEntity }
+    translation: TranslationShort & { default_reading_mode: ReferenceEntity, main_color?: string | null }
 }

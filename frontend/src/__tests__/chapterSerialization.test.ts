@@ -3,6 +3,7 @@ import { studioClientAPI } from "@/features/studio/api/client.api"
 import { createChapter, serializeCreateChapter } from "@/features/studio/states/translation/page.slice"
 import { serializeUpdateChapter, updateChapter } from "@/features/studio/states/chapter/page.slice"
 import type { ChapterUploadStatus } from "@/features/studio/hooks/useChapterUploads"
+import { prepareUpdateTranslationFormData, updateTranslation } from "@/features/studio/states/translation/page.slice"
 
 const existing = {uuid: "existing", name: "page.png", previewLink: "/page.png"}
 const uploaded = {
@@ -11,7 +12,7 @@ const uploaded = {
     previewLink: "blob:new",
     file: new File(["image"], "page.png"),
 }
-const form = {name: " ", chapter: 4, privacyId: 1, isExtra: false, extraNumber: 2}
+const form = {name: " ", mainColor: "", chapter: 4, privacyId: 1, isExtra: false, extraNumber: 2}
 const uploads: Record<string, ChapterUploadStatus> = {
     new: {state: "ready", dimensions: {width: 800, height: 1200}},
     second: {state: "ready", dimensions: {width: 800, height: 1000}},
@@ -22,6 +23,7 @@ test("serializes new pages in form order and empty optional fields as null", () 
 
     expect(JSON.parse(json)).toEqual({
         name: null,
+        main_color: null,
         chapter: 4,
         privacy_id: 1,
         extra_number: null,
@@ -49,6 +51,30 @@ test("rejects submission when a new page has not finished uploading", () => {
     const data = {...form, pages: [uploaded]}
     expect(() => serializeCreateChapter(data, {})).toThrow("Chapter page upload is incomplete")
     expect(() => serializeUpdateChapter(data, {new: {state: "error"}})).toThrow("Chapter page upload is incomplete")
+})
+
+test.each(["#aabbcc", ""])("serializes manual chapter color %s for create and edit", color => {
+    const data = {...form, mainColor: color, pages: [uploaded]}
+    const expected = color ? "#AABBCC" : null
+
+    expect(JSON.parse(serializeCreateChapter(data, uploads)).main_color).toBe(expected)
+    expect(JSON.parse(serializeUpdateChapter(data, uploads)).main_color).toBe(expected)
+})
+
+test("translation thunk sends the manual color and supports clearing it", async () => {
+    const store = configureStore({reducer: (state = {}) => state})
+    const update = jest.spyOn(studioClientAPI, "updateTranslation").mockResolvedValue(
+        {} as Awaited<ReturnType<typeof studioClientAPI.updateTranslation>>,
+    )
+    const data = {name: "Translation", privacyId: 1, defaultReadingModeId: 1, mainColor: "#aabbcc"}
+
+    try {
+        await store.dispatch(updateTranslation({translationId: 7, form: data})).unwrap()
+        expect(update).toHaveBeenCalledWith(7, expect.objectContaining({main_color: "#AABBCC"}))
+        expect(prepareUpdateTranslationFormData({...data, mainColor: ""}).main_color).toBeNull()
+    } finally {
+        update.mockRestore()
+    }
 })
 
 test("chapter thunks derive the idempotency key from the body sent to the API", async () => {

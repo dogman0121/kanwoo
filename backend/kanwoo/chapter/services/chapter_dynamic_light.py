@@ -10,6 +10,7 @@ from PIL import Image
 from kanwoo.file_storage import FileStorageMixin
 from kanwoo.image import ImageServiceFactory, Img
 from kanwoo.logs import log_runtime
+from kanwoo.logs import runtime_logger as logger
 
 
 CELL_SIZE = 50
@@ -94,22 +95,33 @@ class ChapterDynamicLightService:
 
     @log_runtime
     def _merge_pages(self, pages: list[Img]) -> Image.Image:
+        logger.info("_merge_pages: starting, pages=%d", len(pages))
         with ExitStack() as stack:
-            images = list(map(
-                lambda page: stack.enter_context(Image.open(BytesIO(page.bytes))),
-                pages,
-            ))
+            images = []
+            for index, page in enumerate(pages, start=1):
+                logger.info("_merge_pages: opening page=%d/%d, bytes=%d", index, len(pages), len(page.bytes))
+                image = stack.enter_context(Image.open(BytesIO(page.bytes)))
+                images.append(image)
+                logger.info(
+                    "_merge_pages: opened page=%d/%d, size=%dx%d, mode=%s",
+                    index, len(pages), image.width, image.height, image.mode,
+                )
 
             width = max(map(lambda image: image.width, images))
             height = sum(map(lambda image: image.height, images))
 
+            logger.info("_merge_pages: creating canvas, size=%dx%d", width, height)
             output_image = Image.new("RGB", (width, height))
+            logger.info("_merge_pages: canvas created")
 
             y = 0
-            for image in images:
+            for index, image in enumerate(images, start=1):
+                logger.info("_merge_pages: pasting page=%d/%d, y=%d", index, len(images), y)
                 output_image.paste(image, (0, y))
                 y += image.height
+                logger.info("_merge_pages: pasted page=%d/%d", index, len(images))
 
+        logger.info("_merge_pages: completed, source images closed")
         return output_image
 
     def _get_weighted_background_color(
@@ -140,7 +152,9 @@ class ChapterDynamicLightService:
         """Создаёт обе стороны карты фона по краям объединённых страниц."""
 
         with self._merge_pages(pages) as image:
+            logger.info("_generate_page_background_map: converting canvas to NumPy")
             image_pixels = np.array(image)
+            logger.info("_generate_page_background_map: NumPy array created, bytes=%d", image_pixels.nbytes)
 
         height, width, _ = image_pixels.shape
 

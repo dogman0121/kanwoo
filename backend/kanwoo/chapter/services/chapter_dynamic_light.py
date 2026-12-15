@@ -287,6 +287,7 @@ class ChapterDynamicLightService:
             weights=weights,
         )
 
+    @log_runtime
     def _encode_background_map(self, output_pixels: NDArray[np.float64]) -> Img:
         self._smooth_background_map(output_pixels)
 
@@ -373,6 +374,7 @@ class ChapterDynamicLightService:
         finally:
             previous_pixels = current_pixels = next_pixels = None
 
+    @log_runtime
     def _collect_page_maps(
         self, pages: Sequence[Img], reading_mode: ReadingModeEnum,
         page_indices: set[int] | None, background_rows: _BackgroundRows | None,
@@ -401,6 +403,7 @@ class ChapterDynamicLightService:
 
         return page_maps
 
+    @log_runtime
     def process(
         self,
         pages: Sequence[Img],

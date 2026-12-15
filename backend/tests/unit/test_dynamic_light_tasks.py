@@ -82,18 +82,22 @@ def test_compute_task_delegates_to_job_service():
     service.compute.assert_called_once_with(7)
 
 
-def test_cron_enqueues_all_chapters_with_missing_dynamic_light(monkeypatch):
+def test_cron_enqueues_all_chapters_with_missing_dynamic_light(monkeypatch, caplog):
     repository = Mock()
     repository.get_incomplete_dynamic_light_ids.return_value = [7, 9]
-    enqueue = Mock()
+    enqueue = Mock(side_effect=[Mock(id="task-7"), Mock(id="task-9")])
     monkeypatch.setattr(compute_dynamic_light, "delay", enqueue)
 
     make_compute_dynamic_light_tasks.run(repository=repository)
 
     assert [call.args[0] for call in enqueue.call_args_list] == [7, 9]
+    assert "Найдено глав для расчёта карт: 2" in caplog.text
+    assert "chapter_id=7 task_id=task-7" in caplog.text
+    assert "chapter_id=9 task_id=task-9" in caplog.text
+    assert "Отправлено задач расчёта карт: 2" in caplog.text
 
 
-def test_cron_does_not_enqueue_completed_maps(monkeypatch):
+def test_cron_does_not_enqueue_completed_maps(monkeypatch, caplog):
     repository = Mock()
     repository.get_incomplete_dynamic_light_ids.return_value = []
     enqueue = Mock()
@@ -102,6 +106,8 @@ def test_cron_does_not_enqueue_completed_maps(monkeypatch):
     make_compute_dynamic_light_tasks.run(repository=repository)
 
     enqueue.assert_not_called()
+    assert "Найдено глав для расчёта карт: 0" in caplog.text
+    assert "Отправлено задач расчёта карт: 0" in caplog.text
 
 
 def test_dynamic_light_recovery_runs_hourly():

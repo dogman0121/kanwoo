@@ -90,6 +90,13 @@ class OptimizedPage(BaseModel):
 
 CHAPTER_NUMBER_CONSTRAINT = "uq_chapter_translation_number"
 
+class ChapterOptmizationStatus(BaseModel):
+    __tablename__ = "chapter_optimization_status"
+
+    id: Mapped[int] = mapped_column(primary_key=True, autoincrement=False)
+    name: Mapped[str] = mapped_column()
+
+
 class Chapter(BaseModel):
     __tablename__ = "chapter"
     
@@ -112,9 +119,11 @@ class Chapter(BaseModel):
     privacy_id: Mapped[int] = mapped_column(ForeignKey("privacy.id"), nullable=True)
 
     optimization_status_id: Mapped[int] = mapped_column(
+        ForeignKey("chapter_optimization_status.id", name="fk_chapter_optimization_status"),
         server_default=str(ChapterPagesOptimizationStatus.COMPLETED.value)
     )
 
+    optimization_status: Mapped[ChapterOptmizationStatus] = relationship()
     translation: Mapped["Translation"] = relationship(back_populates="chapters")
     creator: Mapped["Profile"] = relationship()
     manga: Mapped["Manga"] = relationship(

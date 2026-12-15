@@ -19,6 +19,7 @@ class ChapterRepository(BaseRepository):
         ).order_by(Chapter.id)
         return list(self.db_session.scalars(stmt))
 
+    @log_runtime
     def get_incomplete_dynamic_light_ids(self) -> list[int]:
         completed = ChapterPagesOptimizationStatus.COMPLETED.value
         optimized_pages = (

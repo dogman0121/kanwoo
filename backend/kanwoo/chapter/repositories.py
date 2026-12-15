@@ -17,7 +17,7 @@ class ChapterRepository(BaseRepository):
         stmt = select(Chapter.id).where(
             Chapter.optimization_status_id == ChapterPagesOptimizationStatus.WAITING.value
         ).order_by(Chapter.id)
-        return list(self.db_session.scalars(stmt))
+        return self.db_session.scalars(stmt).all()
 
     @log_runtime
     def get_incomplete_dynamic_light_ids(self) -> list[int]:

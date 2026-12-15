@@ -30,14 +30,6 @@ class ChapterPagesOptimizationService:
             return []
         return self.chapter_repo.get_waiting_optimization_ids()
 
-    def enqueue_chapter(self, chapter_id: int) -> None:
-        from kanwoo.chapter.tasks import optimize_chapter_pages
-
-        try:
-            optimize_chapter_pages.delay(chapter_id)
-        except OperationalError:
-            current_app.logger.exception("Could not enqueue optimization for chapter %s", chapter_id)
-
     def optimize_page(self, page: ChapterPage) -> list[OptimizedPage]:
         return self.optimize_page_source(page.path)
 

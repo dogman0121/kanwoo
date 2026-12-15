@@ -18,6 +18,14 @@ MAKE_OPTIMIZE_CHAPTER_PAGES_TASKS_NAME = "kanwoo.chapter.tasks.make_optimize_cha
 MAKE_COMPUTE_DYNAMIC_LIGHT_TASKS_NAME = "kanwoo.chapter.tasks.make_compute_dynamic_light_tasks"
 
 
+def _enqueue_dynamic_light(chapter_id: int, reason: str) -> None:
+    result = compute_dynamic_light.delay(chapter_id)
+    logger.info(
+        "Задача расчёта карт отправлена: chapter_id=%s task_id=%s reason=%s",
+        chapter_id, result.id, reason,
+    )
+
+
 @shared_task(autoretry_for=(OperationalError,), retry_backoff=True, max_retries=3)
 @inject
 def optimize_chapter_pages(
@@ -37,7 +45,7 @@ def optimize_chapter_pages(
     if chapter.optimization_status_id == completed:
         pages = [page for page in chapter.pages if isinstance(page, OptimizedPage)]
         if pages and (chapter.background_color_map is None or any(page.color_map is None for page in pages)):
-            compute_dynamic_light.delay(chapter_id)
+            _enqueue_dynamic_light(chapter_id, "completed_chapter_missing_maps")
         return
 
     if chapter.optimization_status_id != waiting:
@@ -67,7 +75,7 @@ def optimize_chapter_pages(
 
         chapter.optimization_status_id = completed
         chapter.background_color_map = None
-        uow.after_commit(partial(compute_dynamic_light.delay, chapter_id))
+        uow.after_commit(partial(_enqueue_dynamic_light, chapter_id, "optimization_committed"))
 
 
 @shared_task(
@@ -85,6 +93,10 @@ def compute_dynamic_light(
     *,
     service: ChapterDynamicLightJobService = Provide["chapter_container.chapter_dynamic_light_job_service"],
 ) -> None:
+    logger.info(
+        "Задание расчёта карт запущено: chapter_id=%s task_id=%s",
+        chapter_id, compute_dynamic_light.request.id,
+    )
     service.compute(chapter_id)
 
 
@@ -120,4 +132,4 @@ def make_optimize_chapter_pages_tasks(
     optimization: ChapterPagesOptimizationService = Provide["chapter_pages_optimization_service"],
 ):
     for chapter_id in optimization.get_waiting_chapter_ids():
-        optimization.enqueue_chapter(chapter_id)
+        optimize_chapter_pages.delay(chapter_id)

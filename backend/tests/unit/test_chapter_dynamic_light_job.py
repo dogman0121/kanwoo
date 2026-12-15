@@ -7,7 +7,7 @@ from PIL import Image
 from sqlalchemy import create_engine
 from sqlalchemy.orm import Session
 
-from kanwoo.chapter.models import Chapter, ChapterPage, OptimizedPage, Page
+from kanwoo.chapter.models import Chapter, ChapterPage, OptimizedPage
 from kanwoo.chapter.repositories import ChapterRepository
 from kanwoo.chapter.services.chapter_dynamic_light import ChapterDynamicLightService
 from kanwoo.chapter.services.chapter_dynamic_light_job import ChapterDynamicLightJobService, ChapterPagesChangedError
@@ -21,7 +21,7 @@ from kanwoo.unit_of_work import UnitOfWork
 @pytest.fixture
 def session():
     engine = create_engine("sqlite://")
-    tables = [model.__table__ for model in (FileModel, Translation, Chapter, Page, ChapterPage, OptimizedPage)]
+    tables = [model.__table__ for model in (FileModel, Translation, Chapter, ChapterPage, OptimizedPage)]
     BaseModel.metadata.create_all(engine, tables=tables)
     with Session(engine) as session:
         yield session
@@ -42,7 +42,6 @@ def make_chapter():
     )
     return Chapter(
         id=1, chapter=1, creator_id=1, optimization_status_id=2, main_color="#ABCDEF",
-        legacy_pages=[Page(uuid="legacy", path="legacy", width=2, height=1, order=0)],
         chapter_pages=[source, ChapterPage(
             file=stored_file("unoptimized"), order=2, width=2, height=1, is_orig=False, process_status_id=2,
         )],
@@ -88,7 +87,7 @@ def test_compute_persists_only_optimized_page_maps_and_preserves_manual_color(se
         "pages/first", "pages/second",
     ]
     assert chapter.main_color == "#ABCDEF"
-    assert not hasattr(chapter.legacy_pages[0], "color_map")
+    assert not hasattr(chapter.chapter_pages[1], "color_map")
     parts = chapter.chapter_pages[0].optimized_pages
     for part in parts:
         with Image.open(BytesIO(part.color_map)) as image:
@@ -220,7 +219,7 @@ def test_compute_rechecks_page_order_before_saving_background():
 
 
 @pytest.mark.parametrize("chapter", [None, Chapter(optimization_status_id=1), Chapter(
-    optimization_status_id=2, chapter_pages=[], legacy_pages=[],
+    optimization_status_id=2, chapter_pages=[],
 )])
 def test_compute_skips_missing_pending_or_empty_chapter(chapter):
     repository, storage, generator = Mock(), Mock(), Mock()

@@ -26,7 +26,8 @@ class ChapterService:
         self.pages_optimization_service = pages_optimization_service
 
     def _delete_chapter(self, chapter: Chapter):
-        self.chapter_repo.delete_chapter(chapter)
+        with self.db_transaction:
+            self.chapter_repo.delete_chapter(chapter)
 
     def system_get_chapter_by_id(self, chapter_id):
         chapter = self.chapter_repo.get_chapter_by_id(chapter_id)
@@ -48,10 +49,10 @@ class ChapterService:
         self._delete_chapter(chapter)
 
     def user_delete_chapter(self, actor, chapter: Chapter):
-        if self.chapter_policy.can_delete(actor, chapter):
-            self.chapter_repo.delete_chapter(chapter)
+        if not self.chapter_policy.can_delete(actor, chapter):
+            raise ChapterDeleteNotAllowed
 
-        raise ChapterDeleteNotAllowed
+        self._delete_chapter(chapter)
 
     def user_get_last_added_chapters(self, actor, cursor):
         return self.chapter_repo.get_last_added_chapters(actor, cursor)

@@ -128,17 +128,8 @@ class ChapterRepository(BaseRepository):
 
         return chapter
     
-    def delete_page(self, page: ChapterPage):
-        page.is_deleted = True
-
-    def create_page(self, chapter: Chapter, page: ChapterPage):
-        chapter.legacy_pages.append(page)
-
     def delete_chapter(self, chapter: Chapter):
-        for p in chapter.legacy_pages:
-            p.is_deleted = True
-            
-        chapter.delete()
+        self.db_session.delete(chapter)
 
     def get_last_added_chapters(self, actor, cursor):
 

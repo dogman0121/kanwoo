@@ -3,6 +3,7 @@ from functools import partial
 from pytils.translit import slugify
 
 from kanwoo.chapter.entity import ChapterPagesOptimizationStatus
+from kanwoo.chapter.tasks import optimize_chapter_pages
 from kanwoo.chapter.exceptions import ChapterNotFoundException, ChapterUpdateNotAllowed, ChapterWithNumberAlreadyExists
 from kanwoo.chapter.models import Chapter, ChapterPage
 from kanwoo.chapter.repositories import ChapterRepository
@@ -95,7 +96,7 @@ class StudioChapterService:
 
         with self.unit_of_work:
             self.chapter_repo.create_chapter(chapter)
-            self.unit_of_work.after_commit(partial(self.optimization_service.enqueue_chapter, chapter.id))
+            self.unit_of_work.after_commit(partial(optimize_chapter_pages.delay, chapter.id))
         return chapter
 
     def update_chapter(self, profile, chapter_id: int, data: UpdateStudioChapterDTO) -> Chapter:
@@ -130,7 +131,7 @@ class StudioChapterService:
 
             if has_new_pages or pages_changed:
                 chapter.background_color_map = None
-                self.unit_of_work.after_commit(partial(self.optimization_service.enqueue_chapter, chapter_id))
+                self.unit_of_work.after_commit(partial(optimize_chapter_pages.delay, chapter_id))
             return chapter
 
     def _update_pages(self, chapter: Chapter, pages: list[ChapterPageDTO]) -> bool:

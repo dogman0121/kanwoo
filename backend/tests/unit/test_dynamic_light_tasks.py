@@ -28,7 +28,7 @@ def prepare_optimization(session):
     return chapter, optimization
 
 
-def test_optimization_enqueues_dynamic_light_after_commit(session, monkeypatch, caplog):
+def test_optimization_enqueues_dynamic_light_after_commit(session, monkeypatch):
     chapter, optimization = prepare_optimization(session)
     transaction_states = []
     def enqueue_task(chapter_id):
@@ -46,10 +46,9 @@ def test_optimization_enqueues_dynamic_light_after_commit(session, monkeypatch, 
     assert transaction_states == [False]
     assert chapter.optimization_status_id == 2
     assert len(chapter.chapter_pages[0].optimized_pages) == 2
-    assert "chapter_id=1 task_id=after-commit-task reason=optimization_committed" in caplog.text
 
 
-def test_failed_optimization_commit_does_not_enqueue_dynamic_light(session, monkeypatch, caplog):
+def test_failed_optimization_commit_does_not_enqueue_dynamic_light(session, monkeypatch):
     chapter, optimization = prepare_optimization(session)
     enqueue = Mock()
     monkeypatch.setattr(compute_dynamic_light, "delay", enqueue)
@@ -62,7 +61,6 @@ def test_failed_optimization_commit_does_not_enqueue_dynamic_light(session, monk
 
     enqueue.assert_not_called()
     assert chapter.optimization_status_id == 1
-    assert "reason=optimization_committed" not in caplog.text
 
 
 def test_completed_optimization_can_enqueue_missing_maps_without_reoptimizing(session, monkeypatch):

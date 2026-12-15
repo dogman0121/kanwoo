@@ -26,8 +26,8 @@ class ChapterDynamicLightJobService:
         self.dynamic_light = dynamic_light
         self.unit_of_work = unit_of_work
 
-    @log_runtime
     @staticmethod
+    @log_runtime
     def _get_optimized_pages(chapter: Chapter) -> list[OptimizedPage]:
         return [page for page in chapter.pages if isinstance(page, OptimizedPage)]
 

@@ -1,7 +1,6 @@
 from dependency_injector import providers, containers
 
 from .repositories import ChapterRepository
-from kanwoo.chapter.services.chapter_page import ChapterPageService
 from kanwoo.chapter.services.chapter_pages_optimization import ChapterPagesOptimizationService
 from kanwoo.chapter.services.chapter_dynamic_light import ChapterDynamicLightService
 from kanwoo.chapter.services.chapter_dynamic_light_job import ChapterDynamicLightJobService
@@ -53,16 +52,9 @@ class ChapterContainer(containers.DeclarativeContainer):
         chapter_repo=chapter_repo,
     )
 
-    chapter_page_service = providers.Factory(
-        ChapterPageService,
-        image_service_factory=image_service_factory,
-        file_storage=file_storage,
-        chapter_repo=chapter_repo
-    )
 
     chapter_service = providers.Factory(
         ChapterService,
-        chapter_page_service=chapter_page_service,
         chapter_repo=chapter_repo,
         chapter_policy=chapter_policy,
         db_transaction=db_transaction,

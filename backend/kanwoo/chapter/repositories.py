@@ -9,7 +9,7 @@ from kanwoo.repositories import BaseRepository
 
 from .exceptions import ChapterWithNumberAlreadyExists
 from .entity import ChapterPagesOptimizationStatus
-from .models import CHAPTER_NUMBER_CONSTRAINT, Chapter, Page, ChapterPage, OptimizedPage
+from .models import CHAPTER_NUMBER_CONSTRAINT, Chapter, ChapterPage, OptimizedPage
 
 class ChapterRepository(BaseRepository):
 
@@ -128,10 +128,10 @@ class ChapterRepository(BaseRepository):
 
         return chapter
     
-    def delete_page(self, page: Page):
+    def delete_page(self, page: ChapterPage):
         page.is_deleted = True
 
-    def create_page(self, chapter: Chapter, page: Page):
+    def create_page(self, chapter: Chapter, page: ChapterPage):
         chapter.legacy_pages.append(page)
 
     def delete_chapter(self, chapter: Chapter):

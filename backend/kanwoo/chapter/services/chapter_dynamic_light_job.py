@@ -4,7 +4,7 @@ from kanwoo.chapter.repositories import ChapterRepository
 from kanwoo.chapter.services.chapter_dynamic_light import ChapterDynamicLightService
 from kanwoo.file_storage import S3Storage
 from kanwoo.image import Img
-from kanwoo.logs import log_runtime
+from kanwoo.logs import log_runtime, runtime_logger as logger
 from kanwoo.unit_of_work import UnitOfWork
 from kanwoo.translation.entities import ReadingModeEnum
 
@@ -26,6 +26,7 @@ class ChapterDynamicLightJobService:
         self.dynamic_light = dynamic_light
         self.unit_of_work = unit_of_work
 
+    @log_runtime
     @staticmethod
     def _get_optimized_pages(chapter: Chapter) -> list[OptimizedPage]:
         return [page for page in chapter.pages if isinstance(page, OptimizedPage)]
@@ -59,9 +60,15 @@ class ChapterDynamicLightJobService:
         chapter = self.repository.get_chapter_by_id(chapter_id, public=False, for_update=True)
 
         if chapter is None or chapter.optimization_status_id != ChapterPagesOptimizationStatus.COMPLETED.value:
+            logger.info(
+                "Сохранение карт пропущено: chapter_id=%s reason=%s optimization_status_id=%s",
+                chapter_id, "chapter_missing" if chapter is None else "optimization_not_completed",
+                None if chapter is None else chapter.optimization_status_id,
+            )
             return None
 
         if self._get_page_keys(self._get_optimized_pages(chapter)) != page_keys:
+            logger.warning("Страницы изменились перед сохранением карт: chapter_id=%s", chapter_id)
             raise ChapterPagesChangedError()
 
         return chapter
@@ -92,6 +99,11 @@ class ChapterDynamicLightJobService:
             if chapter is not None and chapter.background_color_map is None:
                 chapter.background_color_map = background_map.bytes
 
+        logger.info(
+            "Сохранение карты фона завершено: chapter_id=%s chapter_available=%s",
+            chapter_id, chapter is not None,
+        )
+
     @staticmethod
     def _get_reading_mode(chapter: Chapter) -> ReadingModeEnum:
         translation = chapter.translation
@@ -105,22 +117,48 @@ class ChapterDynamicLightJobService:
         completed = ChapterPagesOptimizationStatus.COMPLETED.value
         chapter = self.repository.get_chapter_by_id(chapter_id, public=False)
 
-        if chapter is None or chapter.optimization_status_id != completed:
+        if chapter is None:
+            logger.info("Расчёт карт пропущен: chapter_id=%s reason=chapter_missing", chapter_id)
+            return
+
+        logger.info(
+            "Состояние главы для расчёта карт: chapter_id=%s optimization_status_id=%s",
+            chapter_id, chapter.optimization_status_id,
+        )
+        if chapter.optimization_status_id != completed:
+            logger.info("Расчёт карт пропущен: chapter_id=%s reason=optimization_not_completed", chapter_id)
             return
 
         pages = self._get_optimized_pages(chapter)
+        background_missing = chapter.background_color_map is None
+        missing_page_maps = sum(page.color_map is None for page in pages)
+        logger.info(
+            "Страницы для расчёта карт: chapter_id=%s source_pages=%s original_pages=%s "
+            "completed_original_pages=%s optimized_pages=%s background_missing=%s missing_page_maps=%s",
+            chapter_id, len(chapter.chapter_pages),
+            sum(page.is_orig for page in chapter.chapter_pages),
+            sum(page.is_orig and page.process_status_id == completed for page in chapter.chapter_pages),
+            len(pages), background_missing, missing_page_maps,
+        )
         if not pages:
+            logger.info("Расчёт карт пропущен: chapter_id=%s reason=no_optimized_pages", chapter_id)
             return
 
-        if chapter.background_color_map is not None and all(page.color_map is not None for page in pages):
+        if not background_missing and missing_page_maps == 0:
+            logger.info("Расчёт карт пропущен: chapter_id=%s reason=maps_complete", chapter_id)
             return
 
         self._compute_maps(chapter, pages)
 
+    @log_runtime
     def _compute_maps(self, chapter: Chapter, pages: list[OptimizedPage]) -> None:
         chapter_id = chapter.id
         needs_background = chapter.background_color_map is None
         reading_mode = self._get_reading_mode(chapter)
+        logger.info(
+            "Начат расчёт карт: chapter_id=%s reading_mode=%s include_background=%s",
+            chapter_id, reading_mode.name, needs_background,
+        )
 
         pages_to_load = pages
         # Для горизонтального режиме можно не пересчитывать, 
@@ -145,6 +183,11 @@ class ChapterDynamicLightJobService:
             page_maps, background_map = result
         else:
             page_maps = result
+
+        logger.info(
+            "Карты рассчитаны: chapter_id=%s page_maps=%s background_generated=%s",
+            chapter_id, len(page_maps), background_map is not None,
+        )
 
         if pending_page_keys:
             maps_by_key = dict(zip(pending_page_keys, page_maps, strict=True))

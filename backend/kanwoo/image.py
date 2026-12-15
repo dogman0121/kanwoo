@@ -1,12 +1,15 @@
+import io
+from contextlib import closing
+from io import BytesIO
+from pathlib import Path
+from typing import Tuple
+
+import numpy as np
+from numpy.typing import ArrayLike, NDArray
+from PIL import Image, ImageOps
+
 from kanwoo.entities import File
 
-from contextlib import closing
-import numpy as np
-from numpy.typing import ArrayLike
-from typing import Tuple
-from pathlib import Path
-from PIL import Image, ImageOps
-import io
 
 class Img:
     width: int
@@ -30,6 +33,13 @@ class Img:
     def bytes(self):
         return self.file.bytes
 
+    def to_pixels_array(self) -> NDArray[np.uint8]:
+        """Декодирует изображение в независимый RGB-массив и закрывает ресурсы изображения."""
+
+        with BytesIO(self.bytes) as stream, closing(Image.open(stream)) as image:
+            with closing(image.convert("RGB")) as rgb_image:
+                return np.array(rgb_image)
+
     @staticmethod
     def from_file(file: File) -> "Img":
         with io.BytesIO(file.bytes) as stream, closing(Image.open(stream)) as image:
@@ -44,7 +54,6 @@ class Img:
         filename: str = "image",
         output_format: str = "WEBP",
     ) -> "Img":
-        
         img = Image.fromarray(arr)
         width, height = img.size
         
@@ -52,11 +61,13 @@ class Img:
         filename = Path(filename).with_suffix(f".{output_format.lower()}").name
 
         with io.BytesIO() as out:
-            save_options = {"lossless": True} if output_format == "WEBP" else {}
+            save_options = {}
+            if output_format == "WEBP":
+                save_options["lossless"] = True
+
             img.save(out, format=output_format, **save_options)
 
             out_bytes = out.getvalue()
-
 
         return Img(
             filename,

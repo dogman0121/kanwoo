@@ -13,13 +13,15 @@ from kanwoo.chapter.services.chapter_dynamic_light import ChapterDynamicLightSer
 from kanwoo.chapter.services.chapter_dynamic_light_job import ChapterDynamicLightJobService, ChapterPagesChangedError
 from kanwoo.image import Img
 from kanwoo.models import BaseModel, FileModel
+from kanwoo.translation.entities import ReadingModeEnum
+from kanwoo.translation.models import Translation
 from kanwoo.unit_of_work import UnitOfWork
 
 
 @pytest.fixture
 def session():
     engine = create_engine("sqlite://")
-    tables = [model.__table__ for model in (FileModel, Chapter, Page, ChapterPage, OptimizedPage)]
+    tables = [model.__table__ for model in (FileModel, Translation, Chapter, Page, ChapterPage, OptimizedPage)]
     BaseModel.metadata.create_all(engine, tables=tables)
     with Session(engine) as session:
         yield session
@@ -55,10 +57,21 @@ def make_service(session):
     storage = Mock()
     storage.read.side_effect = lambda key: Img.from_pixels_array(pixels[key], output_format="PNG").file
     generator = ChapterDynamicLightService(
-        image_factory=None, storage=None, cell_size=1, cell_shift=0,
-        background_columns=1, background_edge_window_cells=1,
+        image_factory=None, storage=storage, cell_size=1, cell_shift=0,
+        background_width=1, background_edge_window_cells=1,
     )
     return ChapterDynamicLightJobService(ChapterRepository(session), storage, generator, UnitOfWork(session))
+
+
+def mock_generator(maps):
+    generator = Mock()
+
+    def process(pages, reading_mode, *, include_background, **kwargs):
+        assert all(isinstance(page, Img) for page in pages)
+        return (maps, Mock(bytes=b"computed")) if include_background else maps
+
+    generator.process.side_effect = process
+    return generator
 
 
 def test_compute_persists_only_optimized_page_maps_and_preserves_manual_color(session):
@@ -101,30 +114,29 @@ def test_compute_keeps_previous_maps_when_s3_read_fails(session):
     assert chapter.chapter_pages[0].optimized_pages[0].color_map is None
 
 
-def test_compute_preserves_committed_page_maps_when_background_fails_and_resumes(session):
+def test_compute_saves_maps_only_after_generation_succeeds_and_retries_after_failure(session):
     chapter = make_chapter()
     session.add(chapter)
     session.commit()
     service = make_service(session)
-    generate_background = service.dynamic_light.generate_background_map
-    service.dynamic_light.generate_background_map = Mock(side_effect=RuntimeError("background failed"))
+    generate_background = service.dynamic_light._encode_background_map
+    service.dynamic_light._encode_background_map = Mock(side_effect=RuntimeError("background failed"))
 
     with pytest.raises(RuntimeError, match="background failed"):
         service.compute(chapter.id)
 
     session.rollback()
     session.expire_all()
-    saved_maps = [part.color_map for part in chapter.chapter_pages[0].optimized_pages]
-    assert all(saved_maps)
+    assert all(part.color_map is None for part in chapter.chapter_pages[0].optimized_pages)
     assert chapter.background_color_map is None
 
-    service.dynamic_light.generate_page_maps = Mock(wraps=service.dynamic_light.generate_page_maps)
-    service.dynamic_light.generate_background_map = Mock(wraps=generate_background)
+    service.dynamic_light._generate_page_map = Mock(wraps=service.dynamic_light._generate_page_map)
+    service.dynamic_light._encode_background_map = Mock(wraps=generate_background)
     service.compute(chapter.id)
     session.expire_all()
 
-    service.dynamic_light.generate_page_maps.assert_not_called()
-    assert [part.color_map for part in chapter.chapter_pages[0].optimized_pages] == saved_maps
+    assert service.dynamic_light._generate_page_map.call_count == 2
+    assert all(part.color_map is not None for part in chapter.chapter_pages[0].optimized_pages)
     assert chapter.background_color_map is not None
 
 
@@ -160,9 +172,8 @@ def test_compute_rolls_back_map_writes_when_commit_fails(session, monkeypatch):
     session.add(chapter)
     session.commit()
     service = make_service(session)
-    service.dynamic_light = Mock()
     image = Img.from_pixels_array(np.zeros((1, 1, 3), dtype=np.uint8))
-    service.dynamic_light.generate_page_maps.return_value = [image, image]
+    service.dynamic_light = mock_generator([image, image])
     monkeypatch.setattr(session, "commit", Mock(side_effect=RuntimeError("commit failed")))
 
     with pytest.raises(RuntimeError, match="commit failed"):
@@ -180,8 +191,7 @@ def test_compute_rejects_results_when_page_order_changed():
     changed.chapter_pages[0].optimized_pages[1].order = 1
     repository = Mock()
     repository.get_chapter_by_id.side_effect = [original, changed]
-    generator = Mock()
-    generator.generate_page_maps.return_value = [Mock(), Mock()]
+    generator = mock_generator([Mock(), Mock()])
     storage = Mock()
     storage.read.return_value = Img.from_pixels_array(np.zeros((1, 1, 3), dtype=np.uint8)).file
     service = ChapterDynamicLightJobService(repository, storage, generator, MagicMock())
@@ -196,8 +206,7 @@ def test_compute_rechecks_page_order_before_saving_background():
     changed.chapter_pages[0].optimized_pages[1].order = 0
     repository = Mock()
     repository.get_chapter_by_id.side_effect = [original, after_maps, changed]
-    generator = Mock()
-    generator.generate_page_maps.return_value = [Mock(bytes=b"computed"), Mock(bytes=b"computed")]
+    generator = mock_generator([Mock(bytes=b"computed"), Mock(bytes=b"computed")])
     storage = Mock()
     storage.read.return_value = Img.from_pixels_array(np.zeros((1, 1, 3), dtype=np.uint8)).file
     service = ChapterDynamicLightJobService(repository, storage, generator, MagicMock())
@@ -207,7 +216,7 @@ def test_compute_rechecks_page_order_before_saving_background():
 
     assert all(part.color_map == b"computed" for part in after_maps.chapter_pages[0].optimized_pages)
     assert changed.background_color_map is None
-    generator.generate_background_map.assert_called_once()
+    generator.process.assert_called_once()
 
 
 @pytest.mark.parametrize("chapter", [None, Chapter(optimization_status_id=1), Chapter(
@@ -220,26 +229,26 @@ def test_compute_skips_missing_pending_or_empty_chapter(chapter):
     ChapterDynamicLightJobService(repository, storage, generator, MagicMock()).compute(1)
 
     storage.read.assert_not_called()
-    generator.generate_page_maps.assert_not_called()
-    generator.generate_background_map.assert_not_called()
+    generator.process.assert_not_called()
 
 
 def test_compute_only_loads_and_processes_pages_without_maps(session):
     chapter = make_chapter()
+    chapter.translation = Translation(manga_id=1, default_reading_mode_id=ReadingModeEnum.HORIZONTAL.value)
     chapter.background_color_map = b"background"
     chapter.chapter_pages[0].optimized_pages[0].color_map = b"first map"
     session.add(chapter)
     session.commit()
     service = make_service(session)
-    service.dynamic_light.generate_page_maps = Mock(wraps=service.dynamic_light.generate_page_maps)
-    service.dynamic_light.generate_background_map = Mock(wraps=service.dynamic_light.generate_background_map)
+    service.dynamic_light._generate_page_map = Mock(wraps=service.dynamic_light._generate_page_map)
+    service.dynamic_light._encode_background_map = Mock(wraps=service.dynamic_light._encode_background_map)
 
     service.compute(chapter.id)
     session.expire_all()
 
     service.storage.read.assert_called_once_with("pages/second")
-    assert len(service.dynamic_light.generate_page_maps.call_args.args[0]) == 1
-    service.dynamic_light.generate_background_map.assert_not_called()
+    service.dynamic_light._generate_page_map.assert_called_once()
+    service.dynamic_light._encode_background_map.assert_not_called()
     assert chapter.chapter_pages[0].optimized_pages[0].color_map == b"first map"
     assert chapter.chapter_pages[0].optimized_pages[1].color_map is not None
     assert chapter.background_color_map == b"background"
@@ -263,6 +272,28 @@ def test_compute_missing_background_keeps_existing_page_maps(session):
     assert chapter.background_color_map is not None
 
 
+@pytest.mark.parametrize("mode_id, expected", [(None, 20), (1, 20), (2, 30)])
+def test_compute_uses_translation_reading_mode_for_missing_page_map(session, mode_id, expected):
+    chapter = make_chapter()
+    if mode_id is not None:
+        chapter.translation = Translation(manga_id=1, default_reading_mode_id=mode_id)
+    chapter.background_color_map = b"background"
+    chapter.chapter_pages[0].optimized_pages[0].color_map = b"ready"
+    session.add(chapter)
+    session.commit()
+    service = make_service(session)
+    service.dynamic_light = ChapterDynamicLightService(None, service.storage, cell_size=2, cell_shift=1)
+
+    service.compute(chapter.id)
+    session.expire_all()
+
+    parts = chapter.chapter_pages[0].optimized_pages
+    assert parts[0].color_map == b"ready"
+    with Image.open(BytesIO(parts[1].color_map)) as image:
+        assert image.getpixel((0, 0)) == (expected,) * 3
+    assert chapter.background_color_map == b"background"
+
+
 def test_compute_does_not_replace_maps_completed_by_another_worker():
     original, completed = make_chapter(), make_chapter()
     completed.background_color_map = b"new background"
@@ -272,8 +303,7 @@ def test_compute_does_not_replace_maps_completed_by_another_worker():
     repository.get_chapter_by_id.side_effect = [original, completed]
     storage = Mock()
     storage.read.return_value = Img.from_pixels_array(np.zeros((1, 1, 3), dtype=np.uint8)).file
-    generator = Mock()
-    generator.generate_page_maps.return_value = [Mock(bytes=b"computed"), Mock(bytes=b"computed")]
+    generator = mock_generator([Mock(bytes=b"computed"), Mock(bytes=b"computed")])
     service = ChapterDynamicLightJobService(repository, storage, generator, MagicMock())
 
     service.compute(1)

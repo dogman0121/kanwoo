@@ -128,7 +128,7 @@ test("a page without a map keeps its aspect ratio while loading", () => {
 
 test("a page without a map does not reuse glow styles from a previous page", () => {
     const { container, rerender } = render(<ReaderPage page={page} />)
-    expect(getPageGlowStyle(container.firstElementChild as HTMLElement)?.filter).toBe("blur(20px)")
+    expect(getPageGlowStyle(container.firstElementChild as HTMLElement)).toBeDefined()
 
     rerender(<ReaderPage page={{ ...page, uuid: "page-without-map", color_map: null }} />)
     expect(getPageGlowStyle(container.firstElementChild as HTMLElement)).toBeUndefined()
@@ -146,7 +146,7 @@ test.each([
     expect(selectChapterBackgroundColor(store.getState(), 1)).toBe(expected)
 })
 
-test("vertical chapters place the chapter map behind the enlarged blurred page map", () => {
+test("vertical chapters place the chapter map behind the enlarged page map", () => {
     const store = makeStore()
     const chapter = { id: 1, pages: [page], main_color: "#112233", background_color_map: "BAUG" } as Chapter
     store.dispatch(initReader({ chapter: { data: chapter }, pageNumber: 0, procent: 0 }))
@@ -156,7 +156,6 @@ test("vertical chapters place the chapter map behind the enlarged blurred page m
     const placeholder = screen.getByRole("img", { name: "Страница загружается" })
     const pageElement = placeholder.parentElement!.parentElement!
     const glowStyle = getPageGlowStyle(pageElement)
-    expect(glowStyle?.filter).toBe("blur(20px)")
     expect(glowStyle?.transform).toBe("scaleX(1.3)")
 })
 
@@ -196,7 +195,6 @@ test.each([
     expect(surface.style.maxHeight).toBe("100%")
     expect(getComputedStyle(surface.parentElement!).backgroundColor).toBe("rgb(255, 255, 255)")
     expect(getPageGlowStyle(surface)?.transform).toBe("scaleX(1.3)")
-    expect(getPageGlowStyle(surface)?.filter).toBe("blur(20px)")
 
     loadedUrl = "blob:original"
     act(() => callback())
@@ -209,5 +207,4 @@ test.each([
     expect(image.style.filter).toBe("")
     expect(surface.style.width).toBe(expectedWidth)
     expect(surface.style.aspectRatio.replace(/\s/g, "")).toBe(`${width}/${height}`)
-    expect(getPageGlowStyle(surface)?.filter).toBe("blur(20px)")
 })

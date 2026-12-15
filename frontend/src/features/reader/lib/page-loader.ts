@@ -157,9 +157,18 @@ class PageLoader {
         const rangeStart = Math.max(0, pageNumber - this.preloadBeforeSize)
         const rangeEnd = Math.min(this._getChapterPagesById(this.currChapterID).length-1, pageNumber + this.preloadAfterSize)
 
-        for(let pageInd = rangeStart; pageInd <= rangeEnd; pageInd++) {
-            const page = this._getPageByNumber(pageInd)
+        this.preloadPages(chapterID, rangeStart, rangeEnd + 1)
+    }
+
+    // Queue a render window without changing the current reading position.
+    preloadPages(chapterID: number, start: number, end: number) {
+        const pages = this.chapterPages.get(chapterID)
+        if (!pages) return
+
+        for (let pageInd = Math.max(0, start); pageInd < Math.min(pages.length, end); pageInd++) {
+            const page = pages[pageInd]
             if (typeof page.link !== "string" || !page.link.trim()) continue
+            if (this.blobCache.has(page.uuid)) continue
 
             if (this._getPageLoadingStatus(page.uuid).status != "loading"){
                 this.loadStatuses.set(page.uuid, {status: "loading"})

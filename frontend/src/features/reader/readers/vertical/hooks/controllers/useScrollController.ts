@@ -3,7 +3,7 @@
 import { AUTO_SCROLL_PIXELS_PER_SECOND } from "@/constants/reader"
 import { Chapter } from "@/types/chapter"
 import Page from "@/types/chapter/page"
-import { throttle } from "lodash"
+import { sortedLastIndexBy, throttle } from "lodash"
 import { useCallback, useEffect, useLayoutEffect, useRef } from "react"
 import useWindowWidth from "@/features/reader/hooks/useWindowWidth"
 
@@ -30,19 +30,8 @@ const calculatePagesOffsets = (pages: Page[], windowWidth: number) => {
 }
 
 const findOffset = (offsets: offset[], currentScroll: number) => {
-    let left = 0, right = offsets.length - 1
-    while (right - left > 1) {
-        const mid = Math.trunc((left + right) / 2)
-
-        if (offsets[mid].top > currentScroll)
-            right = mid
-        else if (offsets[mid].top < currentScroll)
-            left = mid
-        else
-            return mid
-    }
-
-    return offsets[right].top <= currentScroll ? right : left
+    if (!offsets.length) return -1
+    return Math.max(0, sortedLastIndexBy(offsets, { top: currentScroll, bottom: currentScroll }, "top") - 1)
 }
 
 const calculateChapter = (chapters: Chapter[], chaptersOffsets: offset[], scrollY: number) => {
@@ -72,6 +61,15 @@ const calculateChapterReadingProcent = (chaptersOffset: offset, scrollY: number)
 export type offset = {
     top: number,
     bottom: number
+}
+
+type ChapterLayout = {
+    pages: Page[],
+    pageWidth: number,
+    element: HTMLElement,
+    boxWidth: number,
+    boxHeight: number,
+    offset: offset
 }
 
 export default function useScrollController({
@@ -116,6 +114,9 @@ export default function useScrollController({
 
     const chaptersOffsetsRef = useRef<{top: number, bottom: number}[]>([])
     const pagesOffsetsRef = useRef(new Map<number, {top: number, bottom: number}[]>());
+    const chapterLayoutsRef = useRef(new Map<number, ChapterLayout>())
+    const chapterOrderRef = useRef<number[]>([])
+    const layoutWidthRef = useRef(0)
 
     const progressInitialized = useRef(false)
     const restoredScrollY = useRef<number | null>(null)
@@ -143,10 +144,12 @@ export default function useScrollController({
         if (!chapter.pages)
             throw new Error("Can't get chapter pages")
 
+        const pageOffsets = pagesOffsets.get(chapter.id)
+        if (!pageOffsets?.length) return
         const {  
             page,
             idx: pageIdx 
-        } = calculatePage(pagesOffsets.get(chapter.id) || [], chapter.pages, scrollY - chapterOffset.top)
+        } = calculatePage(pageOffsets, chapter.pages, scrollY - chapterOffset.top)
 
 
         onProgressChanged?.(chapterIdx, pageIdx, calculateChapterReadingProcent(chapterOffset, scrollY))
@@ -240,35 +243,95 @@ export default function useScrollController({
 
 
     useLayoutEffect(() => {
-        if (!width || !chapters.length) return
+        const layouts = chapterLayoutsRef.current
+        const chapterIds = new Set(chapters.map(chapter => chapter.id))
+        for (const id of layouts.keys()) {
+            if (!chapterIds.has(id)) {
+                layouts.delete(id)
+                pagesOffsetsRef.current.delete(id)
+            }
+        }
+        if (!chapters.length) {
+            chaptersOffsetsRef.current = []
+            chapterOrderRef.current = []
+            return
+        }
+        if (!width) return
 
-        const updateOffsets = () => {
+        const orderChangedFrom = chapters.findIndex((chapter, index) => chapterOrderRef.current[index] !== chapter.id)
+        const measureFrom = layoutWidthRef.current !== width ? 0
+            : orderChangedFrom < 0 ? chapters.length : orderChangedFrom
+
+        const updateOffsets = (changedIds: Set<number>, measureFrom: number) => {
+            if (chapters.some(chapter => !chaptersElRefs.current.has(chapter.id) || !chapter.pages?.length)) return
             const chaptersOffsets: offset[] = []
-            const pagesOffsets = new Map<number, offset[]>()
             const scrollY = window.scrollY
+            let shift = 0
 
-            for (const chapter of chapters) {
-                const element = chaptersElRefs.current.get(chapter.id)
-                if (!element || !chapter.pages?.length) return
+            for (let index = 0; index < chapters.length; index++) {
+                const chapter = chapters[index]
+                const pages = chapter.pages!
+                const element = chaptersElRefs.current.get(chapter.id)!
+                const cached = layouts.get(chapter.id)
 
-                const top = scrollY + element.getBoundingClientRect().top
-                const pageWidth = element.clientWidth ? Math.min(width, element.clientWidth) : width
-                const pageOffsets = calculatePagesOffsets(chapter.pages, pageWidth)
-                const height = pageOffsets[pageOffsets.length - 1].bottom
-
-                chaptersOffsets.push({ top, bottom: top + height })
-                pagesOffsets.set(chapter.id, pageOffsets)
+                if (!cached || cached.pages !== pages || cached.element !== element ||
+                    index >= measureFrom || changedIds.has(chapter.id)) {
+                    const rect = element.getBoundingClientRect()
+                    const top = scrollY + rect.top
+                    const pageWidth = element.clientWidth ? Math.min(width, element.clientWidth) : width
+                    let pageOffsets = pagesOffsetsRef.current.get(chapter.id)
+                    if (!pageOffsets || cached?.pages !== pages || cached.pageWidth !== pageWidth) {
+                        pageOffsets = calculatePagesOffsets(pages, pageWidth)
+                        pagesOffsetsRef.current.set(chapter.id, pageOffsets)
+                    }
+                    const height = pageOffsets[pageOffsets.length - 1].bottom
+                    // A footer changes following chapter positions, but not their page geometry.
+                    shift = cached ? top - cached.offset.top + rect.height - cached.boxHeight : 0
+                    const layout = {
+                        pages, pageWidth, element, boxWidth: rect.width, boxHeight: rect.height,
+                        offset: { top, bottom: top + height }
+                    }
+                    layouts.set(chapter.id, layout)
+                    chaptersOffsets.push(layout.offset)
+                } else {
+                    if (shift !== 0) {
+                        cached.offset = {
+                            top: cached.offset.top + shift,
+                            bottom: cached.offset.bottom + shift
+                        }
+                    }
+                    chaptersOffsets.push(cached.offset)
+                }
             }
 
             chaptersOffsetsRef.current = chaptersOffsets
-            pagesOffsetsRef.current = pagesOffsets
+            chapterOrderRef.current = chapters.map(chapter => chapter.id)
+            layoutWidthRef.current = width
         }
 
-        updateOffsets()
+        updateOffsets(new Set(), measureFrom)
         if (typeof ResizeObserver === "undefined") return
 
-        const observer = new ResizeObserver(updateOffsets)
-        for (const element of chaptersElRefs.current.values()) observer.observe(element)
+        const chapterIdsByElement = new Map<HTMLElement, number>()
+        const observer = new ResizeObserver(entries => {
+            const changedIds = new Set<number>()
+            for (const entry of entries) {
+                const id = chapterIdsByElement.get(entry.target as HTMLElement)
+                if (id === undefined) continue
+                const cached = layouts.get(id)
+                if (!cached || entry.contentRect.width !== cached.boxWidth || entry.contentRect.height !== cached.boxHeight) {
+                    changedIds.add(id)
+                }
+            }
+            if (changedIds.size) updateOffsets(changedIds, chapters.length)
+        })
+        for (const chapter of chapters) {
+            const element = chaptersElRefs.current.get(chapter.id)
+            if (element) {
+                chapterIdsByElement.set(element, chapter.id)
+                observer.observe(element)
+            }
+        }
         return () => observer.disconnect()
     }, [chapters, readerInitialized, width])
 

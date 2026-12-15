@@ -13,14 +13,6 @@ from .entity import ChapterPagesOptimizationStatus
 
 from datetime import datetime, timezone
 
-class Page(BaseModel, FileModelMixin):
-    __tablename__ = "page"
-
-    chapter_id: Mapped[int] = mapped_column(ForeignKey("chapter.id", ondelete="SET NULL"), nullable=True)
-    width: Mapped[int] = mapped_column()
-    height: Mapped[int] = mapped_column()
-    order: Mapped[int] = mapped_column(nullable=False)
-
 class ChapterPage(BaseModel):
     __tablename__ = "chapter_page"
 
@@ -135,10 +127,6 @@ class Chapter(BaseModel):
     )
 
     privacy: Mapped["Privacy"] = relationship()
-    legacy_pages: Mapped[list[Page]] = relationship(
-        primaryjoin=lambda: and_(Chapter.id == Page.chapter_id, Page.is_deleted.is_(False)),
-        order_by="Page.order"
-    )
     chapter_pages: Mapped[list[ChapterPage]] = relationship(
         cascade="all, delete-orphan", order_by="ChapterPage.order"
     )
@@ -158,12 +146,11 @@ class Chapter(BaseModel):
     )
 
     @property
-    def studio_pages(self) -> list[Page | ChapterPage]:
-        legacy = [page for page in self.legacy_pages if not page.is_deleted]
-        return sorted([*legacy, *self.chapter_pages], key=lambda page: page.order)
+    def studio_pages(self) -> list[ChapterPage]:
+        return sorted(self.chapter_pages, key=lambda page: page.order)
 
     @property
-    def pages(self) -> list[Page | ChapterPage | OptimizedPage]:
+    def pages(self) -> list[ChapterPage | OptimizedPage]:
         originals = self.studio_pages
         completed = ChapterPagesOptimizationStatus.COMPLETED.value
         if self.optimization_status_id != completed:

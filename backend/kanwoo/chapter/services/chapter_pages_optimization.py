@@ -63,7 +63,7 @@ class ChapterPagesOptimizationService:
             (original_height * output_width + original_width // 2) // original_width
         )
 
-        part_count = (output_height + 1499) // 1500
+        part_count = (output_height + 2999) // 3000
 
         boxes = (
             (0, output_height * index // part_count, output_width, output_height * (index + 1) // part_count)

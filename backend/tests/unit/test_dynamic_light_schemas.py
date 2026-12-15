@@ -4,7 +4,7 @@ from types import SimpleNamespace
 from flask import Flask, jsonify
 import pytest
 
-from kanwoo.chapter.models import Chapter, ChapterPage, OptimizedPage, Page
+from kanwoo.chapter.models import Chapter, ChapterPage, OptimizedPage
 from kanwoo.chapter.schemas import GetChapterInfoSchema, GetChapterMediaSchema, GetChapterSchemaFull, GetPageSchema
 from kanwoo.models import FileModel
 from kanwoo.translation.models import Translation
@@ -12,7 +12,6 @@ from kanwoo.translation.schemas import GetTranslationSchemaFull
 
 
 @pytest.mark.parametrize("model", [
-    Page(uuid="legacy", path="legacy"),
     ChapterPage(file=FileModel(uuid="original", path="original")),
     OptimizedPage(file=FileModel(uuid="optimized", path="optimized"), color_map=None),
 ])
@@ -44,7 +43,7 @@ def test_chapter_http_response_contains_nullable_or_base64_maps(monkeypatch, rea
     )
     chapter = Chapter(
         id=1, main_color="#ABCDEF", optimization_status_id=2,
-        background_color_map=raw if ready else None, chapter_pages=[source], legacy_pages=[],
+        background_color_map=raw if ready else None, chapter_pages=[source],
     )
     monkeypatch.setattr("kanwoo.chapter.schemas.file_storage.get_url", lambda path: f"https://example.test/{path}")
 

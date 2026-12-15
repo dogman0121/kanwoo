@@ -62,7 +62,7 @@ export default function ReaderPage({
                             inset: 0,
                             backgroundImage: `url("${placeholderUrl}")`,
                             backgroundSize: "100% 100%",
-                            filter: "blur(6px)",
+                            filter: "blur(20px)",
                         }}
                     />
                 )}

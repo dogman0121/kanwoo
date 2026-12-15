@@ -6,6 +6,7 @@ from dependency_injector.wiring import Provide, inject
 from kombu.exceptions import OperationalError
 
 from kanwoo.unit_of_work import UnitOfWork
+from kanwoo.logs import runtime_logger as logger
 
 from .entity import ChapterPagesOptimizationStatus
 from .repositories import ChapterRepository
@@ -98,8 +99,18 @@ def make_compute_dynamic_light_tasks(
     *,
     repository: ChapterRepository = Provide["chapter_container.chapter_repo"],
 ) -> None:
-    for chapter_id in repository.get_incomplete_dynamic_light_ids():
-        compute_dynamic_light.delay(chapter_id)
+    chapter_ids = repository.get_incomplete_dynamic_light_ids()
+    logger.info("Найдено глав для расчёта карт: %d", len(chapter_ids))
+
+    for chapter_id in chapter_ids:
+        result = compute_dynamic_light.delay(chapter_id)
+        logger.info(
+            "Задача расчёта карт отправлена: chapter_id=%s task_id=%s",
+            chapter_id,
+            result.id,
+        )
+
+    logger.info("Отправлено задач расчёта карт: %d", len(chapter_ids))
 
 
 @shared_task(name=MAKE_OPTIMIZE_CHAPTER_PAGES_TASKS_NAME)

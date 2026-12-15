@@ -40,8 +40,9 @@ def setup_logs(app):
         }
     )
 
-    if not os.path.exists(log_file):
-        os.makedirs(app.config.get("LOG_DIR"))
+    log_folder = app.config.get("LOG_DIR")
+    if not os.path.exists(log_folder):
+        os.makedirs(log_folder)
 
     handler = RotatingFileHandler(log_file, maxBytes=1000000, backupCount=5)
 

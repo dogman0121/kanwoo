@@ -6,9 +6,10 @@ import { selectReadingSettings } from "../../states/reading-settings/selectors"
 
 export default function useDynamicLightController(
     imageRef: RefObject<HTMLElement | null>,
-    maxImageWidth = Infinity
+    maxImageWidth = Infinity,
+    active = true
 ) {
-    const enabled = useAppSelector(selectReadingSettings).dynamiLightEnabled
+    const enabled = useAppSelector(selectReadingSettings).dynamiLightEnabled && active
     const [hasSideSpace, setHasSideSpace] = useState(false)
 
     useEffect(() => {

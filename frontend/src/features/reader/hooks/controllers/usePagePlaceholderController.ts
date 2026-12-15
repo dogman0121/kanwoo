@@ -12,7 +12,7 @@ export default function usePagePlaceholderController(page: Page, disabled = fals
     const [renderedImage, setRenderedImage] = useState<{ page: Page, url: string } | null>(null)
     const imageUrl = loadedImage?.page === page ? loadedImage.url : null
     const isImageReady = Boolean(imageUrl && renderedImage?.page === page && renderedImage.url === imageUrl)
-    const placeholderUrl = useColorMapUrl(!disabled && !isImageReady ? page.color_map : null)
+    const placeholderUrl = useColorMapUrl(disabled || !isImageReady ? page.color_map : null)
 
     useEffect(() => {
         if (disabled || !hasLink) return

@@ -1,7 +1,7 @@
 "use client"
 
 import { useAppSelector } from "@/lib/state/hooks"
-import { selectInitialized, selectReadingProcent } from "@/features/reader/states/reader/selectors"
+import { selectCurrentChapterIndex, selectCurrentPageNumber, selectInitialized, selectReadingProcent } from "@/features/reader/states/reader/selectors"
 import ChapterBlock from "./ChapterBlock"
 import { Box } from "@mui/material"
 import useScrollController from "../hooks/controllers/useScrollController"
@@ -16,6 +16,7 @@ import useTimerController from "@/features/reader/hooks/controllers/useTimerCont
 import { selectReadingSettings } from "@/features/reader/states/reading-settings/selectors"
 import { useEffect, useRef, useState } from "react"
 import useWakeController from "@/features/reader/hooks/controllers/useWakeController"
+import useRenderWindowController from "../hooks/controllers/useRenderWindowController"
 
 export interface VerticalScreenProps {
     chapters: Chapter[]
@@ -32,25 +33,34 @@ export default function VerticalScreen({
     onLoadNextChapter,
     onChapterEnd
 }: VerticalScreenProps) {
-    const readerInitialized = useAppSelector(selectInitialized)
-    const readingProcent = useAppSelector(selectReadingProcent)
-    const { navOpen, overlayOpen, open, close, toggle } = useNavigationController()
-    const autoplay = useAutoplayController()
-    const { autoScrollSpeed } = useAppSelector(selectReadingSettings)
     const [manualScrolling, setManualScrolling] = useState(false)
     const touchHeld = useRef(false)
-    const { schedule: scheduleScrollResume, cancel: cancelScrollResume } = useTimerController(
-        () => setManualScrolling(false)
-    )
+
+    const readerInitialized = useAppSelector(selectInitialized)
+    const readingProcent = useAppSelector(selectReadingProcent)
+    const { autoScrollSpeed } = useAppSelector(selectReadingSettings)
+    const offsetEnabled = useAppSelector(selectOffsetEnabled)
+    const currChapterIdx = useAppSelector(selectCurrentChapterIndex)
+    const currentPageNumber = useAppSelector(selectCurrentPageNumber)
+    const { getChapterRenderProps } = useRenderWindowController(chapters, currChapterIdx, currentPageNumber)
+
+    const { navOpen, overlayOpen, open, close, toggle } = useNavigationController()
+    const autoplay = useAutoplayController()
+    const { 
+        schedule: scheduleScrollResume, 
+        cancel: cancelScrollResume 
+    } = useTimerController(() => setManualScrolling(false))
     // AUTOPLAY-005. Остановка на паузу при открытии навигации
+    
     const running = readerInitialized && chapters.length > 0 && autoplay.enabled &&
         !autoplay.paused && !manualScrolling && !navOpen && !overlayOpen
     const { request: requestWake, release: releaseWake } = useWakeController()
+   
+   
     useEffect(() => {
         if (running) requestWake()
         else releaseWake()
     }, [running, requestWake, releaseWake])
-    const offsetEnabled = useAppSelector(selectOffsetEnabled)
 
     function preloadNextChapter(chapter: Chapter) {
         if (!infinityChapter || chapter.next_chapter_id == null) return
@@ -135,10 +145,11 @@ export default function VerticalScreen({
                 onTouchCancel={handleTouchEnd}
             >
                 <OffsetContainer offsetEnabled={offsetEnabled}>
-                    {chapters.map((chapter) => (
+                    {chapters.map((chapter, idx) => (
                         <ChapterBlock
                             key={`chapter_page_chapter_${chapter.id}`}
                             chapter={chapter}
+                            {...getChapterRenderProps(idx)}
                             ref={(node) => {
                                 if (node) {
                                     chaptersRef.current.set(chapter.id, node)

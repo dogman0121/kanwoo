@@ -48,6 +48,7 @@ export default function ReaderPage({
                     backgroundImage: `url("${colorMapUrl}")`,
                     backgroundSize: "100% 100%",
                     transform: "scaleX(1.3)",
+                    filter: "blur(20px)",
                     zIndex: -1,
                 } : undefined,
             }}
@@ -62,7 +63,6 @@ export default function ReaderPage({
                             inset: 0,
                             backgroundImage: `url("${placeholderUrl}")`,
                             backgroundSize: "100% 100%",
-                            filter: "blur(20px)",
                         }}
                     />
                 )}

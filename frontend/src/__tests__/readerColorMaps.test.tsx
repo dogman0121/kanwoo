@@ -101,7 +101,7 @@ test("the page map appears until the image is loaded, including when the page ch
     }
     jest.mocked(usePageLoader).mockReturnValue(loader as unknown as ReturnType<typeof usePageLoader>)
     const { rerender, unmount } = render(<ReaderPage page={page} />)
-    expect(getComputedStyle(screen.getByRole("img", { name: "Страница загружается" })).filter).toBe("blur(6px)")
+    expect(getComputedStyle(screen.getByRole("img", { name: "Страница загружается" })).filter).not.toContain("blur")
     expect(screen.queryByAltText("Страница")).toBeNull()
     loadedUrl = "blob:original"
     act(() => callback())
@@ -156,6 +156,8 @@ test("vertical chapters place the chapter map behind the enlarged page map", () 
     const placeholder = screen.getByRole("img", { name: "Страница загружается" })
     const pageElement = placeholder.parentElement!.parentElement!
     const glowStyle = getPageGlowStyle(pageElement)
+    expect(getComputedStyle(placeholder).filter).not.toContain("blur")
+    expect(glowStyle?.filter).toBe("blur(20px)")
     expect(glowStyle?.transform).toBe("scaleX(1.3)")
 })
 
@@ -188,13 +190,14 @@ test.each([
 
     const placeholder = screen.getByRole("img", { name: "Страница загружается" })
     const surface = placeholder.parentElement!.parentElement!
-    expect(getComputedStyle(placeholder).filter).toBe("blur(6px)")
+    expect(getComputedStyle(placeholder).filter).not.toContain("blur")
     expect(surface.style.width).toBe(expectedWidth)
     expect(surface.style.height).toBe("auto")
     expect(surface.style.maxWidth).toBe("100%")
     expect(surface.style.maxHeight).toBe("100%")
     expect(getComputedStyle(surface.parentElement!).backgroundColor).toBe("rgb(255, 255, 255)")
     expect(getPageGlowStyle(surface)?.transform).toBe("scaleX(1.3)")
+    expect(getPageGlowStyle(surface)?.filter).toBe("blur(20px)")
 
     loadedUrl = "blob:original"
     act(() => callback())
@@ -207,4 +210,12 @@ test.each([
     expect(image.style.filter).toBe("")
     expect(surface.style.width).toBe(expectedWidth)
     expect(surface.style.aspectRatio.replace(/\s/g, "")).toBe(`${width}/${height}`)
+    expect(getPageGlowStyle(surface)?.filter).toBe("blur(20px)")
+})
+
+test("a disabled page shows its map without blur or external glow", () => {
+    const { container } = render(<ReaderPage page={page} disableRender />)
+    expect(getComputedStyle(screen.getByRole("img", { name: "Страница загружается" })).filter).not.toContain("blur")
+    expect(getPageGlowStyle(container.firstElementChild as HTMLElement)).toBeUndefined()
+    expect(screen.queryByAltText("Страница")).toBeNull()
 })

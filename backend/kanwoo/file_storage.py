@@ -6,6 +6,7 @@ from botocore.config import Config
 
 
 from kanwoo.entities import File
+from kanwoo.logs import log_runtime
 
 CHAPTER_OBJECT_PREFIX = "pages/"
 LEGACY_CHAPTER_OBJECT_PREFIX = "chapter-originals/"
@@ -124,6 +125,7 @@ class S3Storage(FileStorageMixin):
             ContentType=file.content_type,
         )
 
+    @log_runtime
     def read(self, key: str) -> File:
         response = self.client.get_object(Bucket=self.bucket_name, Key=key)
         with response["Body"] as body:

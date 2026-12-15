@@ -34,6 +34,7 @@ class ChapterDynamicLightJobService:
     def _get_page_keys(pages: list[OptimizedPage]) -> list[tuple[int, str, str, str]]:
         return [(page.chapter_id, page.source_uuid, page.file_uuid, page.path) for page in pages]
 
+    @log_runtime
     def _load_images(self, pages: list[OptimizedPage]) -> list[Img]:
         images = []
 
@@ -122,8 +123,8 @@ class ChapterDynamicLightJobService:
         reading_mode = self._get_reading_mode(chapter)
 
         pages_to_load = pages
-        # Для горизонтального режиме можно не пересчитывать, так как карта для каждой
-        # страницы одна и та же
+        # Для горизонтального режиме можно не пересчитывать, 
+        # так как карта для каждой страницы одна и та же
         if not needs_background and reading_mode == ReadingModeEnum.HORIZONTAL:
             pages_to_load = [page for page in pages if page.color_map is None]
 

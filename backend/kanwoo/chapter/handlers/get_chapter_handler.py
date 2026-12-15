@@ -2,6 +2,7 @@ import sys
 from dependency_injector.wiring import inject, Provide
 
 from kanwoo import AppContainer
+from kanwoo.logs import log_runtime
 from kanwoo.utils import respond
 from kanwoo.profile.middleware import profile_required
 
@@ -12,6 +13,7 @@ from kanwoo.chapter.schemas import (
     GetChapterContextSchema
 )
 
+@log_runtime
 @profile_required(optional=True)
 @inject
 def get_chapter_handler(

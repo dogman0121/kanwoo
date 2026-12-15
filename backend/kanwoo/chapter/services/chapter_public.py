@@ -13,6 +13,7 @@ class ChapterPublicService:
     ):
         self.chapter_repo = chapter_repo
 
+    @log_runtime
     def get_chapter_by_id(self, chapter_id) -> Chapter:
         chapter = self.chapter_repo.get_chapter_by_id(chapter_id, public=True)
         if chapter is None:

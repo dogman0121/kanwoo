@@ -42,7 +42,7 @@ export default async function RootLayout({
     const deviceType = (await headers()).get("X-Device-Type")
 
     return (
-        <html lang="en" className={roboto.variable} suppressHydrationWarning>
+        <html lang="ru" className={roboto.variable} suppressHydrationWarning>
             <head>
                 <meta httpEquiv='X-UA-Compatible' content='ie=edge' />
                 <link rel="icon" type="image/svg+xml" href="/site-logo.svg" />

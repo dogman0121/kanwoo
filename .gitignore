@@ -1,6 +1,7 @@
 # Общие
 .env
 .DS_Store
+*.patch
 
 # Для backend
 /backend/**/.env

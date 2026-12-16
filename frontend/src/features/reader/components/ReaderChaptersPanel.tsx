@@ -10,7 +10,7 @@ import { selectDeviceType } from "@/features/global/states/app/slice"
 import type { TranslationShort } from "@/features/translations/types/translation.type"
 import { useAppDispatch, useAppSelector } from "@/lib/state/hooks"
 import CloseRoundedIcon from "@mui/icons-material/CloseRounded"
-import { Box, Drawer, IconButton, Typography } from "@mui/material"
+import { Box, Drawer, IconButton, Paper, Typography } from "@mui/material"
 import { useEffect, useId, useState } from "react"
 import { clearReaderChaptersCache, fetchReaderTranslations, fetchTranslationChapters, selectReaderSubscription, selectReaderTranslationChapters, selectReaderTranslations, updateReaderSubscription } from "../states/chapters/slice"
 import { selectCurrentChapterBlock } from "../states/reader/selectors"
@@ -74,12 +74,12 @@ function ReaderChaptersContent({
 
     return (
         <>
-            <BottomPanelHeader sx={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
+            <Paper component={BottomPanelHeader} elevation={1} square sx={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
                 Главы
                 <IconButton aria-label="Закрыть список глав" onClick={onClose}>
                     <CloseRoundedIcon />
                 </IconButton>
-            </BottomPanelHeader>
+            </Paper>
             <BottomPanelBody sx={{ overflowY: "auto", flex: 1 }}>
                 <LoadingBox
                     loading={Boolean(mangaSlug) && !currentTranslation?.is_official && (!translationsRequest || translationsRequest.status === "loading")}

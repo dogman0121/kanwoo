@@ -110,7 +110,9 @@ export default function CommentsPanel({
                     </CommentsList>
                 }
             </BottomPanelBody>
-            <Box
+            <Paper
+                elevation={1}
+                square
                 sx={{
                     position: "absolute",
                     bottom: 0,
@@ -171,7 +173,7 @@ export default function CommentsPanel({
                         open={open && inputOpen}
                     />
                 </BottomPanelBody>
-            </Box>
+            </Paper>
         </>
     )
 

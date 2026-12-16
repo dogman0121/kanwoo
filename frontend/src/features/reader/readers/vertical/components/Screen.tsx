@@ -139,6 +139,10 @@ export default function VerticalScreen({
             />
             <Box
                 ref={playgroundRef}
+                sx={{
+                    contentVisibility: "auto",
+                    containIntrinsicBlockSize: "50000px",
+                }}
                 onWheel={handleScrollInput}
                 onTouchStart={handleTouchStart}
                 onTouchEnd={handleTouchEnd}

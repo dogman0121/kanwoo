@@ -26,7 +26,7 @@ function page(ids = [1, 2], hasMore = false) {
     return {
         data: ids.map(id => ({ id, page: 1, procent: 50, status: "reading" as const,
             created_at: `${id === 3 ? "2026-11-30" : "2026-12-01"}T12:00:00` })),
-        context: ids.map(id => ({ manga: { name: `Манга ${id}`, poster: { medium: "poster.jpg" } },
+        context: ids.map(id => ({ manga: { name: `Манга ${id}`, poster: { medium: "/poster.jpg" } },
             chapter: { id: id + 10, chapter: id } }) as ReadingProgressContext),
         pagination: { has_more: hasMore, cursor: { id: ids.at(-1) }, limit: 2 },
         metadata: null, permission: null

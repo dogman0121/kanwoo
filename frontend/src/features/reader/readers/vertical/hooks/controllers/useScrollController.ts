@@ -229,8 +229,9 @@ export default function useScrollController({
             pendingDistance += elapsed * AUTO_SCROLL_PIXELS_PER_SECOND * automaticScrollSpeed / 1000
             previousTime = time
             const distance = Math.min(Math.floor(pendingDistance), remaining)
+            
             if (distance >= 1) {
-                window.scrollBy({ top: distance, behavior: "instant" })
+                window.scrollBy({ top: distance, behavior: "smooth" })
                 lastAutomaticY.current = window.scrollY
                 pendingDistance -= distance
             }
@@ -335,6 +336,8 @@ export default function useScrollController({
         return () => observer.disconnect()
     }, [chapters, readerInitialized, width])
 
+
+    // Восстановление прогресса при заходе
     useLayoutEffect(() => {
         const firstChapter = chaptersOffsetsRef.current[0]
         if (!readerInitialized || progressInitialized.current || !firstChapter) 

@@ -153,6 +153,7 @@ class S3Storage(FileStorageMixin):
             ExpiresIn=3600,
         )
 
+    @log_runtime
     def get_upload_url(self, key, *, content_type, size, expires_in=900):
         return self.client.generate_presigned_url(
             "put_object",

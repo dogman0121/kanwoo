@@ -9,6 +9,15 @@ const nextConfig: NextConfig = {
     proxyClientMaxBodySize: "100mb",
   },
   output: "standalone",
+  images: {
+    remotePatterns: [
+      {
+        protocol: "https",
+        hostname: "storage.yandexcloud.net",
+        pathname: "/kanwoo-media-prod/manga/**",
+      },
+    ],
+  },
 
   async headers() {
     return [

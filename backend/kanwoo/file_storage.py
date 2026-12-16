@@ -146,6 +146,7 @@ class S3Storage(FileStorageMixin):
                 return False
             raise
 
+    @log_runtime
     def get_url(self, key):
         return self.client.generate_presigned_url(
             "get_object",

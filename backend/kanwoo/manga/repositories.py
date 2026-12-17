@@ -2,6 +2,7 @@ from sqlalchemy import func, select, or_, update, insert
 from sqlalchemy.orm import joinedload, selectinload
 from sqlalchemy.dialects.postgresql import insert as psql_insert
 
+from kanwoo.logs import log_runtime
 from kanwoo.entities import Privacy
 from kanwoo.moderation.entity import ModerationStatus
 from kanwoo.repositories import BaseRepository
@@ -14,6 +15,7 @@ class MangaRepository(BaseRepository):
     def get_all(self):
         pass
 
+    @log_runtime
     def get_manga_by_slug(self, slug: str, public: bool = True):
         stmt = (select(Manga)
             .where(

@@ -1,11 +1,11 @@
 from typing import Optional
 
-from sqlalchemy import CheckConstraint, ForeignKey, ForeignKeyConstraint, LargeBinary, String, UniqueConstraint, and_, or_, select, func
-from sqlalchemy.orm import Mapped, mapped_column, relationship, object_session, aliased
+from sqlalchemy import CheckConstraint, ForeignKey, ForeignKeyConstraint, LargeBinary, String, UniqueConstraint, and_, or_, select
+from sqlalchemy.orm import Mapped, mapped_column, relationship, object_session, aliased, column_property, declared_attr
 from sqlalchemy.ext.hybrid import hybrid_property, hybrid_method
 
 from kanwoo import db
-from kanwoo.models import BaseModel, FileModel, FileModelMixin
+from kanwoo.models import BaseModel, FileModel
 from kanwoo.profile.models import Profile
 from kanwoo.profile.entity import AnonymousProfile
 from kanwoo.permissions import Role
@@ -82,7 +82,7 @@ class OptimizedPage(BaseModel):
 
 CHAPTER_NUMBER_CONSTRAINT = "uq_chapter_translation_number"
 
-class ChapterOptmizationStatus(BaseModel):
+class ChapterOptimizationStatus(BaseModel):
     __tablename__ = "chapter_optimization_status"
 
     id: Mapped[int] = mapped_column(primary_key=True, autoincrement=False)
@@ -115,7 +115,7 @@ class Chapter(BaseModel):
         server_default=str(ChapterPagesOptimizationStatus.COMPLETED.value)
     )
 
-    optimization_status: Mapped[ChapterOptmizationStatus] = relationship()
+    optimization_status: Mapped[ChapterOptimizationStatus] = relationship()
     translation: Mapped["Translation"] = relationship(back_populates="chapters")
     creator: Mapped["Profile"] = relationship()
     manga: Mapped["Manga"] = relationship(
@@ -164,43 +164,11 @@ class Chapter(BaseModel):
                 pages.append(page)
         return pages
 
-    @hybrid_property
-    def next_chapter(self):
-        if self.translation_id is None:
-            return None
-        
-        session = object_session(self)
-        if session is None:
-            return None
-        
-        # Учитываем случай, когда self.extra_number is None
-        if self.extra_number is None:
-            extra_cond = and_(
-                Chapter.chapter == self.chapter,
-                Chapter.extra_number.is_not(None)
-            )
-        else:
-            extra_cond = and_(
-                Chapter.chapter == self.chapter,
-                Chapter.extra_number > self.extra_number
-            )
-
-        stmt = (
-            select(Chapter)
-            .where(
-                Chapter.translation_id == self.translation_id,
-                Chapter.id != self.id,
-                or_(Chapter.chapter > self.chapter, extra_cond),
-            )
-            .order_by(Chapter.chapter.asc(), Chapter.extra_number.asc().nulls_first())
-            .limit(1)
-        )
-        return session.execute(stmt).scalar_one_or_none()
-
-    @next_chapter.expression
-    def next_chapter(cls):
+    @classmethod
+    def __declare_last__(cls):
         OtherChapter = aliased(cls)
-        stmt = (
+
+        next_stmt = (
             select(OtherChapter.id)
             .where(
                 OtherChapter.translation_id == cls.translation_id,
@@ -219,54 +187,9 @@ class Chapter(BaseModel):
             .order_by(OtherChapter.chapter.asc(), OtherChapter.extra_number.asc().nulls_first())
             .limit(1)
             .correlate(cls)
-        )
-        return stmt.scalar_subquery()
+        ).scalar_subquery()
 
-    @hybrid_property
-    def next_chapter_id(self):
-        next_ch = self.next_chapter
-        return next_ch.id if next_ch else None
-
-    @hybrid_property
-    def prev_chapter(self):
-        if self.translation_id is None:
-            return None
-        
-        session = object_session(self)
-        if session is None:
-            return None
-        
-        # Если extra_number is None, то экстры с меньшим номером быть не может
-        if self.extra_number is None:
-            condition = Chapter.chapter < self.chapter
-        else:
-            condition = or_(
-                Chapter.chapter < self.chapter,
-                and_(
-                    Chapter.chapter == self.chapter,
-                    or_(
-                        Chapter.extra_number < self.extra_number,
-                        Chapter.extra_number.is_(None)
-                    )
-                )
-            )
-
-        stmt = (
-            select(Chapter)
-            .where(
-                Chapter.translation_id == self.translation_id,
-                Chapter.id != self.id,
-                condition,
-            )
-            .order_by(Chapter.chapter.desc(), Chapter.extra_number.desc().nulls_last())
-            .limit(1)
-        )
-        return session.execute(stmt).scalar_one_or_none()
-
-    @prev_chapter.expression
-    def prev_chapter(cls):
-        OtherChapter = aliased(cls)
-        stmt = (
+        prev_stmt = (
             select(OtherChapter.id)
             .where(
                 OtherChapter.translation_id == cls.translation_id,
@@ -286,13 +209,38 @@ class Chapter(BaseModel):
             .order_by(OtherChapter.chapter.desc(), OtherChapter.extra_number.desc().nulls_last())
             .limit(1)
             .correlate(cls)
-        )
-        return stmt.scalar_subquery()
+        ).scalar_subquery()
+
+        cls.next_chapter_id = column_property(next_stmt, deferred=True)
+        cls.prev_chapter_id = column_property(prev_stmt, deferred=True)
+
 
     @hybrid_property
-    def prev_chapter_id(self):
-        prev_ch = self.prev_chapter
-        return prev_ch.id if prev_ch else None
+    def next_chapter(self):
+        session = object_session(self)
+        if session is None:
+            return None
+        
+        stmt = (select(Chapter)
+            .where(
+                Chapter.id == self.next_chapter_id
+            )
+        )
+        return session.execute(stmt).scalar_one_or_none()
+
+    @hybrid_property
+    def prev_chapter(self):
+        session = object_session(self)
+        if session is None:
+            return None
+
+        stmt = (
+            select(Chapter)
+            .where(
+                Chapter.id == self.prev_chapter_id
+            )
+        )
+        return session.execute(stmt).scalar_one_or_none()
 
     @hybrid_property
     def is_last(self):

@@ -3,6 +3,7 @@ from datetime import datetime
 from pytils.translit import slugify
 from typing import Optional, Tuple, List
 
+from kanwoo.logs import log_runtime
 from kanwoo.frontend_metadata import FrontendMetadataDTO, FrontentMetadataResouceTypeEnum
 from kanwoo.profile.entity import AnonymousProfile
 from kanwoo.frontend_metadata import FrontendMetadataServiceMixin
@@ -504,6 +505,7 @@ class MangaPublicService:
     ):
         self.manga_repo = manga_repo
 
+    @log_runtime
     def get_manga_by_slug(self, slug: str):
         manga = self.manga_repo.get_manga_by_slug(slug, public=True)
 

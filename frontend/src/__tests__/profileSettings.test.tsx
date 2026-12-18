@@ -11,10 +11,11 @@ import NotificationSettingsRoute from "@/app/(default-layout)/me/settings/notifi
 import { profileBody } from "@/features/profile-settings/states/settings"
 import type { AuthProfile } from "@/types/profile"
 import Layout from "@/app/(default-layout)/me/settings/layout"
+import ImageCropperDialog from "@/components/ImageCropperDialog"
 
 jest.mock("@/lib/fetch/client-fetch.util", () => ({ clientFetch: { get: jest.fn(), patch: jest.fn(), put: jest.fn() } }))
 jest.mock("@/components/AvatarCropper", () => () => null)
-jest.mock("@/components/ImageCropperDialog", () => () => null)
+jest.mock("@/components/ImageCropperDialog", () => jest.fn(() => null))
 const mockPush = jest.fn()
 jest.mock("next/navigation", () => ({
     useRouter: () => ({ refresh: jest.fn(), push: mockPush }), usePathname: () => "/me/settings",
@@ -166,12 +167,16 @@ test.each(["mobile", "desktop"])("cover and avatar have separate controls in the
     expect(clientFetch.put).not.toHaveBeenCalled()
 })
 
-test("rejects unsupported cover files before opening the cropper", async () => {
-    mount(<ProfileSettingsRoute />)
+test("rejects unsupported cover files before opening the cropper", () => {
+    const store = mount(<ProfileSettingsRoute />)
     const gif = new File(["gif"], "cover.gif", { type: "image/gif" })
     fireEvent.change(screen.getByLabelText("Обложка"), { target: { files: [gif] } })
-    expect((await screen.findByRole("alert")).textContent).toContain("JPG, PNG или WebP")
+    expect(selectSnackbarOpen(store.getState())).toBe(true)
+    expect(selectSnackbarContext(store.getState())).toEqual({
+        type: "error", message: "Выберите JPG, PNG или WebP до 10 МБ.",
+    })
     expect(screen.getByAltText("Обложка").getAttribute("src")).toBe(profile.cover)
+    expect(ImageCropperDialog).not.toHaveBeenCalled()
 })
 
 test("sends the cropped file, strips UI link IDs and removes the old avatar", () => {

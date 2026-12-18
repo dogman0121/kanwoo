@@ -7,7 +7,7 @@ import pytest
 import sqlalchemy as sa
 from sqlalchemy.orm import Session
 
-from kanwoo.chapter.models import Chapter, ChapterOptmizationStatus
+from kanwoo.chapter.models import Chapter, ChapterOptimizationStatus
 from kanwoo.models import BaseModel
 
 
@@ -57,10 +57,10 @@ def test_status_migration_preserves_rows_defaults_and_can_be_reversed():
 
 def test_chapter_optimization_status_relationship():
     engine = sa.create_engine("sqlite://")
-    BaseModel.metadata.create_all(engine, tables=[ChapterOptmizationStatus.__table__, Chapter.__table__])
+    BaseModel.metadata.create_all(engine, tables=[ChapterOptimizationStatus.__table__, Chapter.__table__])
     with Session(engine) as session:
-        waiting = ChapterOptmizationStatus(id=1, name="WAITING")
-        completed = ChapterOptmizationStatus(id=2, name="COMPLETED")
+        waiting = ChapterOptimizationStatus(id=1, name="WAITING")
+        completed = ChapterOptimizationStatus(id=2, name="COMPLETED")
         session.add_all([waiting, completed])
         chapter = Chapter(chapter=1, creator_id=1, optimization_status=waiting)
         session.add(chapter)

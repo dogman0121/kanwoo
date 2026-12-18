@@ -1,5 +1,6 @@
 import json
 from io import BytesIO
+from urllib.parse import urlsplit
 
 import pytest
 from PIL import Image
@@ -54,7 +55,6 @@ def test_replace_cover(authorized_client, csrf, profile_id, monkeypatch):
     storage = authorized_client.application.container.profile_container.profile_avatar_service().storage
     saved = []
     monkeypatch.setattr(type(storage), "save", lambda self, file, path: saved.append(file))
-    monkeypatch.setattr(type(storage), "get_url", lambda self, path: "/" + path)
     image = BytesIO()
     Image.new("RGB", (900, 200)).save(image, format="PNG")
     image.seek(0)
@@ -63,7 +63,7 @@ def test_replace_cover(authorized_client, csrf, profile_id, monkeypatch):
         "cover": (image, "cover.png"),
     }, headers=csrf)
     assert response.status_code == 200
-    assert response.json["data"]["cover"].endswith(".webp")
+    assert urlsplit(response.json["data"]["cover"]).path.endswith(".webp")
     assert Image.open(BytesIO(saved[0].bytes)).size == (1800, 400)
     response = authorized_client.put("/v1/profiles/me", data={
         "data": json.dumps(profile_data(profile_id, cover="remove")),

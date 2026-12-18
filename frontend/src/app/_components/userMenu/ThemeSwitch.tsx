@@ -1,7 +1,7 @@
-import { ListItemIcon, ListItemText, MenuItem, Typography, useColorScheme } from "@mui/material"
+import { ListItemButton, ListItemIcon, ListItemText, MenuItem, Typography, useColorScheme } from "@mui/material"
 import ContrastRoundedIcon from '@mui/icons-material/ContrastRounded';
 
-export default function ThemeSwitch() {
+export default function ThemeSwitch({ asButton = false }: { asButton?: boolean }) {
     const {mode, setMode} = useColorScheme()
 
     const handleSwitchTheme = () => {
@@ -12,10 +12,8 @@ export default function ThemeSwitch() {
         else
             setMode("system")
     }
-    return (
-        <MenuItem
-            onClick={handleSwitchTheme}
-        >
+    const content = (
+        <>
             <ListItemIcon>
                 <ContrastRoundedIcon />
             </ListItemIcon>
@@ -27,6 +25,14 @@ export default function ThemeSwitch() {
                 {mode == "dark" && "темная"}
                 {mode == "light" && "светлая"}
             </Typography>
-        </MenuItem>
+        </>
+    )
+
+    return asButton ? (
+        <ListItemButton component="button" type="button" sx={{ width: "100%" }} onClick={handleSwitchTheme}>
+            {content}
+        </ListItemButton>
+    ) : (
+        <MenuItem onClick={handleSwitchTheme}>{content}</MenuItem>
     )
 }

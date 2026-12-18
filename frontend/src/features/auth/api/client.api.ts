@@ -1,6 +1,7 @@
 "use client"
 
 import { clientFetch } from "@/lib/fetch/client-fetch.util";
+import { profileClientApi } from "@/lib/fetch/features/profile/client.api";
 import { AuthProfile } from "@/types/profile";
 
 export type YandexOauthCredentials = {
@@ -76,13 +77,7 @@ export const authClientApi = {
         })
     },
 
-    chooseProfile: async (profileId: number) => {
-        return clientFetch.put<{success: boolean}>("/profiles/me", {
-            body: JSON.stringify({
-                profile: profileId
-            })
-        }, {use_json: true})
-    },
+    chooseProfile: profileClientApi.selectProfile,
 
     getRegisterCode: async (email: string) => {
         return clientFetch.get(`/auth/register/code?email=${encodeURIComponent(email)}`)

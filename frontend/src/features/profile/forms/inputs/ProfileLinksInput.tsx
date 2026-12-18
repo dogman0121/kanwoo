@@ -4,7 +4,7 @@ import { Box, Button, IconButton } from "@mui/material"
 import ClearRoundedIcon from '@mui/icons-material/ClearRounded';
 import DragIndicatorRoundedIcon from '@mui/icons-material/DragIndicatorRounded';
 import AddRoundedIcon from '@mui/icons-material/AddRounded';
-import {v4 as uuid} from "uuid";
+
 import {
   DndContext,
   closestCenter,
@@ -23,20 +23,32 @@ import {
   verticalListSortingStrategy,
 } from '@dnd-kit/sortable';
 import { CSS } from '@dnd-kit/utilities';
-import { useEffect, useRef, useState } from "react";
+import { useId, useRef, useState } from "react";
+import type { ProfileLink } from "@/types/profile"
 import EditInputLabel from "@/components/edit/Label";
 import EditInputCaption from "@/components/edit/Caption";
 import EditInput from "@/components/edit/Input";
 
 
-function SortableLink({ 
-    link, 
-    index, 
-    onRemove, 
-    onChangeName, 
-    onChangeLink 
+function isValidUrl(value: string) {
+    try {
+        new URL(value)
+        return true
+    } catch {
+        return false
+    }
+}
+
+function SortableLink({
+    validateUrl,
+    link,
+    index,
+    onRemove,
+    onChangeName,
+    onChangeLink
 }: {
-    link: { name: string; link: string };
+    validateUrl: (url: string) => boolean;
+    link: ProfileLink & { id: string | number };
     index: number;
     onRemove: (index: number) => void;
     onChangeName: (index: number, value: string) => void;
@@ -48,8 +60,8 @@ function SortableLink({
         setNodeRef,
         transform,
         isDragging,
-    } = useSortable({ 
-        id: `link-${index}`,  
+    } = useSortable({
+        id: link.id,
     });
 
     const style = {
@@ -61,39 +73,15 @@ function SortableLink({
     const [nameTouched, setNameTouched] = useState(false)
     const [linkTouched, setLinkTouched] = useState(false)
 
-    const [nameError, setNameError] = useState(false); 
-    const [linkError, setLinkError] = useState(false); 
-
-    const linkErrorShown = linkTouched && linkError
-    const nameErrorShown = nameError && nameTouched
-
-    useEffect(() => {
-        if (link.name == "")
-            setNameError(true)
-        else
-            setNameError(false)
-
-        if (link.link == "")
-            setLinkError(true)
-        else
-            setLinkError(false)
-
-        try {
-            new URL(link.link)
-
-            setLinkError(false)
-        } catch (e) {
-            setLinkError(true)
-        }
-    }, [link])
-
+    const linkErrorShown = linkTouched && !validateUrl(link.link)
+    const nameErrorShown = nameTouched && !link.name.trim()
 
     return (
         <Box
             ref={setNodeRef}
             style={style}
-            onMouseOver={() => setCloseOpen(true)}
-            onMouseOut = {() => setCloseOpen(false)}
+            onMouseEnter={() => setCloseOpen(true)}
+            onMouseLeave={() => setCloseOpen(false)}
             sx={{
                 mt: "10px",
                 display: "flex",
@@ -104,8 +92,8 @@ function SortableLink({
                 maxWidth: "900px"
             }}
         >
-            <Box {...attributes} {...listeners} sx={{ touchAction: 'none' }}>
-                <DragIndicatorRoundedIcon 
+            <Box {...attributes} {...listeners} aria-label={`Переместить ссылку ${index + 1}`} sx={{ touchAction: 'none' }}>
+                <DragIndicatorRoundedIcon
                 sx={{
                     cursor: isDragging ? "grabbing" : "grab",
                 }}
@@ -114,19 +102,21 @@ function SortableLink({
             <Box
                 sx={{
                     flexGrow: 1,
+                    minWidth: 0,
 
                     display: "flex",
-                    flexDirection: "row",
-
+                    flexDirection: { xs: "column", sm: "row" },
                     gap: 2
                 }}
             >
                 <EditInput
                     inputProps={{
                         placeholder: "Название ссылки",
+                        slotProps: { htmlInput: { "aria-label": "Название" } },
                         value: link.name,
                         onFocus: () => setNameTouched(true),
                         onChange: (e) => {
+                            setNameTouched(true)
                             onChangeName(index, e.target.value)
                         },
                         error: nameErrorShown,
@@ -134,17 +124,19 @@ function SortableLink({
                     }}
                     boxProps={{
                         sx: {
-                            width: "30%"
+                            width: { xs: "100%", sm: "30%" }
                         }
                     }}
                 />
-                <EditInput 
+                <EditInput
                     inputProps={{
                         placeholder: "Ссылка (URL)",
+                        slotProps: { htmlInput: { "aria-label": "Адрес ссылки" } },
                         value: link.link,
                         type: "url",
                         onFocus: () => setLinkTouched(true),
                         onChange: (e) => {
+                            setLinkTouched(true)
                             onChangeLink(index, e.target.value)
                         },
                         error: linkErrorShown,
@@ -152,15 +144,18 @@ function SortableLink({
                     }}
                     boxProps={{
                         sx: {
-                            width: "70%"
+                            width: { xs: "100%", sm: "70%" }
                         }
                     }}
                 />
             </Box>
-            <IconButton 
+            <IconButton
                 sx={{
-                    visibility: closeOpen ? "none" : "hidden"
+                    opacity: closeOpen ? 1 : 0,
+                    "&:focus-visible, &:hover": { opacity: 1 },
+                    "@media (hover: none)": { opacity: 1 }
                 }}
+                aria-label={`Удалить ссылку ${index + 1}`}
                 onClick={() => onRemove(index)}
             >
                 <ClearRoundedIcon />
@@ -169,13 +164,17 @@ function SortableLink({
     );
 }
 
-export default function ProfileLinks({
+export default function ProfileLinksInput({
+    validateUrl = isValidUrl,
     value,
     onChange
 }: {
-    value: { name: string; link: string; id?: string }[];
-    onChange: (lists: { name: string; link: string }[]) => void;
+    validateUrl?: (url: string) => boolean;
+    value: ProfileLink[];
+    onChange: (links: ProfileLink[]) => void;
 }) {
+    const formId = useId()
+    const nextLinkId = useRef(0)
     const sensors = useSensors(
         useSensor(PointerSensor),
         useSensor(TouchSensor),
@@ -185,19 +184,8 @@ export default function ProfileLinks({
     );
 
     const handleAddLink = () => {
-        const v = [...value];
-
-        v.push({ 
-            name: "", 
-            link: "", 
-        });
-
-        itemsWithIds.push({
-            name: "", 
-            link: "", 
-            id: `link-${Date.now()}` 
-        })
-        onChange(v);
+        const id = `${formId}-${nextLinkId.current++}`
+        onChange([...value, { id, name: "", link: "" }])
     }
 
     const handleRemoveLink = (index: number) => {
@@ -221,25 +209,16 @@ export default function ProfileLinks({
     const handleDragEnd = (event: DragEndEvent) => {
         const { active, over } = event;
 
-        if (over && active.id !== over.id) {
-        const oldIndex = value.findIndex(item => 
-            item.id === active.id || `link-${value.findIndex(x => x === item)}` === active.id
-        );
-        const newIndex = value.findIndex(item => 
-            item.id === over.id || `link-${value.findIndex(x => x === item)}` === over.id
-        );
-
-        if (oldIndex !== -1 && newIndex !== -1) {
-            const newItems = arrayMove(value, oldIndex, newIndex);
-            onChange(newItems);
-        }
-        }
+        if (!over || active.id === over.id) return
+        const from = itemsWithIds.findIndex(item => item.id === active.id)
+        const to = itemsWithIds.findIndex(item => item.id === over.id)
+        if (from !== -1 && to !== -1) onChange(arrayMove(value, from, to))
     }
 
     // Ensure each item has an ID for dnd-kit
     const itemsWithIds = value.map((item, index) => ({
         ...item,
-        id: `link-${index}`
+        id: item.id ?? `link-${index}`
     }));
 
     return (
@@ -250,30 +229,31 @@ export default function ProfileLinks({
             <EditInputCaption>
                 Ссылками могут быть соцсети или иные ресурсы. Будут видны в описании профиля.
             </EditInputCaption>
-            
+
             <DndContext
                 sensors={sensors}
                 collisionDetection={closestCenter}
                 onDragEnd={handleDragEnd}
             >
-                <SortableContext 
-                items={itemsWithIds.map(item => item.id)} 
-                strategy={verticalListSortingStrategy}
+                <SortableContext
+                    items={itemsWithIds.map(item => item.id)}
+                    strategy={verticalListSortingStrategy}
                 >
-                {itemsWithIds?.map((link, index) => (
-                    <SortableLink
-                        key={link.id}
-                        link={link}
-                        index={index}
-                        onRemove={handleRemoveLink}
-                        onChangeName={handleChangeName}
-                        onChangeLink={handleChangeLink}
-                    />
-                ))}
+                    {itemsWithIds.map((link, index) => (
+                        <SortableLink
+                            key={link.id}
+                            link={link}
+                            index={index}
+                            validateUrl={validateUrl}
+                            onRemove={handleRemoveLink}
+                            onChangeName={handleChangeName}
+                            onChangeLink={handleChangeLink}
+                        />
+                    ))}
                 </SortableContext>
             </DndContext>
 
-            <Button 
+            <Button
                 variant="contained"
                 onClick={handleAddLink}
                 disabled={

@@ -5,11 +5,26 @@ from sqlalchemy import delete, func, select, update
 from kanwoo.models import page_paginate
 from kanwoo.repositories import BaseRepository
 
-from .models import Notification
+from kanwoo.profile.models import Profile
+from .models import Notification, NotificationSettings
 
 
 class NotificationRepository(BaseRepository):
     model = Notification
+
+    def get_settings(self, profile_id, *, lock=False):
+        if lock:
+            # Serialize first writes even when the profile has no settings yet.
+            self.db_session.scalar(select(Profile.id).where(Profile.id == profile_id).with_for_update())
+        return self.db_session.scalar(
+            select(NotificationSettings).where(NotificationSettings.profile_id == profile_id)
+            .order_by(NotificationSettings.id.desc()).limit(1)
+        )
+
+    def add_settings(self, profile_id):
+        settings = NotificationSettings(profile_id=profile_id)
+        self.db_session.add(settings)
+        return settings
 
     def get_profile_notifications(self, profile, page, per_page):
         query = (

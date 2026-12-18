@@ -17,6 +17,10 @@ export const routes = {
     manga: {
         item:  "/manga/:slug"
     },
+    profileSettings: {
+        index: "/me/settings",
+        notifications: "/me/settings/notifications"
+    },
     settings: {
         index: "/settings/security",
         security: "/settings/security"

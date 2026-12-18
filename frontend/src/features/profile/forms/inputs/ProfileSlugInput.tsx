@@ -1,23 +1,11 @@
 "use client"
 
-import { Box, CircularProgress, InputAdornment, TextFieldProps } from "@mui/material";
+import { CircularProgress, InputAdornment, TextFieldProps } from "@mui/material";
 import ErrorRoundedIcon from '@mui/icons-material/ErrorRounded';
 import CheckCircleRoundedIcon from '@mui/icons-material/CheckCircleRounded';
-import { profileClientApi } from "@/lib/fetch/features/profile/client.api";
 import EditInput from "@/components/edit/Input";
 
-export async function validateSlug(slug: string) {
-    try {
-        const response = await profileClientApi.checkProfileSlug(slug)
-
-        return response.data.available;
-    } catch (_) {
-        return false;
-    }
-}
-
-
-export default function ProfileSlug({value, defaultValue, slugChecking, error, helperText, ...props}: TextFieldProps & {slugChecking: boolean}) {
+export default function ProfileSlugInput({value, defaultValue, slugChecking, error, helperText, ...props}: TextFieldProps & {slugChecking: boolean}) {
     return (
         <EditInput
             label={"Тег профиля"}
@@ -33,8 +21,9 @@ export default function ProfileSlug({value, defaultValue, slugChecking, error, h
                     mt: "10px"
                 },
                 slotProps: {
+                    htmlInput: { "aria-label": "Тег профиля" },
                     input: {
-                        endAdornment: 
+                        endAdornment:
                             <InputAdornment position="end">
                                 {(slugChecking) && (
                                     <CircularProgress
@@ -49,7 +38,7 @@ export default function ProfileSlug({value, defaultValue, slugChecking, error, h
                                 )}
                             </InputAdornment>
                     }
-                }, 
+                },
                 ...props
             }}
         />

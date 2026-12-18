@@ -31,7 +31,7 @@ def test_create_profile(authorized_client, app, user_id):
 
 
 def test_select_owned_profile(authorized_client, profile_id):
-    response = authorized_client.put('/v1/profiles/me', json={'profile': profile_id},
+    response = authorized_client.put('/v1/profiles/selected', json={'profile_id': profile_id},
         headers={'X-CSRF-TOKEN': authorized_client.get_cookie('csrf_access_token').value})
 
     assert response.status_code == 200
@@ -47,8 +47,8 @@ def test_cannot_select_unavailable_profile(authorized_client, app, user_id, miss
         db.session.commit()
         profile_id = profile.id
 
-    response = authorized_client.put('/v1/profiles/me',
-        json={'profile': profile_id + 1000 if missing else profile_id},
+    response = authorized_client.put('/v1/profiles/selected',
+        json={'profile_id': profile_id + 1000 if missing else profile_id},
         headers={'X-CSRF-TOKEN': authorized_client.get_cookie('csrf_access_token').value})
 
     assert response.status_code == (404 if missing else 403)
@@ -61,6 +61,24 @@ def test_check_slug(anonymous_client, profile_id, slug, available):
 
     assert response.status_code == 200
     assert response.json['data'] == {'available': available}
+
+
+def test_selected_is_still_a_public_slug(authorized_client, app):
+    with app.app_context():
+        db.session.add(Profile(name="Public", slug="selected"))
+        db.session.commit()
+    response = authorized_client.get("/v1/profiles/selected")
+    assert response.status_code == 200
+    assert response.json["data"]["name"] == "Public"
+
+
+def test_selection_rejects_legacy_contract(authorized_client, profile_id):
+    headers = {"X-CSRF-TOKEN": authorized_client.get_cookie("csrf_access_token").value}
+    old = authorized_client.put("/v1/profiles/me", json={"profile": profile_id}, headers=headers)
+    assert old.status_code == 400
+    invalid = authorized_client.put("/v1/profiles/selected", json={"profile": profile_id}, headers=headers)
+    assert invalid.status_code == 400
+    assert "Set-Cookie" not in invalid.headers
 
 
 def test_get_profile_and_permissions(authorized_client, profile_id):

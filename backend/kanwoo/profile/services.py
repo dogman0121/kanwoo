@@ -1,3 +1,7 @@
+import logging
+import re
+from dataclasses import asdict
+from PIL import Image
 from pytils.translit import slugify
 from sqlalchemy.exc import IntegrityError
 
@@ -6,10 +10,12 @@ from kanwoo.models import FileModel
 from kanwoo.file_storage import FileStorageMixin
 from kanwoo.uuid import UUIDGenerator
 from kanwoo.database import DBTransaction
-from kanwoo.exceptions import ApiForbidden
+from kanwoo.exceptions import ApiBadRequest, ApiConflict, ApiForbidden
 
-from .dto import CreateProfileDTO
-from .models import Profile, ProfileAvatar
+from kanwoo.notification.repositories import NotificationRepository
+
+from .dto import AvatarAction, CreateProfileDTO, EditMeDTO, NotificationPreferencesDTO
+from .models import Profile, ProfileAvatar, ProfileCover, ProfileLink
 from .repositories import ProfileRepository
 from .exceptions import ProfileNotFoundException
 from .permissions import ProfileAuthPolicy
@@ -53,18 +59,141 @@ class ProfileAvatarService:
         self.profile_repo.update_avatar(profile, profile_avatar)
 
 
+    def prepare_avatar(self, upload):
+        stored_file, image = self._prepare_webp(upload, self.AVATAR_SIZE, max_megabytes=4)
+        return ProfileAvatar(uuid=stored_file.uuid, file=stored_file), image
+
+    def prepare_cover(self, upload):
+        stored_file, image = self._prepare_webp(
+            upload, (1800, 400), max_megabytes=10, minimum_size=(900, 200),
+        )
+        return ProfileCover(uuid=stored_file.uuid, file=stored_file), image
+
+    def _prepare_webp(self, upload, size, *, max_megabytes, minimum_size=None):
+        if len(upload.bytes) > max_megabytes * 1024 * 1024:
+            raise ApiBadRequest(error="image_too_large")
+        try:
+            image = self.image_service_factory.create(upload, "WEBP")
+            width, height = image.size
+            if width * height > 25_000_000:
+                raise ApiBadRequest(error="invalid_image")
+            if minimum_size and (
+                width < minimum_size[0] or height < minimum_size[1] or width * size[1] != height * size[0]
+            ):
+                raise ApiBadRequest(error="invalid_image")
+            file = image.resize(size, fit=True)
+        except (ValueError, OSError, Image.DecompressionBombError) as exc:
+            raise ApiBadRequest(error="invalid_image") from exc
+
+        uuid = UUIDGenerator.generate_uuid_v4()
+        stored_file = FileModel(
+            uuid=uuid, path=f"profiles/{uuid}.webp", filename=upload.filename,
+            mimetype=file.content_type, file_size=len(file.bytes),
+        )
+        return stored_file, file
+
     def delete_profile_avatar(self, profile):
         self.profile_repo.delete_avatar(profile)
 
 
-class ProfileCRUDService:
-
+class MeService:
     def __init__(
-            self, 
-            profile_repo: ProfileRepository, 
-            db_transaction: DBTransaction,
-            profile_avatar_service: ProfileAvatarService
-        ):
+        self,
+        profile_repo: ProfileRepository,
+        db_transaction: DBTransaction,
+        profile_avatar_service: ProfileAvatarService,
+        notification_repo: NotificationRepository,
+    ):
+        self.profile_repo = profile_repo
+        self.db_transaction = db_transaction
+        self.profile_avatar_service = profile_avatar_service
+        self.notification_repo = notification_repo
+
+    @staticmethod
+    def _check_profile(profile, profile_id):
+        if profile.id != profile_id:
+            raise ApiConflict(error="profile_changed")
+
+    def get_notification_settings(self, profile: Profile):
+        return self.notification_repo.get_settings(profile.id) or {"profile_id": profile.id}
+
+    def update_notification_settings(self, profile: Profile, dto: NotificationPreferencesDTO):
+        self._check_profile(profile, dto.profile_id)
+        changes = {key: value for key, value in asdict(dto).items()
+                   if key != "profile_id" and value is not None}
+        with self.db_transaction:
+            settings = self.notification_repo.get_settings(profile.id, lock=True)
+            if settings is None:
+                settings = self.notification_repo.add_settings(profile.id)
+            settings.update(changes)
+        return settings
+
+    def update_profile(self, profile: Profile, dto: EditMeDTO):
+        self._check_profile(profile, dto.profile_id)
+        slug = dto.slug
+        if slug != profile.slug:
+            if slug in {"me", "check_slug"} or not re.fullmatch(r"[a-z0-9_]{1,32}", slug):
+                raise ApiBadRequest(error="invalid_slug")
+            if self.profile_repo.system_get_profile_by_slug(slug):
+                raise ApiConflict(error="slug_taken")
+
+        media_service = self.profile_avatar_service
+        avatar_file = dto.files.get("avatar")
+        cover_file = dto.files.get("cover")
+        for action, upload in ((dto.avatar, avatar_file), (dto.cover, cover_file)):
+            if (action == AvatarAction.UPDATE) != (upload is not None):
+                raise ApiBadRequest(error="invalid_image")
+
+        avatar, avatar_image = media_service.prepare_avatar(avatar_file) if avatar_file is not None else (None, None)
+        cover, cover_image = media_service.prepare_cover(cover_file) if cover_file is not None else (None, None)
+
+        saved = []
+        try:
+            with self.db_transaction:
+                profile.slug = slug
+                profile.name = dto.name.strip()
+                profile.about = dto.about
+                existing_links = [{"name": link.name, "link": link.link} for link in profile.links]
+                if dto.links != existing_links:
+                    self.profile_repo.add_links(profile, [
+                        ProfileLink(position=position, **link) for position, link in enumerate(dto.links)
+                    ])
+
+                if avatar:
+                    self.profile_repo.update_avatar(profile, avatar)
+                elif dto.avatar == AvatarAction.REMOVE:
+                    self.profile_repo.delete_avatar(profile)
+
+                if cover or dto.cover == AvatarAction.REMOVE:
+                    if profile.cover:
+                        profile.cover.delete()
+                    profile.cover = cover
+
+                self.db_transaction.flush()
+                for media, file in ((avatar, avatar_image), (cover, cover_image)):
+                    if media is not None:
+                        media_service.storage.save(file, media.path)
+                        saved.append(media.path)
+        except Exception as exc:
+            for path in saved:
+                try:
+                    media_service.storage.delete(path)
+                except Exception:
+                    logging.exception("Could not remove uncommitted profile image %s", path)
+            if isinstance(exc, IntegrityError):
+                existing = self.profile_repo.system_get_profile_by_slug(slug)
+                if existing and existing.id != profile.id:
+                    raise ApiConflict(error="slug_taken") from exc
+            raise
+
+
+class ProfileCRUDService:
+    def __init__(
+        self,
+        profile_repo: ProfileRepository,
+        db_transaction: DBTransaction,
+        profile_avatar_service: ProfileAvatarService,
+    ):
         self.profile_repo = profile_repo
         self.db_transaction = db_transaction
         self.profile_avatar_service = profile_avatar_service

@@ -24,16 +24,16 @@ import HistoryRoundedIcon from '@mui/icons-material/HistoryRounded';
 import SettingsRoundedIcon from '@mui/icons-material/SettingsRounded';
 import ArrowForwardIosRoundedIcon from '@mui/icons-material/ArrowForwardIosRounded';
 import ManageAccountRoundedIcon from "@mui/icons-material/ManageAccountsRounded"
-import { useState } from "react";
+import { RefObject, useState } from "react";
 import { useAppDispatch, useAppSelector } from "@/lib/state/hooks";
 import { useRouter } from "next/navigation";
 import { routes, toHref } from "@/constants/routes/main.routes";
-import Profile from "../../../../_components/userMenu/Profile";
 import Logout from "../../mobile/components/Logout";
 import ThemeSwitch from "../../../../_components/userMenu/ThemeSwitch";
 import Link from "next/link";
 import { selectAuthProfile } from "@/features/auth/states/auth-profile/auth-profile.slice";
 import { setCreateCollectionDialogOpen } from "@/features/global/states/app/slice";
+import { AuthProfile } from "@/types/profile";
 
 
 function ContentCreatingButton() {
@@ -111,10 +111,151 @@ function ContentCreatingButton() {
     )
 }
 
+function Profile({profile}: {profile: AuthProfile}) {
+    const theme = useTheme()
+
+    return (
+        <MenuItem
+            component={Link}
+            href={toHref(routes.profiles.item, {slug: profile.slug})}
+            sx={{
+                gap: theme.spacing(3)
+            }}
+        >
+            <Avatar 
+                src={profile.avatar}
+                sx={{
+                    width: "50px",
+                    height: "50px"
+                }}
+            />
+            <Box>
+                <Typography variant="caption">Ваш профиль</Typography>
+                <Box>
+                    <Typography 
+                        sx={{
+                            fontWeight: 600,
+                            fontSize: "16px"
+                        }}
+                    >
+                        {profile.name}
+                    </Typography>
+                    <Typography>@{profile.slug}</Typography>
+                </Box>
+                
+            </Box>
+        </MenuItem>
+    )
+}
+
+function UserMenu({
+    profile,
+    open,
+    anchor,
+    onClose
+}: {
+    profile: AuthProfile,
+    open: boolean,
+    anchor: HTMLElement | null
+    onClose?: () => void
+}) {
+    return (
+        <Menu 
+            open={open}
+            onClose={onClose}
+            anchorEl={anchor}
+            anchorOrigin={{
+                vertical: 'bottom',
+                horizontal: 'right',
+            }}
+            transformOrigin={{
+                vertical: 'top',
+                horizontal: 'right',
+            }}
+            sx={{
+                "& .MuiPopover-paper": {
+                    minWidth: "250px",
+                }
+            }}
+        >
+            <Profile 
+                profile={profile}
+            />
+            <Divider sx={{my: 1}}/>
+            <MenuItem
+                component={Link}
+                href={routes.notifications.index}
+            >
+                <ListItemIcon>
+                    <NotificationsRoundedIcon />
+                </ListItemIcon>
+                <ListItemText>
+                    Уведомления
+                </ListItemText>
+            </MenuItem>
+            <MenuItem
+                component={Link}
+                href={routes.collections.index}
+            >
+                <ListItemIcon><CollectionsBookmarkIcon /></ListItemIcon>
+                <ListItemText>Коллекции</ListItemText>
+            </MenuItem>
+            <MenuItem
+                component={Link}
+                href={routes.history.index}
+            >
+                <ListItemIcon>
+                    <HistoryRoundedIcon />
+                </ListItemIcon>
+                <ListItemText>
+                    История
+                </ListItemText>
+            </MenuItem>
+            <MenuItem
+                component={Link}
+                href={toHref(routes.studio.profiles.item, {slug: profile.slug})}
+            >
+                <ListItemIcon>
+                    <ManageAccountRoundedIcon />
+                </ListItemIcon>
+                <ListItemText>
+                    Творческая студия
+                </ListItemText>
+            </MenuItem>
+            <Divider sx={{my: 1}}/>
+            <ThemeSwitch />
+            <MenuItem
+                LinkComponent={Link}
+                href={routes.settings.index}
+            >
+                <ListItemIcon>
+                    <SettingsRoundedIcon />
+                </ListItemIcon>
+                <ListItemText>
+                    Настройки
+                </ListItemText>
+            </MenuItem>
+            {/* <MenuItem>
+                <ListItemIcon>
+                    <SwitchAccountRoundedIcon />
+                </ListItemIcon>
+                <ListItemText>
+                    Сменить аккаунт
+                </ListItemText>
+                <SvgIcon fontSize="small" color="inherit">
+                    <ArrowForwardIosRoundedIcon />
+                </SvgIcon>
+            </MenuItem> */}
+            <Divider sx={{my: 1}}/>
+            <Logout />
+        </Menu>
+    )
+}
+
 function UserMenuButton() {
     const profile = useAppSelector(selectAuthProfile);
 
-    const [profileMenuAnchorEl, setProfileMenuAnchorEl] = useState<HTMLButtonElement | null>(null);
+    const [profileMenuAnchorEl, setProfileMenuAnchorEl] = useState<HTMLElement | null>(null);
     
     const handleOpenProfileMenu = (event: React.MouseEvent<HTMLButtonElement>) => {
         setProfileMenuAnchorEl(event.currentTarget);
@@ -150,90 +291,12 @@ function UserMenuButton() {
                     />
                 </IconButton>
             </Box>
-            <Menu 
+            <UserMenu
+                profile={profile} 
                 open={profileMenuOpen}
+                anchor={profileMenuAnchorEl}
                 onClose={handleCloseProfileMenu}
-                anchorEl={profileMenuAnchorEl}
-                anchorOrigin={{
-                    vertical: 'bottom',
-                    horizontal: 'right',
-                }}
-                transformOrigin={{
-                    vertical: 'top',
-                    horizontal: 'right',
-                }}
-                sx={{
-                    "& .MuiPopover-paper": {
-                        minWidth: "250px",
-                    }
-                }}
-            >
-                <Profile 
-                    profile={profile}
-                />
-                <Divider sx={{my: 1}}/>
-                <Link href={routes.notifications.index}>
-                    <MenuItem>
-                        <ListItemIcon>
-                            <NotificationsRoundedIcon />
-                        </ListItemIcon>
-                        <ListItemText>
-                            Уведомления
-                        </ListItemText>
-                    </MenuItem>
-                </Link>
-                <Link href={routes.collections.index}>
-                    <MenuItem>
-                        <ListItemIcon><CollectionsBookmarkIcon /></ListItemIcon>
-                        <ListItemText>Коллекции</ListItemText>
-                    </MenuItem>
-                </Link>
-                <Link href={routes.history.index}>
-                    <MenuItem>
-                        <ListItemIcon>
-                            <HistoryRoundedIcon />
-                        </ListItemIcon>
-                        <ListItemText>
-                            История
-                        </ListItemText>
-                    </MenuItem>
-                </Link>
-                <Link href={toHref(routes.studio.profiles.item, {slug: profile.slug})}>
-                    <MenuItem>
-                        <ListItemIcon>
-                            <ManageAccountRoundedIcon />
-                        </ListItemIcon>
-                        <ListItemText>
-                            Творческая студия
-                        </ListItemText>
-                    </MenuItem>
-                </Link>
-                <Divider sx={{my: 1}}/>
-                <ThemeSwitch />
-                <Link href={routes.settings.index}>
-                    <MenuItem>
-                        <ListItemIcon>
-                            <SettingsRoundedIcon />
-                        </ListItemIcon>
-                        <ListItemText>
-                            Настройки
-                        </ListItemText>
-                    </MenuItem>
-                </Link>
-                <MenuItem>
-                    <ListItemIcon>
-                        <SwitchAccountRoundedIcon />
-                    </ListItemIcon>
-                    <ListItemText>
-                        Сменить аккаунт
-                    </ListItemText>
-                    <SvgIcon fontSize="small" color="inherit">
-                        <ArrowForwardIosRoundedIcon />
-                    </SvgIcon>
-                </MenuItem>
-                <Divider sx={{my: 1}}/>
-                <Logout />
-            </Menu>
+            />
         </>
     )
 }

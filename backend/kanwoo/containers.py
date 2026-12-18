@@ -86,8 +86,15 @@ class AppContainer(containers.DeclarativeContainer):
         db_session=db_session
     )
 
+    notification_container = providers.Container(
+        NotificationContainer,
+        db_session=db_session,
+        db_transaction=db_transaction
+    )
+
     profile_container = providers.Container(
         ProfileContainer,
+        notification_repo=notification_container.notification_repo,
         db_session=db_session,
         file_storage=file_storage,
         image_service_factory=image_service_factory,
@@ -177,11 +184,6 @@ class AppContainer(containers.DeclarativeContainer):
 
     post_container = providers.Container(
         PostContainer,
-        db_session=db_session,
-        db_transaction=db_transaction
-    )
-    notification_container = providers.Container(
-        NotificationContainer,
         db_session=db_session,
         db_transaction=db_transaction
     )

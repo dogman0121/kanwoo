@@ -33,7 +33,7 @@ function convertUpdateInfoFormIntoFormdata(form: ProfileUpdateInfoFormSchema) {
         name: form.name,
         slug: form.slug,
         about: form.about,
-        links: form.links,
+        links: form.links.map(({ name, link }) => ({ name, link })),
         avatar: {
             action: prepareFileAction(form.avatar)
         }

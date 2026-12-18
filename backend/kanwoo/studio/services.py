@@ -324,8 +324,9 @@ class StudioProfileService:
             links = [
                 ProfileLink(
                     name=l.get("name"),
-                    link=l.get("link")
-                ) for l in data.links
+                    link=l.get("link"),
+                    position=position,
+                ) for position, l in enumerate(data.links)
             ]
         else:
             links = []

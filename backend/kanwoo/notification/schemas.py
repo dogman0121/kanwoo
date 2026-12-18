@@ -3,6 +3,14 @@ from marshmallow import Schema, ValidationError, fields, validate, validates_sch
 from .entity import NotificationDeleteModeEnum
 
 
+class NotificationSettingsSchema(Schema):
+    profile_id = fields.Integer(required=True, strict=True)
+    profile_new_subscriptions = fields.Boolean(dump_default=True)
+    translation_new_chapters = fields.Boolean(dump_default=True)
+    comment_replies = fields.Boolean(dump_default=True)
+    comment_likes = fields.Boolean(dump_default=True)
+
+
 class NotificationSchema(Schema):
     id = fields.Integer()
     type_id = fields.Integer()

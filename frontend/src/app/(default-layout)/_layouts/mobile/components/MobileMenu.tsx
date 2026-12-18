@@ -1,19 +1,18 @@
 "use client"
 
 import { useAppDispatch, useAppSelector } from "@/lib/state/hooks";
-import { Avatar, Box, Button, Divider, Drawer, DrawerProps, IconButton, List, ListItem, ListItemButton, ListItemIcon, ListItemText, Menu, MenuItem, MenuList, Paper, PaperProps, styled, Typography, useTheme } from "@mui/material";
-import SettignsRoundedIcon from "@mui/icons-material/SettingsRounded"
+import { Avatar, Box, Button, Chip, Drawer, DrawerProps, IconButton, ListItem, ListItemButton, ListItemIcon, ListItemText, MenuList, Paper, Stack, styled, Typography } from "@mui/material";
+import SettingsRoundedIcon from "@mui/icons-material/SettingsRounded"
+import ChevronRightRoundedIcon from "@mui/icons-material/ChevronRightRounded";
+import CloseRoundedIcon from "@mui/icons-material/CloseRounded";
 import Logout from "./Logout";
 import ThemeSwitch from "../../../../_components/userMenu/ThemeSwitch";
 import { selectAuthProfile } from "@/features/auth/states/auth-profile";
 import { setAuthModalOpen } from "@/features/global/states/app/slice";
 import Link from "next/link";
 import { routes, toHref } from "@/constants/routes/main.routes";
-import CollectionsBookmarkIcon from '@mui/icons-material/CollectionsBookmark';
-import SwitchAccountRoundedIcon from '@mui/icons-material/SwitchAccountRounded';
 import NotificationsRoundedIcon from '@mui/icons-material/NotificationsRounded';
-import HistoryRoundedIcon from '@mui/icons-material/HistoryRounded';
-import ManageAccountRoundedIcon from "@mui/icons-material/ManageAccountsRounded"
+import type { AuthProfile } from "@/types/profile";
 
 const MobileMenuNav = styled(Box)(({theme}) => ({
     display: "flex",
@@ -23,37 +22,36 @@ const MobileMenuNav = styled(Box)(({theme}) => ({
     paddingRight: theme.spacing(2)
 }))
 
-const ProfileWidget = () => {
-    const authProfile = useAppSelector(selectAuthProfile)
+const MenuCard = styled(Paper)({
+    borderRadius: 16,
+    overflow: "hidden",
+    "& .MuiListItemButton-root": {
+        minHeight: 48,
+        paddingInline: 12,
+    },
+});
 
-    if (!authProfile) return
-
+function ProfileWidget({ profile, onDismiss }: { profile: AuthProfile, onDismiss: () => void }) {
     return (
-        <Box
-            sx={{
-                pb: 1
-            }}
-        >
+        <MenuCard variant="outlined">
             <ListItemButton
-                LinkComponent={Link}
-                href={toHref(routes.profiles.item, {slug: authProfile.slug})}
+                component={Link}
+                href={toHref(routes.profiles.item, { slug: profile.slug })}
+                onNavigate={onDismiss}
+                sx={{ gap: 2, py: 2 }}
             >
-                <Box
-                    sx={{
-                        display: "flex",
-                        flexDirection: "row",
-                        alignItems: "center",
-                        gap: 3
-                    }}
-                >
-                    <Avatar src={authProfile.avatar}/>
-                    <Box>
-                        <Typography variant="caption" color="textSecondary">Ваш профиль</Typography>
-                        <Typography variant="h3">{authProfile.name}</Typography>
-                    </Box>
+                <Avatar src={profile.avatar} sx={{ width: 48, height: 48 }} />
+                <Box sx={{ flex: 1, minWidth: 0 }}>
+                    <Typography variant="h3" component="span" sx={{ display: "block" }} noWrap>
+                        {profile.name}
+                    </Typography>
+                    <Typography variant="caption" color="text.secondary" sx={{ display: "block" }} noWrap>
+                        @{profile.slug}
+                    </Typography>
                 </Box>
+                <ChevronRightRoundedIcon color="action" fontSize="small" />
             </ListItemButton>
-        </Box>
+        </MenuCard>
     )
 }
 
@@ -68,7 +66,7 @@ function AnonymusMobileMenu() {
         <>
             <MobileMenuNav>
                 <IconButton>
-                    <SettignsRoundedIcon />
+                    <SettingsRoundedIcon />
                 </IconButton>
             </MobileMenuNav>
             <ListItem>
@@ -90,59 +88,60 @@ function AnonymusMobileMenu() {
     )
 }
 
-const MyDivider = styled(Divider)(({theme}) => ({
-    marginLeft: theme.spacing(3),
-    marginRight: theme.spacing(3)
-}))
+function AuthorizedMobileMenu({ profile, onDismiss }: { profile: AuthProfile, onDismiss: () => void }) {
+    const unreadCount = profile.unread_notifications_count;
 
-function AuthorizedMobileMenu() {
     return (
-        <>
-            <MobileMenuNav>
-                <IconButton>
-                    <SettignsRoundedIcon />
+        <Stack sx={{ minHeight: "100%", bgcolor: "background.default", px: 2, pt: 1, pb: "max(10px, env(safe-area-inset-bottom))" }}>
+            <Stack direction="row" sx={{ justifyContent: "flex-end", mb: 1 }}>
+                <IconButton aria-label="Закрыть меню" onClick={onDismiss} sx={{ minWidth: 44, minHeight: 44 }}>
+                    <CloseRoundedIcon />
                 </IconButton>
-            </MobileMenuNav>
-            <Box
-            >
-                <ProfileWidget />
-                <MyDivider />
-                <MenuList>
-                    <MenuItem component={Link} href={routes.notifications.index}>
+            </Stack>
+            <Stack spacing={2}>
+                <ProfileWidget profile={profile} onDismiss={onDismiss} />
+                <MenuCard variant="outlined">
+                    <ListItemButton component={Link} href={routes.notifications.index} onNavigate={onDismiss}>
                         <ListItemIcon>
                             <NotificationsRoundedIcon />
                         </ListItemIcon>
                         <ListItemText>Уведомления</ListItemText>
-                    </MenuItem>
-                </MenuList>
-                <MyDivider />
-                <MenuList>
-                    <ThemeSwitch />
-                    <MenuItem>
+                        {unreadCount > 0 && (
+                            <Chip
+                                label={unreadCount > 99 ? "99+" : unreadCount}
+                                aria-label={`Непрочитанных уведомлений: ${unreadCount}`}
+                                size="small"
+                                color="primary"
+                                sx={{ mx: 1 }}
+                            />
+                        )}
+                        <ChevronRightRoundedIcon color="action" fontSize="small" />
+                    </ListItemButton>
+                </MenuCard>
+                <MenuCard variant="outlined">
+                    <ListItemButton component={Link} href={routes.settings.index} onNavigate={onDismiss}>
                         <ListItemIcon>
-                            <SettignsRoundedIcon />
+                            <SettingsRoundedIcon />
                         </ListItemIcon>
-                        <ListItemText>
-                            Настройки
-                        </ListItemText>
-                    </MenuItem>
-                </MenuList>
-                <MyDivider />
-                <MenuList>
-                    <Logout />
-                </MenuList>
-            </Box>
-        </>
+                        <ListItemText>Настройки аккаунта</ListItemText>
+                        <ChevronRightRoundedIcon color="action" fontSize="small" />
+                    </ListItemButton>
+                    <ThemeSwitch asButton />
+                </MenuCard>
+                <Logout asButton />
+            </Stack>
+        </Stack>
     )
-} 
+}
 
-export default function MobileMenu({...props}: DrawerProps) {
+export default function MobileMenu({ onDismiss, ...props }: Omit<DrawerProps, "onClose"> & { onDismiss: () => void }) {
     const authProfile = useAppSelector(selectAuthProfile)
 
     return (
         <Drawer
             {...props}
             anchor="right"
+            onClose={onDismiss}
             sx={{
                 "& > .MuiPaper-root": {
                     width: "80%",
@@ -150,7 +149,7 @@ export default function MobileMenu({...props}: DrawerProps) {
             }}
         >
             {authProfile ?
-                <AuthorizedMobileMenu />
+                <AuthorizedMobileMenu profile={authProfile} onDismiss={onDismiss} />
                 :
                 <AnonymusMobileMenu />
             }

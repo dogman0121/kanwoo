@@ -16,7 +16,7 @@ const DrawerHeader = styled('div')(({ theme }) => ({
     justifyContent: 'flex-end',
 }));
 
-export default function EditDrawer({ children, onClose, open, drawerWidth = 280, hideCloseButton = false, ...props }: EditDrawerProps) {
+export default function EditDrawer({ children, onClose, open, variant = "permanent", drawerWidth = 280, hideCloseButton = false, ...props }: EditDrawerProps) {
     const handleDrawerClose = () => {
         onClose?.({}, "escapeKeyDown")
     }
@@ -26,13 +26,14 @@ export default function EditDrawer({ children, onClose, open, drawerWidth = 280,
             elevation={0}
             open={open}
             onClose={onClose}
-            variant={"permanent"}
+            variant={variant}
             anchor="left"
             sx={{
-                width: drawerWidth,
+                width: variant === "temporary" ? undefined : drawerWidth,
                 flexShrink: 0,
                 '& .MuiDrawer-paper': { 
                     width: drawerWidth, 
+                    maxWidth: "100vw",
                     boxSizing: 'border-box',
                     bgcolor: "background.default",
                 },
@@ -41,7 +42,7 @@ export default function EditDrawer({ children, onClose, open, drawerWidth = 280,
         >
             <DrawerHeader>
                 {!hideCloseButton && (
-                    <IconButton onClick={handleDrawerClose}>
+                    <IconButton aria-label="Закрыть панель" onClick={handleDrawerClose}>
                         <ChevronLeftIcon />
                     </IconButton>
                 )}

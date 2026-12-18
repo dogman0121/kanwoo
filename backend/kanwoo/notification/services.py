@@ -36,10 +36,22 @@ class NotificationService:
         if notification_type is None:
             raise TypeError("Unsupported notification dataclass")
 
+        return self.create_event(recipient_id, notification_type, asdict(data))
+
+    def create_event(self, recipient_id: int, notification_type: NotificationTypeEnum, detail: dict):
+        flag = {
+            NotificationTypeEnum.PROFILE_SUBSCRIBED: "profile_new_subscriptions",
+            NotificationTypeEnum.COMMENT_LIKED: "comment_likes",
+            NotificationTypeEnum.COMMENT_REPLIED: "comment_replies",
+            NotificationTypeEnum.TRANSLATION_CHAPTER_ADDED: "translation_new_chapters",
+        }.get(notification_type)
+        if flag and not getattr(self.notification_repo.get_settings(recipient_id), flag, True):
+            return None
+
         notification = Notification(
             recipient_id=recipient_id,
             type_id=notification_type.value,
-            detail=asdict(data),
+            detail=detail,
             read_at=None,
         )
         with self.db_transaction:

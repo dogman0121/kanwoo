@@ -1,7 +1,7 @@
 import EditInput from "@/components/edit/Input";
-import { Box, InputAdornment, TextFieldProps, Typography } from "@mui/material";
+import { InputAdornment, TextFieldProps, Typography } from "@mui/material";
 
-export default function ProfileAbout({value, ...props}: TextFieldProps) {
+export default function ProfileAboutInput({value, maxLength, ...props}: TextFieldProps & { maxLength?: number }) {
     return (
         <EditInput
             label={"Описание"}
@@ -18,8 +18,9 @@ export default function ProfileAbout({value, ...props}: TextFieldProps) {
                     }
                 },
                 slotProps: {
+                    htmlInput: { "aria-label": "Описание", maxLength },
                     input: {
-                        endAdornment: 
+                        endAdornment:
                             <InputAdornment position="end"
                                 sx={{
                                     alignSelf: "end"
@@ -28,7 +29,7 @@ export default function ProfileAbout({value, ...props}: TextFieldProps) {
                                 <Typography
                                     variant="caption"
                                 >
-                                    {(value as string).length}/1000
+                                    {(value as string).length}/{maxLength ?? 1000}
                                 </Typography>
                             </InputAdornment>
                     }

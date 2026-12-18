@@ -20,7 +20,6 @@ import { MangaCreateFormSchema } from "@/features/studio/forms/CreateMangaForm";
 import { studioClientAPI } from "@/features/studio/api/client.api";
 import { openSnackbar } from "@/features/global/states/app/slice";
 import { useSearchParams } from "next/navigation";
-import ProfileSlug from "../components/ui/profile/ProfileSlug";
 import { useIdempotency } from "@/lib/use-idempotency.hook";
 import EditBody from "@/components/edit/EditBody";
 

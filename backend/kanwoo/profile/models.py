@@ -8,6 +8,10 @@ from kanwoo.models import BaseModel, StoredMediaMixin
 
 
 
+class ProfileCover(StoredMediaMixin, BaseModel):
+    __tablename__ = "profile_cover"
+
+
 class ProfileAvatar(StoredMediaMixin, BaseModel):
     __tablename__ = 'profile_avatar'
 
@@ -26,6 +30,7 @@ class ProfileLink(BaseModel):
     profile_id: Mapped[int] = mapped_column(ForeignKey("profile.id"), nullable=True)
     name: Mapped[str] = mapped_column(String)
     link: Mapped[str] = mapped_column(String)
+    position: Mapped[int] = mapped_column()
 
 class ProfileMemberType(BaseModel):
     __tablename__ = "profile_member_type"
@@ -55,8 +60,10 @@ class Profile(BaseModel):
     created_at: Mapped[datetime] = mapped_column(nullable=True, default=lambda: datetime.now(timezone.utc))
     role: Mapped[int] = mapped_column(nullable=True, default=1)
 
-    links: Mapped[List[ProfileLink]] = relationship(uselist=True)
+    links: Mapped[List[ProfileLink]] = relationship(order_by=(ProfileLink.position, ProfileLink.id))
     collections: Mapped[List["Collection"]] = relationship(uselist=True, back_populates="creator")
+    cover_uuid: Mapped[str | None] = mapped_column(ForeignKey("profile_cover.uuid", ondelete="SET NULL"))
+    cover: Mapped[ProfileCover | None] = relationship()
     avatar: Mapped[ProfileAvatar | None] = relationship()
     unread_notifications: Mapped[List["Notification"]] = relationship(
         primaryjoin="and_(Profile.id==Notification.recipient_id, Notification.read_at.is_(None))",

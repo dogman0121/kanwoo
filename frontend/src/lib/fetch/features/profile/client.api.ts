@@ -25,12 +25,9 @@ export const profileClientApi = {
     },
     
     selectProfile(profileId: number) {
-        return clientFetch.put('/profiles/me', {
-            headers: {
-                "Content-Type": "application/json"
-            },
+        return clientFetch.put<{success: boolean}>("/profiles/selected", {
             body: JSON.stringify({profile_id: profileId})
-        })
+        }, {use_json: true})
     },
 
     getCollections() {

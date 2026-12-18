@@ -4,7 +4,9 @@ import { selectIsSubscribed, selectProfile, selectSection } from "@/lib/state/fe
 import { useAppDispatch, useAppSelector } from "@/lib/state/hooks"
 import { Avatar, Box, Button, Container, Grid, Paper, styled, ToggleButton, ToggleButtonGroup, Typography, useTheme } from "@mui/material"
 import { setSection } from "@/lib/state/features/profile-page/page/slice"
-import Wrapper from "./_components/Wrapper"
+import ProfileCover from "@/features/profile/components/ProfileCover"
+import { routes } from "@/constants/routes/main.routes"
+import Link from "next/link"
 import WrappedText from "@/components/WrapperTypography"
 import ShowMore from "./ShowMore"
 import Posts from "./_components/Posts"
@@ -39,7 +41,7 @@ export default function DesktopPage() {
                 containerType: "inline-size" 
             }}
         >
-            <Wrapper
+            <ProfileCover src={profile.cover}
                 sx={{
                     mt: 1,
 
@@ -89,7 +91,7 @@ export default function DesktopPage() {
                             
                         </Box>
                         {authProfile && authProfile.id == profile.id ?
-                            <Button variant="contained" color="secondary" fullWidth>
+                            <Button component={Link} href={routes.profileSettings.index} variant="contained" color="secondary" fullWidth>
                                 Редактировать
                             </Button>
                             :

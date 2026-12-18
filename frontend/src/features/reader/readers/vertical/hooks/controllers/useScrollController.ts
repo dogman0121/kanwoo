@@ -231,7 +231,7 @@ export default function useScrollController({
             const distance = Math.min(Math.floor(pendingDistance), remaining)
             
             if (distance >= 1) {
-                window.scrollBy({ top: distance, behavior: "smooth" })
+                window.scrollBy({ top: distance, behavior: "instant" })
                 lastAutomaticY.current = window.scrollY
                 pendingDistance -= distance
             }

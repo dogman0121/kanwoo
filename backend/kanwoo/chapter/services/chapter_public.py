@@ -15,7 +15,15 @@ class ChapterPublicService:
 
     @log_runtime
     def get_chapter_by_id(self, chapter_id) -> Chapter:
-        chapter = self.chapter_repo.get_chapter_by_id(chapter_id, public=True)
+        chapter = self.chapter_repo.get_chapter_by_id(
+            chapter_id, 
+            public=True, 
+            include_prev_chapter_id=True,
+            include_next_chapter_id=True,
+            include_translation=True,
+            include_manga=True,
+            include_creator=True
+        )
         if chapter is None:
             raise ChapterNotFoundException()
 

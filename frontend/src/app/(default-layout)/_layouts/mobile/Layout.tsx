@@ -119,7 +119,7 @@ export default function MobileLayout({children}: {children: React.ReactNode}) {
             </BottomNavigation>
             <MobileMenu
                 open={menuDrawerOpen}
-                onClose={() => setMenuDrawerOpen(false)}
+                onDismiss={() => setMenuDrawerOpen(false)}
             />
         </>
     )

@@ -3,10 +3,12 @@ import { cloneElement, ReactElement, useState } from "react"
 
 export default function Confirmation({
     children,
-    onConfirm
+    onConfirm,
+    message = "Вы уверены сделать это?"
 }: {
     children: ReactElement<{onClick: (event: PointerEvent) => void}>,
-    onConfirm: () => void
+    onConfirm: () => void,
+    message?: string
 }) {
 
     const [dialogOpen, setDialogOpen] = useState(false)
@@ -26,7 +28,7 @@ export default function Confirmation({
                     Подтверждение
                 </DialogTitle>
                 <DialogContent>
-                    Вы уверены сделать это?
+                    {message}
                 </DialogContent>
                 <DialogActions>
                     <Button 

@@ -43,4 +43,7 @@ def test_unavailable_chapter_is_not_exposed(app, container, anonymous_client, pa
         response = anonymous_client.get(path)
 
     assert response.status_code == 404
-    repository.get_chapter_by_id.assert_called_once_with(999, public=True)
+    repository.get_chapter_by_id.assert_called_once()
+    call = repository.get_chapter_by_id.call_args
+    assert call.args == (999,)
+    assert call.kwargs["public"] is True

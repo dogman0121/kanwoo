@@ -1,7 +1,9 @@
 "use client"
 
 import WestRoundedIcon from '@mui/icons-material/WestRounded';
-import Wrapper from "./_components/Wrapper";
+import ProfileCover from "@/features/profile/components/ProfileCover"
+import { routes } from "@/constants/routes/main.routes"
+import Link from "next/link"
 import MobileContainer from "@/components/MobileContainer";
 import { Avatar, Box, Button, Chip, Container, Icon, IconButton, Typography } from "@mui/material";
 import { useAppDispatch, useAppSelector } from "@/lib/state/hooks";
@@ -59,7 +61,7 @@ export default function MobilePage() {
                     }}
                 >
                     <Box>
-                        <Wrapper />
+                        <ProfileCover src={profile.cover} />
                         <Box
                             sx={{
                                 display: "flex",
@@ -123,7 +125,7 @@ export default function MobilePage() {
                         </Box>
                     )}
                     {authProfile && authProfile.id == profile.id ?
-                        <Button variant="contained" color="secondary" fullWidth>
+                        <Button component={Link} href={routes.profileSettings.index} variant="contained" color="secondary" fullWidth>
                             Редактировать
                         </Button>
                         :

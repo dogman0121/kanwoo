@@ -1,11 +1,12 @@
 from sqlalchemy import select, exists, func, or_
 from sqlalchemy.exc import IntegrityError
-from sqlalchemy.orm import selectinload
+from sqlalchemy.orm import selectinload, joinedload, undefer
 
 from kanwoo.logs import log_runtime
 from kanwoo.entities import Privacy
 from kanwoo.models import cursor_paginate
 from kanwoo.repositories import BaseRepository
+from kanwoo.translation.models import Translation
 
 from .exceptions import ChapterWithNumberAlreadyExists
 from .entity import ChapterPagesOptimizationStatus
@@ -52,26 +53,57 @@ class ChapterRepository(BaseRepository):
         return self.db_session.execute(select(Chapter).filter_by(chapter_id)).scalar()
 
     @log_runtime
-    def get_chapter_by_id(self, chapter_id: int, public=True, *, for_update=False):
-        stmt = (select(Chapter)
-            .where(
-                Chapter.id == chapter_id,
-            )
+    def get_chapter_by_id(
+        self, 
+        chapter_id: int, 
+        public=True, 
+        include_creator=False, 
+        include_next_chapter_id = False,
+        include_prev_chapter_id = False,
+        include_translation = False,
+        include_manga = False,
+        for_update=False
+    ):
+        stmt = select(Chapter).where(
+            Chapter.id == chapter_id,
         )
 
         if public:
-            stmt = stmt.where(
-                or_(
-                    Chapter.privacy_id == Privacy.PUBLIC.value,
-                    Chapter.privacy_id == Privacy.BY_LINK.value
-                ),
-            )
+            stmt = stmt.where(or_(
+                Chapter.privacy_id == Privacy.PUBLIC.value,
+                Chapter.privacy_id == Privacy.BY_LINK.value
+            ))
 
         if for_update:
             stmt = (
                 stmt.with_for_update()
                 .options(selectinload(Chapter.chapter_pages).selectinload(ChapterPage.optimized_pages))
                 .execution_options(populate_existing=True)
+            )
+
+        if include_creator:
+            stmt = stmt.options(
+                joinedload(Chapter.creator)
+            )
+
+        if include_next_chapter_id:
+            stmt = stmt.options(
+                undefer(Chapter.next_chapter_id)
+            )
+
+        if include_prev_chapter_id:
+            stmt = stmt.options(
+                undefer(Chapter.prev_chapter_id)
+            )
+
+        if include_translation:
+            stmt = stmt.options(
+                joinedload(Chapter.translation)
+            )
+
+        if include_manga:
+            stmt = stmt.options(
+                joinedload(Chapter.translation).joinedload(Translation.manga)
             )
 
         return self.db_session.execute(stmt).scalar_one_or_none()

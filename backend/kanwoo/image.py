@@ -110,9 +110,7 @@ class ImageService:
                         region.save(output, format=self.output_format)
                         yield Img(filename, content_type, output.getvalue(), region.width, region.height)
 
-    def resize(self, size: Tuple[int, int], fit=False) -> Image:
-        original_format = self._image.format or 'JPEG'
-        
+    def resize(self, size: Tuple[int, int], fit=False) -> Img:
         img_copy = self._image.copy()
 
         if fit:
@@ -120,20 +118,15 @@ class ImageService:
         else:
             img_copy.thumbnail(size, Image.Resampling.LANCZOS)
 
-        output = io.BytesIO()
-        
-        if original_format.upper() in ['JPEG', 'JPG'] and img_copy.mode == 'RGBA':
-            img_copy = img_copy.convert('RGB')
-
-        img_copy.save(output, format=original_format)
-
-        return Img(
-            filename=self.file.filename,
-            content_type=self.file.content_type,
-            bytes=output.getvalue(),
-            width=self._image.width,
-            height=self._image.height
-        )
+        with io.BytesIO() as output:
+            img_copy.save(output, format=self.output_format)
+            return Img(
+                filename=self.file.filename,
+                content_type=Image.MIME.get(self.output_format, self.file.content_type),
+                bytes=output.getvalue(),
+                width=img_copy.width,
+                height=img_copy.height,
+            )
     
 class ImageServiceFactory:
 

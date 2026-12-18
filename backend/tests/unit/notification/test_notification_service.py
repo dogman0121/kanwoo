@@ -19,6 +19,21 @@ def service():
     return NotificationService(Mock(), NotificationPolicy(), DBTransaction(Mock()))
 
 
+@pytest.mark.parametrize("kind,flag", [
+    (NotificationTypeEnum.PROFILE_SUBSCRIBED, "profile_new_subscriptions"),
+    (NotificationTypeEnum.COMMENT_LIKED, "comment_likes"),
+    (NotificationTypeEnum.COMMENT_REPLIED, "comment_replies"),
+    (NotificationTypeEnum.TRANSLATION_CHAPTER_ADDED, "translation_new_chapters"),
+])
+def test_disabled_event_is_skipped(service, kind, flag):
+    settings = service.notification_repo.get_settings.return_value
+    setattr(settings, flag, False)
+    assert service.create_event(4, kind, {}) is None
+    service.notification_repo.create.assert_not_called()
+    setattr(settings, flag, True)
+    assert service.create_event(4, kind, {}).recipient_id == 4
+
+
 def test_create_copies_detail_and_does_not_deduplicate(service):
     data = MangaModeratedNotification(status=2, message="Approved")
     first = service.create(7, data)

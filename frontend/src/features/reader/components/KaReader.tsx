@@ -114,9 +114,8 @@ export default function KaReader({
 
     return (
         <pageLoaderContext.Provider value={{ pageLoader: reader?.getPageLoader() }}>
-            <ReaderHeader offsetEnabled={offsetEnabled} />
+            <ReaderHeader offsetEnabled={offsetEnabled} readingMode={readingMode} />
             <ReaderSnackbar />
-            {initializationFailed && <Alert severity="error">?? ??????? ????????? ?????</Alert>}
             {readingMode && (
                 <ReaderVariant
                     key={reader?.currChapterID}

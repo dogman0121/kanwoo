@@ -1,19 +1,30 @@
 "use client"
 
 import { clientFetch } from "@/lib/fetch/client-fetch.util";
-import { useAppDispatch } from "@/lib/state/hooks";
-import { ListItem, ListItemButton, ListItemIcon, ListItemText, MenuItem } from "@mui/material"
+import { Button, ListItemIcon, ListItemText, MenuItem } from "@mui/material"
 import LogoutRoundedIcon from '@mui/icons-material/LogoutRounded';
-import { setAuthProfile } from "@/features/auth/states/auth-profile/auth-profile.slice";
 
-export default function Logout() {
-    const dispatch = useAppDispatch()
-
+export default function Logout({ asButton = false }: { asButton?: boolean }) {
     const handleLogout = async() => {
         await clientFetch.post("/auth/logout");
 
         window.location.reload()
     }
+
+    if (asButton) {
+        return (
+            <Button
+                color="error"
+                fullWidth
+                startIcon={<LogoutRoundedIcon />}
+                onClick={handleLogout}
+                sx={{ minHeight: 48 }}
+            >
+                Выйти
+            </Button>
+        )
+    }
+
     return (
         <MenuItem
             onClick={handleLogout}

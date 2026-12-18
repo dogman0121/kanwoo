@@ -1,4 +1,4 @@
-import { Box, Button, CSSProperties, Paper, Typography } from "@mui/material"
+import { Alert, Box, Button, CSSProperties, Paper, Typography } from "@mui/material"
 import EditLabel from "./Label"
 import EditCaption from "./Caption"
 import { ChangeEvent, useEffect, useState } from "react"
@@ -18,7 +18,7 @@ export default function EditImageInput({
     aspectRatio,
     cropperProps,
     imageStyles,
-    maxFileSize
+    maxFileSize,
 }: {
     label: string,
     caption: string,
@@ -38,43 +38,33 @@ export default function EditImageInput({
     const [innerValue, setInnerValue] = useState<string | null>(null)
 
     const [cropperURL, setCropperURL] = useState("")
-    const [cropperOpen, setCropperOpen] = useState(false)
 
+    const [error, setError] = useState("")
     const handleInputFile = (event: ChangeEvent<HTMLInputElement>) => {
-        const files = event.target.files;
-
-        if (!files?.length)
-            return;
-
-        const file = files[0]
+        const file = event.target.files?.[0]
+        event.target.value = ""
+        if (!file) return
+        setError("")
         if (file.size > (maxFileSize ?? defaultMaxSize)) {
-            throw new Error("The file size is too large")
+            setError("Размер файла превышает допустимый.")
+            return
         }
-
-        const avatarBytes = URL.createObjectURL(file);
-
-        event.target.value = "";
-
-        URL.revokeObjectURL(cropperURL)
-
-        if (!cropperDisabled) {
-            setCropperURL(avatarBytes)
-            setCropperOpen(true)
-        } else {
+        if (cropperDisabled) {
             onChange?.(file)
+            return
         }
+        setCropperURL(URL.createObjectURL(file))
     }
+
+    useEffect(() => () => { if (cropperURL) URL.revokeObjectURL(cropperURL) }, [cropperURL])
 
     useEffect(() => {
         if (value instanceof File) {
-            setInnerValue(URL.createObjectURL(value))
-
-            return () => {innerValue != null && URL.revokeObjectURL(innerValue)}
-        } else if (typeof value == "string") {
-            setInnerValue(value)
-        } else {
-            setInnerValue(null)
+            const url = URL.createObjectURL(value)
+            setInnerValue(url)
+            return () => URL.revokeObjectURL(url)
         }
+        setInnerValue(value || null)
     }, [value])
 
     return (
@@ -89,7 +79,7 @@ export default function EditImageInput({
                 sx={{
                     mt: "10px",
                     display: "flex",
-                    columnGap: "20px"
+                    columnGap: "20px",
                 }}
             >
                 {innerValue == null ?
@@ -103,9 +93,9 @@ export default function EditImageInput({
                             alignItems: "center",
                             justifyContent: "center",
                             boxShadow: "none",
-                            ...imageStyles                     
+                            ...imageStyles
                         }}
-                    >   
+                    >
                         <UploadFileIcon/>
                         <Typography
                             sx={{
@@ -116,8 +106,9 @@ export default function EditImageInput({
                         </Typography>
                     </Paper>
                     :
-                    <img  
+                    <img
                         src={innerValue}
+                        alt={label}
                         style={{
                             borderRadius: "6px",
                             ...imageStyles
@@ -143,14 +134,14 @@ export default function EditImageInput({
                     )}
                     <Box>
                         <label>
-                            <Button 
+                            <Button
                                 variant="contained"
                                 component="span"
                             >
                                 Изменить
                             </Button>
-                            <input 
-                                id="background"
+                            <input
+                                aria-label={label}
                                 type="file"
                                 accept=".jpeg, .jpg, .png, .gif, .webp"
                                 onChange={handleInputFile}
@@ -162,22 +153,25 @@ export default function EditImageInput({
                             width={width}
                             height={height}
                             aspectRatio={aspectRatio}
-                            open={cropperOpen}
-                            onClose={() => setCropperOpen(false)}
+                            open={!!cropperURL}
+                            onClose={() => setCropperURL("")}
                             onCropp={onChange}
                             cropperProps={cropperProps}
                         />
-                        <Button 
-                            variant="contained" 
-                            color="inherit" 
+                        <Button
+                            variant="contained"
+                            color="inherit"
                             sx={{ml: "5px"}}
-                            onClick={() => onChange?.(null)}
+                            disabled={!value}
+                            aria-label={`Удалить — ${label}`}
+                            onClick={() => { setError(""); onChange?.(null) }}
                         >
                             Удалить
                         </Button>
                     </Box>
                 </Box>
             </Box>
+            {error && <Alert severity="error" sx={{ mt: 1 }}>{error}</Alert>}
         </Box>
     )
 }

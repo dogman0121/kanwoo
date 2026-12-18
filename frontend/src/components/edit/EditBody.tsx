@@ -5,6 +5,7 @@ export default function EditBody({children}: {children: React.ReactNode}) {
         <Box
             sx={{
                 flexGrow: 1,
+                minWidth: 0,
             }}
         >
             {children}

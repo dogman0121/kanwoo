@@ -11,6 +11,7 @@ import { MAX_CHAPTER_WIDTH } from "@/constants/reader"
 import { COMMENTS_DRAWER_WIDTH } from "@/constants/chapter-page"
 import WrappedText from "@/components/WrapperTypography"
 import ReadingSettings from "./reading-settings/ReadingSettings"
+import type { ReadingModeEnum } from "@/features/translations/entities/reading-mode.enum"
 import { selectEndOfChapterReached, selectNavOpen, selectReadingSettingsOpen, setReadingSettingsOpen } from "../states/ui/slice"
 import { selectCurrentChapter } from "../states/reader/selectors"
 import { routes, toHref } from "@/constants/routes/main.routes"
@@ -43,8 +44,10 @@ const Toolbar = styled(MuiToolbar, {
 }));
 
 export function ReaderHeader({
+    readingMode,
     offsetEnabled
 }: {
+    readingMode: ReadingModeEnum | null
     offsetEnabled?: boolean
 }) {
     const dispatch = useAppDispatch()
@@ -143,6 +146,7 @@ export function ReaderHeader({
                 </Toolbar>
             </AppBar>
             <ReadingSettings
+                readingMode={readingMode}
                 open={settingsOpen}
                 onClose={() => dispatch(setReadingSettingsOpen(false))}
             />

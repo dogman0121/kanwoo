@@ -9,13 +9,13 @@ import { selectAuthProfile } from "@/features/auth/states/auth-profile";
 import { setAuthProfile } from "@/features/auth/states/auth-profile/auth-profile.slice";
 import { routes, toHref } from "@/constants/routes/main.routes";
 import { useEffect } from "react";
-import ProfileAvatar from "../components/ui/profile/Avatar";
-import ProfileName from "../components/ui/profile/Name";
+import ProfileAvatar from "@/features/profile/forms/inputs/ProfileAvatarInput";
+import ProfileName from "@/features/profile/forms/inputs/ProfileNameInput";
 import { throttle } from "lodash";
 import useSlugValidator from "@/features/profile/hooks/use-slug-validator.hook";
-import ProfileSlug from "../components/ui/profile/ProfileSlug";
-import ProfileAbout from "../components/ui/profile/About";
-import ProfileLinks from "../components/ui/profile/Links";
+import ProfileSlug from "@/features/profile/forms/inputs/ProfileSlugInput";
+import ProfileAbout from "@/features/profile/forms/inputs/ProfileAboutInput";
+import ProfileLinks from "@/features/profile/forms/inputs/ProfileLinksInput";
 
 
 const convertIntoForm = (profile: Profile) => {

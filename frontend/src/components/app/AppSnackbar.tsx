@@ -1,7 +1,14 @@
-import { Snackbar, Box, Paper } from "@mui/material"
+"use client"
+
+import { selectDeviceType } from "@/features/global/states/app/slice"
+import { useAppSelector } from "@/lib/state/hooks"
+import { Snackbar, snackbarClasses, Box, Paper, Slide, useTheme, type SlideProps } from "@mui/material"
 import ErrorIcon from '@mui/icons-material/Error';
 import CheckCircleIcon from '@mui/icons-material/CheckCircle';
 
+function SlideUp(props: SlideProps) {
+    return <Slide {...props} direction="up" />
+}
 
 export default function AppSnackbar({ 
         open, 
@@ -15,12 +22,24 @@ export default function AppSnackbar({
         message: string,
         variant: "success" | "error"
     }){
+    const isMobile = useAppSelector(selectDeviceType) === "mobile"
+    const theme = useTheme()
+
     return (
         <Snackbar 
             open={open} 
             autoHideDuration={3000} 
             onClose={onClose} 
             anchorOrigin={{vertical: "bottom", horizontal: "center"}}
+            slots={isMobile ? { transition: SlideUp } : undefined}
+            sx={isMobile ? {
+                [`&.${snackbarClasses.anchorOriginBottomCenter}`]: {
+                    bottom: "var(--app-snackbar-bottom, 8px)",
+                },
+                "body:has([data-mobile-bottom-navigation]) &": {
+                    zIndex: theme.zIndex.appBar - 1,
+                },
+            } : undefined}
         >
             <Paper
                 sx={{

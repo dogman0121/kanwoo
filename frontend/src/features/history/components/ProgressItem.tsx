@@ -20,7 +20,14 @@ export default function ProgressItem({ progress, progressContext }: {
     return (
         <DateListItem
             href={toHref(routes.chapters.item, { id: String(progressContext.chapter.id) })}
-            startAdornment={<Poster src={progressContext.manga.poster?.medium} width="64px" />}
+            startAdornment={
+                <Poster 
+                    src={
+                        progressContext.manga.poster?.medium
+                    } 
+                    width={64} 
+                />
+            }
             endAdornment={
                 <Checkbox
                     checked={selected}

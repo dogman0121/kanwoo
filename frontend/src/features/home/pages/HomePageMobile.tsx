@@ -45,7 +45,7 @@ function Header() {
                         }}
                     >
                         <SiteLogo />
-                        <Box sx={{ display: "flex", alignItems: "center" }}>
+                        <Box sx={{ display: "flex", alignItems: "center", columnGap: 2 }}>
                             {profile && (
                                 <NotificationsButton
                                     count={count}

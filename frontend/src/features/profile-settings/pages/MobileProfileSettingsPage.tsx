@@ -25,8 +25,9 @@ export default function MobileProfileSettingsPage({ profile }: { profile: AuthPr
                 <UpdateProfileForm methods={methods} onUpdate={update} />
                 <Box sx={{ mt: 3 }}>
                     <Button variant="contained" type="submit" form="profile-settings" fullWidth
+                        loading={isSubmitting}
                         disabled={!isDirty || !isValid || isValidating || isSubmitting}>
-                        {isSubmitting ? "Сохраняем…" : "Сохранить"}
+                        Сохранить
                     </Button>
                 </Box>
             </EditPageContainer>

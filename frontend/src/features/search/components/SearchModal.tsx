@@ -3,9 +3,9 @@
 import { selectDeviceType } from "@/features/global/states/app/slice"
 import { useAppSelector } from "@/lib/state/hooks"
 import SearchProvider from "./SearchProvider"
-import { Box, Divider, List, Modal, Paper, Typography } from "@mui/material"
+import { Box, Divider, Modal, Paper, Typography } from "@mui/material"
 import ArrowBackRoundedIcon from '@mui/icons-material/ArrowBackRounded';
-import { useContext, useRef, useState } from "react"
+import { useContext, useRef, useState, type KeyboardEvent } from "react"
 import SearchInputMobile from "./SearchInputMobile"
 import ScrollableBox from "@/components/ScrollableBox"
 import SearchListModal from "./ui/SearchListModal"
@@ -17,6 +17,24 @@ import LoadingBox from "@/components/loading/LoadingBox"
 export interface SearchModalProps {
     open: boolean,
     onClose?: () => void
+}
+
+function handleResultNavigation(event: KeyboardEvent<HTMLElement>) {
+    if (event.key !== "ArrowDown" && event.key !== "ArrowUp") return
+    if (event.altKey || event.ctrlKey || event.metaKey || event.shiftKey || event.nativeEvent.isComposing) return
+
+    const results = Array.from(event.currentTarget.querySelectorAll<HTMLAnchorElement>("[data-search-result]"))
+    const currentIndex = results.findIndex(result => result === event.target)
+    if (!results.length || (currentIndex === -1 && !(event.target instanceof HTMLInputElement))) return
+
+    event.preventDefault()
+    const lastIndex = results.length - 1
+    const nextIndex = event.key === "ArrowDown"
+        ? Math.min(lastIndex, currentIndex + 1)
+        : currentIndex === -1 ? lastIndex : Math.max(0, currentIndex - 1)
+    const result = results[nextIndex]
+    result.focus({ preventScroll: true })
+    result.scrollIntoView?.({ block: "nearest", inline: "nearest" })
 }
 
 function DesktopModal({
@@ -33,6 +51,7 @@ function DesktopModal({
                 open={open}
             >
                 <Paper
+                    onKeyDown={handleResultNavigation}
                     sx={{
                         position: "absolute",
                         top: "10px",
@@ -141,6 +160,7 @@ function MobileModal({
             disableRestoreFocus
         >
             <Box
+                onKeyDown={handleResultNavigation}
                 sx={{
                     width: "100vw",
                     height: "100%",
@@ -202,7 +222,7 @@ function MobileModal({
                     >
                         <LoadingBox loading={isLoading}>
                             <SearchListModal
-                                onChoose={() => onClose?.()}
+                                onChoose={handleClose}
                             />
                         </LoadingBox>
                     </ScrollableBox>

@@ -1,4 +1,4 @@
-import { Button, Dialog, DialogActions, DialogContent, DialogTitle } from "@mui/material";
+import { Button, Dialog, DialogActions, DialogContent, DialogTitle, type DialogProps } from "@mui/material";
 import { useRef } from "react";
 import { Cropper, ReactCropperElement, ReactCropperProps } from "react-cropper";
 import { v4 as uuid } from "uuid";
@@ -12,7 +12,10 @@ export default function ImageCropperDialog({
     width,
     height,
     aspectRatio,
-    cropperProps
+    cropperProps,
+    title = "Обработка изображения",
+    cancelLabel = "Отмена",
+    maxWidth = "md",
 }: {
     imageSrc: string,
     open: boolean,
@@ -21,7 +24,10 @@ export default function ImageCropperDialog({
     aspectRatio?: number,
     onCropp?: (file: File) => void,
     onClose: () => void,
-    cropperProps?: ReactCropperProps
+    cropperProps?: ReactCropperProps,
+    title?: string,
+    cancelLabel?: string,
+    maxWidth?: DialogProps["maxWidth"]
 }) {
     const cropperRef = useRef<ReactCropperElement>(null)
 
@@ -37,6 +43,7 @@ export default function ImageCropperDialog({
             imageSmoothingEnabled: true,
             imageSmoothingQuality: 'high'
         });
+        if (!canvas) return;
 
         canvas.toBlob((blob) => {
             if (!blob)
@@ -56,17 +63,19 @@ export default function ImageCropperDialog({
         <Dialog
             open={open}
             onClose={onClose}
-            sx={{
-                "& .MuiPaper-root": {
-                    maxWidth: "none",
-                    width: "auto",
-                }
+            fullWidth
+            maxWidth={maxWidth}
+            slotProps={{
+                paper: {
+                    sx: { m: "16px", width: "calc(100% - 32px)", maxHeight: "calc(100dvh - 32px)" },
+                },
             }}
         >
-            <DialogTitle>Обработка изображения</DialogTitle>
+            <DialogTitle>{title}</DialogTitle>
             <DialogContent
                 sx={{
-                    overflow: "hidden"
+                    px: { xs: 2, sm: "24px" },
+                    overflowX: "hidden",
                 }}
             >
                 <Cropper 
@@ -78,6 +87,14 @@ export default function ImageCropperDialog({
                     dragMode="move"
                     aspectRatio={aspectRatio}
                     {...cropperProps}
+                    minContainerWidth={0}
+                    minContainerHeight={0}
+                    style={{
+                        height: "400px",
+                        ...cropperProps?.style,
+                        width: "100%",
+                        maxHeight: "max(48px, calc(100dvh - 180px))",
+                    }}
                 />
             </DialogContent>
             <DialogActions>
@@ -85,7 +102,7 @@ export default function ImageCropperDialog({
                     variant="outlined"
                     onClick={() => onClose()}
                 >
-                    Отмена
+                    {cancelLabel}
                 </Button>
                 <Button
                     variant="contained"

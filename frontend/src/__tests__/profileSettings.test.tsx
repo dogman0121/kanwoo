@@ -220,6 +220,27 @@ test.each(["mobile", "desktop"])("saves the current profile on %s", async device
     })
 })
 
+test("keeps the mobile save label and blocks a second submission while saving", async () => {
+    let finishSave!: () => void
+    jest.mocked(clientFetch.put).mockImplementationOnce(() => new Promise(resolve => {
+        finishSave = () => resolve({ data: { ...profile, name: "New" } } as never)
+    }))
+    const store = mount(<ProfileSettingsRoute />)
+    fireEvent.change(screen.getByLabelText("Название профиля"), { target: { value: "New" } })
+    const save = screen.getByRole("button", { name: "Сохранить" }) as HTMLButtonElement
+    await waitFor(() => expect(save.disabled).toBe(false))
+
+    fireEvent.click(save)
+    await screen.findByRole("progressbar")
+    expect(screen.getByRole("button", { name: "Сохранить" })).toBe(save)
+    expect(save.disabled).toBe(true)
+    fireEvent.click(save)
+    expect(clientFetch.put).toHaveBeenCalledTimes(1)
+
+    finishSave()
+    await waitFor(() => expect(selectSnackbarOpen(store.getState())).toBe(true))
+})
+
 test("validates links and clears the draft on desktop cancel", async () => {
     mount(<ProfileSettingsRoute />, "desktop")
     fireEvent.click(screen.getByText("Добавить"))

@@ -13,6 +13,7 @@ import Link from "next/link";
 import { routes, toHref } from "@/constants/routes/main.routes";
 import NotificationsRoundedIcon from '@mui/icons-material/NotificationsRounded';
 import type { AuthProfile } from "@/types/profile";
+import EastRoundedIcon from '@mui/icons-material/EastRounded';
 
 const MobileMenuNav = styled(Box)(({theme}) => ({
     display: "flex",
@@ -49,7 +50,7 @@ function ProfileWidget({ profile, onDismiss }: { profile: AuthProfile, onDismiss
                         @{profile.slug}
                     </Typography>
                 </Box>
-                <ChevronRightRoundedIcon color="action" fontSize="small" />
+                <EastRoundedIcon color="action" fontSize="small" />
             </ListItemButton>
         </MenuCard>
     )
@@ -115,7 +116,6 @@ function AuthorizedMobileMenu({ profile, onDismiss }: { profile: AuthProfile, on
                                 sx={{ mx: 1 }}
                             />
                         )}
-                        <ChevronRightRoundedIcon color="action" fontSize="small" />
                     </ListItemButton>
                 </MenuCard>
                 <MenuCard variant="outlined">
@@ -124,7 +124,6 @@ function AuthorizedMobileMenu({ profile, onDismiss }: { profile: AuthProfile, on
                             <SettingsRoundedIcon />
                         </ListItemIcon>
                         <ListItemText>Настройки аккаунта</ListItemText>
-                        <ChevronRightRoundedIcon color="action" fontSize="small" />
                     </ListItemButton>
                     <ThemeSwitch asButton />
                 </MenuCard>

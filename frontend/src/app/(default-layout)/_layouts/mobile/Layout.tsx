@@ -1,6 +1,6 @@
 "use client"
 
-import { BottomNavigation, BottomNavigationAction, Box, CssBaseline, ThemeProvider, useTheme } from "@mui/material"
+import { BottomNavigation, BottomNavigationAction, Box, GlobalStyles, useTheme } from "@mui/material"
 import HomeIcon from '@mui/icons-material/Home';
 import HomeOutlinedIcon from "@mui/icons-material/HomeOutlined"
 import SearchRoundedIcon from '@mui/icons-material/SearchRounded';
@@ -9,12 +9,14 @@ import HistoryRoundedIcon from '@mui/icons-material/HistoryRounded'
 import BookmarkIcon from "@mui/icons-material/Bookmark"
 import BookmarkOutlinedIcon from "@mui/icons-material/BookmarkBorder"
 import { useState } from "react"
-import theme from "@/constants/themes/main.theme";
 import { useRouter } from "next/navigation";
 import { routes } from "@/constants/routes/main.routes";
 import MobileMenu from "./components/MobileMenu";
 
+const navigationHeight = 56
+
 export default function MobileLayout({children}: {children: React.ReactNode}) {
+    const theme = useTheme()
     const [value, setValue] = useState("");
 
     const [menuDrawerOpen, setMenuDrawerOpen] = useState(false)
@@ -23,21 +25,28 @@ export default function MobileLayout({children}: {children: React.ReactNode}) {
 
     return (
         <>
+            <GlobalStyles styles={{
+                ":root": {
+                    "--app-snackbar-bottom": `${navigationHeight + 8}px`,
+                },
+            }} />
             <Box
                 sx={{
-                    pb: "56px"
+                    pb: `${navigationHeight}px`
                 }}
             >
                 {children}
             </Box>
             <BottomNavigation
+                data-mobile-bottom-navigation
                 showLabels
                 sx={{ 
                     position: 'fixed', 
                     bottom: 0, 
                     left: 0, 
                     right: 0, 
-                    zIndex: 1000, 
+                    height: `${navigationHeight}px`,
+                    zIndex: theme.zIndex.appBar,
                     px: theme.spacing(2),
 
                     boxShadow: "0 0 10px rgb(126 115 115 / 20%)",

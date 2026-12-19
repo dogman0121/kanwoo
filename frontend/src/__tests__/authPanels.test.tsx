@@ -5,6 +5,7 @@ import { Provider } from "react-redux";
 import Auth from "@/features/auth/components/Auth";
 import reducer, { setSection } from "@/features/auth/states/auth/slice";
 import profileReducer from "@/features/auth/states/auth-profile/auth-profile.slice";
+import appReducer from "@/features/global/states/app/slice";
 import { authClientApi } from "@/features/auth/api/client.api";
 import { AuthSection } from "@/features/auth/types";
 import { ApiError } from "@/lib/fetch/api-response.types";
@@ -34,9 +35,10 @@ beforeEach(() => {
 });
 
 function renderAuth(section = AuthSection.LOGIN) {
-    const store = configureStore({reducer: {auth: combineReducers({
-        authProcess: reducer, authProfile: combineReducers({profile: profileReducer})
-    })}});
+    const store = configureStore({reducer: {
+        auth: combineReducers({authProcess: reducer, authProfile: combineReducers({profile: profileReducer})}),
+        global: combineReducers({app: appReducer})
+    }});
     store.dispatch(setSection(section));
     const onSuccess = jest.fn();
     render(<Provider store={store}><Auth onLogin={onSuccess} onRegister={onSuccess}/></Provider>);

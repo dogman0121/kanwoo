@@ -1,12 +1,13 @@
 import "@testing-library/jest-dom"
 import { fireEvent, render, screen, waitFor } from "@testing-library/react"
-import { configureStore } from "@reduxjs/toolkit"
+import { combineReducers, configureStore } from "@reduxjs/toolkit"
 import { ThemeProvider } from "@mui/material"
 import { AppRouterContext } from "next/dist/shared/lib/app-router-context.shared-runtime"
 import { navigate } from "next/dist/client/components/navigator"
 import { Provider } from "react-redux"
 import MobileLayout from "@/app/(default-layout)/_layouts/mobile/Layout"
 import theme from "@/constants/themes/main.theme"
+import appReducer, { selectAuthDialogOpen } from "@/features/global/states/app/slice"
 
 jest.mock("next/link", () => jest.requireActual("next/dist/client/app-dir/link"))
 jest.mock("next/dist/client/components/links", () => ({
@@ -15,10 +16,14 @@ jest.mock("next/dist/client/components/links", () => ({
 }))
 jest.mock("next/dist/client/components/navigator", () => ({ navigate: jest.fn() }))
 
-function openMenu() {
-    const profile = { name: "Читатель", slug: "reader", unread_notifications_count: 3 }
+const readerProfile = { name: "Читатель", slug: "reader", unread_notifications_count: 3 }
+
+function openMenu(profile: typeof readerProfile | null = readerProfile) {
     const store = configureStore({
-        reducer: () => ({ auth: { authProfile: { profile: { profile } } } }),
+        reducer: {
+            auth: () => ({ authProfile: { profile: { profile } } }),
+            global: combineReducers({ app: appReducer }),
+        },
     })
     const router = {
         bfcacheId: "mobile-menu-test",
@@ -41,6 +46,7 @@ function openMenu() {
         </AppRouterContext.Provider>
     )
     fireEvent.click(screen.getByRole("button", { name: "Меню" }))
+    return store
 }
 
 test("the mobile menu groups profile, notifications and settings and closes on navigation", async () => {
@@ -69,5 +75,28 @@ test("changing the theme keeps the mobile menu open", () => {
 
     expect(themeButton.textContent).not.toBe(previousLabel)
     expect(screen.getByRole("button", { name: "Закрыть меню" })).toBeInTheDocument()
+})
+
+test("the guest mobile menu allows changing the theme and dismissing the drawer", async () => {
+    openMenu(null)
+
+    const themeButton = screen.getByRole("button", { name: /Тема/ })
+    const previousLabel = themeButton.textContent
+    fireEvent.click(themeButton)
+
+    expect(themeButton.textContent).not.toBe(previousLabel)
+    const closeButton = screen.getByRole("button", { name: "Закрыть меню" })
+    fireEvent.click(closeButton)
+    await waitFor(() => expect(closeButton).not.toBeInTheDocument())
+})
+
+test("choosing to sign in from the guest mobile menu opens auth and dismisses the drawer", async () => {
+    const store = openMenu(null)
+
+    const signInButton = screen.getByRole("button", { name: "Войти или зарегистрироваться" })
+    fireEvent.click(signInButton)
+
+    expect(selectAuthDialogOpen(store.getState())).toBe(true)
+    await waitFor(() => expect(signInButton).not.toBeInTheDocument())
 })
 

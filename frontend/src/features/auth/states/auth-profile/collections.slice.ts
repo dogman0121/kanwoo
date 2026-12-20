@@ -2,31 +2,22 @@ import { createAsyncThunk, createSlice } from "@reduxjs/toolkit";
 import { collectionsAdapter } from "./collections.adapters";
 import { createCollection } from "@/features/collection/states/lib/thunks";
 import { profileClientApi } from "@/lib/fetch/features/profile/client.api";
-import { useAppSelector } from "@/lib/state/hooks";
 
 const initialState = collectionsAdapter.getInitialState({
     ui: {
-        loaded: false
+        loadStatus: "idle" as "idle" | "loading" | "loaded" | "failed"
     }
 })
 
-export type CollectionState = typeof initialState & {
-    ui: {
-        loaded: boolean
-    }
-}
+export type CollectionState = typeof initialState
 
-export const loadCollections = createAsyncThunk(
+export const loadCollections = createAsyncThunk.withTypes<{ state: RootState }>()(
     "authProfileCollections",
-    async (thunkAPI) => {
-        try {
-            const response = await profileClientApi.getCollections()
-
-            return {
-                response
-            }
-        } catch (e) {
-            throw e
+    async () => ({ response: await profileClientApi.getCollections() }),
+    {
+        condition: (_, { getState }) => {
+            const status = selectCollectionsLoadStatus(getState())
+            return status === "idle" || status === "failed"
         }
     }
 )
@@ -48,6 +39,9 @@ export const collectionsSlice = createSlice({
                 data: response.data,
             })
         })
+        .addCase(loadCollections.pending, (state) => {
+            state.ui.loadStatus = "loading"
+        })
         .addCase(loadCollections.fulfilled, (state, action) => {
             const {response} = action.payload
             
@@ -55,7 +49,10 @@ export const collectionsSlice = createSlice({
                 data: collection,
             })))
 
-            state.ui.loaded = true
+            state.ui.loadStatus = "loaded"
+        })
+        .addCase(loadCollections.rejected, (state) => {
+            state.ui.loadStatus = "failed"
         })
     )
 })
@@ -76,6 +73,6 @@ export const {
 } = collectionsAdapter.getSelectors((state: RootState) => state.auth.authProfile.collections)
 
 
-export const selectCollectionsLoaded = (state: RootState) => state.auth.authProfile.collections.ui.loaded
+export const selectCollectionsLoadStatus = (state: RootState) => state.auth.authProfile.collections.ui.loadStatus
 
 export default collectionsSlice.reducer

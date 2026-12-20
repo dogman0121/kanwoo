@@ -1,7 +1,9 @@
 "use client"
 
 import theme from "@/constants/themes/main.theme";
-import { Box, IconButton, Typography } from "@mui/material";
+import { Box, Button, Typography } from "@mui/material";
+import BookmarkBorderRoundedIcon from "@mui/icons-material/BookmarkBorderRounded";
+import { openCollectionDialog } from "@/features/global/states/app/slice";
 import Poster from "@/features/manga/components/ui/Poster";
 import Stats from "@/features/manga/components/ui/Stats";
 import Metadata from "@/features/manga/components/ui/Metadata";
@@ -124,10 +126,22 @@ export default function MangaMobilePage({
                     sx={{
                         px: 2,
                         mt: 2,
-                        width: "100%"
+                        width: "100%",
+                        display: "grid",
+                        gridTemplateColumns: "minmax(0, 1fr) 54px",
+                        gap: 1
                     }}
                 >
                     <ReadingButton fullWidth />
+                    <Button
+                        aria-label="Сохранить"
+                        aria-haspopup="dialog"
+                        variant="contained"
+                        sx={{ minWidth: 0, p: 0 }}
+                        onClick={() => dispatch(openCollectionDialog({ mangaId: manga.data.id }))}
+                    >
+                        <BookmarkBorderRoundedIcon />
+                    </Button>
                 </Box>
                 <Box
                     sx={{

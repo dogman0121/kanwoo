@@ -4,14 +4,13 @@ import { useAppDispatch, useAppSelector } from "@/lib/state/hooks";
 import { Box, Button, Checkbox, CircularProgress, Dialog, DialogContent, DialogTitle, List, ListItemButton, Typography } from "@mui/material";
 import AddRoundedIcon from "@mui/icons-material/AddRounded"
 import PostersStack from "@/components/poster/PostersStack";
-import { selectAuthProfileCollections } from "@/features/auth/states/auth-profile";
-import { Collection, CollectionPreview } from "@/types/collection/collection";
-import { setCreateCollectionDialogOpen } from "@/features/global/states/app/slice";
-import { MangaBlock, MangaEntity } from "@/features/manga/states/manga/state";
-import { loadCollections, selectCollectionsLoaded } from "@/features/auth/states/auth-profile/collections.slice";
-import { useEffect, useTransition } from "react";
+import { selectAuthProfile, selectAuthProfileCollections } from "@/features/auth/states/auth-profile";
+import { Collection } from "@/types/collection/collection";
+import { setAuthSnackbarOpen, setCreateCollectionDialogOpen } from "@/features/global/states/app/slice";
+import { MangaEntity } from "@/features/manga/states/manga/state";
+import { loadCollections, selectCollectionsLoadStatus } from "@/features/auth/states/auth-profile/collections.slice";
+import { useEffect } from "react";
 import { addMangaIntoCollection, removeMangaFromCollection } from "../states/lib/thunks";
-import { MangaShort } from "@/features/manga/types";
 import { selectMangaById } from "@/features/manga/states/manga/selectors";
 
 interface CollectionDialogProps {
@@ -29,10 +28,9 @@ export default function MangaAddRemoveDialog({
 }: CollectionDialogProps){
     const dispatch = useAppDispatch()
 
-    const [collectionsIsLoading, setCollectionsIsLoading] = useTransition()
-
+    const authProfileId = useAppSelector(selectAuthProfile)?.id
     const manga = useAppSelector(state => selectMangaById(state, context.mangaId))
-    const collectionsLoaded = useAppSelector(selectCollectionsLoaded)
+    const loadStatus = useAppSelector(selectCollectionsLoadStatus)
     const collections = useAppSelector(selectAuthProfileCollections)
 
     const isMangaInCollection = (manga: MangaEntity | null, collectionId: number) => {
@@ -55,24 +53,29 @@ export default function MangaAddRemoveDialog({
     }
 
     useEffect(() => {
-        if (open && !collectionsLoaded && !collectionsIsLoading) {
-            setCollectionsIsLoading(async () => {
-                await dispatch(loadCollections())
-            })
+        if (open && authProfileId === undefined) {
+            dispatch(setAuthSnackbarOpen(true))
+            onClose?.()
         }
-    }, [open, collectionsLoaded, collectionsIsLoading])
+    }, [open, authProfileId, onClose, dispatch])
+
+    useEffect(() => {
+        if (open && authProfileId !== undefined) {
+            dispatch(loadCollections())
+        }
+    }, [open, authProfileId, dispatch])
     
     return (
         <>
             <Dialog
-                open={open}
+                open={open && authProfileId !== undefined}
                 onClose={() => {
                     onClose?.()
                 }}
             >
                 <DialogTitle>Выберите коллекцию</DialogTitle>
                 <DialogContent>
-                    {collectionsIsLoading ?
+                    {loadStatus === "loading" ?
                         <Box
                             sx={{
                                 display: "flex",
@@ -81,6 +84,8 @@ export default function MangaAddRemoveDialog({
                         >
                             <CircularProgress />
                         </Box>
+                        : loadStatus === "failed" ?
+                        <Typography role="alert">Не удалось загрузить коллекции.</Typography>
                         :
                         <List>
                             {collections?.map(collection => (

@@ -1,6 +1,7 @@
 import { useAppDispatch, useAppSelector } from "@/lib/state/hooks"
+import { selectAuthProfile } from "@/features/auth/states/auth-profile"
 import { iconButtonClasses } from "@mui/material/IconButton"
-import { RefObject, useEffect, useRef, useState } from "react";
+import { useEffect } from "react";
 import { Swiper, SwiperSlide } from "swiper/react";
 import { FreeMode, Navigation } from "swiper/modules";
 import "swiper/css"
@@ -13,47 +14,35 @@ import MangaCarouselTitle from "../../ui/MangaCarouselTitle";
 import useSwitchButtons from "../../../hooks/use-switch-buttons";
 import ReadingProgressItem from "./ReadingProgressItem";
 import { Container, Stack } from "@mui/material";
-import { selectBlockByHash } from "@/features/home/states/home-page/slice";
+import { deleteReadingProgress, loadBlocks, selectBlockByHash } from "@/features/home/states/home-page/slice";
 import { ProgressSave } from "@/features/home/types/progress";
 import { range } from "lodash";
 import ReadingProgressSkeleton from "./ReadingProgressSkeleton";
-import { progressClientAPI } from "@/features/progress/api/client.api";
 
 
-export default function ReadingProgresss({
-    hash,
-    ref
-}: {
-    hash: string,
-    ref?: RefObject<HTMLDivElement | null>
-}) {
+export default function ReadingProgress({ hash }: { hash: string }) {
     const {
         nextButton,
         prevButton
     } = useSwitchButtons()
 
+    const dispatch = useAppDispatch()
+    const profileId = useAppSelector(state => selectAuthProfile(state)?.id)
     const block = useAppSelector(state => selectBlockByHash(state, hash))
-
-    const [progresses, setProgresses] = useState<ProgressSave[]>([])
-
-    const handleDelete = async (progressID: number) => {
-        await progressClientAPI.deleteProgress(progressID)
-
-        setProgresses(prev => prev.filter(ps => ps.id != progressID))
-    }
+    const status = block?.status
+    const progresses = (block?.data as ProgressSave[] | undefined) ?? []
 
     useEffect(() => {
-        if (!block?.data)
-            return
+        if (profileId != null && status === "idle") {
+            dispatch(loadBlocks([hash]))
+        }
+    }, [dispatch, hash, profileId, status])
 
-        setProgresses(block.data as ProgressSave[])
-    }, [block])
-
-    if (block?.status == "loaded" && (!block.data || progresses.length == 0))
+    if (profileId == null || (status === "loaded" && progresses.length === 0))
         return null
 
     return (
-        <Container maxWidth="lg" ref={ref}>
+        <Container maxWidth="lg">
             <MangaCarousel>
                 <MangaCarouselTitle
                     prevButtonRef={prevButton}
@@ -101,19 +90,19 @@ export default function ReadingProgresss({
                         direction="row"
                         spacing={2}
                     >
-                        {block?.status != "loaded" ?
+                        {status !== "loaded" ?
                             range(0, 6).map(idx => (
                                 <SwiperSlide key={`home_page_reading_progress_stub_${idx}`}>
                                     <ReadingProgressSkeleton/>
                                 </SwiperSlide>
                             ))
                             :
-                            (progresses).map((progress, ind) => (
+                            progresses.map(progress => (
                                 <SwiperSlide key={`home_page_progress_${progress.id}`}>
                                     <ReadingProgressItem
                                         progress={progress}
                                         onDelete={() => {
-                                            handleDelete(progress.id)
+                                            dispatch(deleteReadingProgress({ hash, progressId: progress.id }))
                                         }}
                                     />
                                 </SwiperSlide>

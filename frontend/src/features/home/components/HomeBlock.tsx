@@ -1,9 +1,8 @@
-import { Box } from "@mui/system"
 import { HomePageItem } from "../types/hero"
 import HeroSlider from "./sliders/hero/HeroSlider"
 import LastAddedChapters from "./sliders/last-added-chapters/LastAddedChapters"
 import MangaList from "./sliders/manga-list/MangaList"
-import ReadingProgresss from "./sliders/progress/ReadingProgress"
+import ReadingProgress from "./sliders/progress/ReadingProgress"
 import { useEffect, useRef } from "react"
 
 export default function HomeBlock({
@@ -25,7 +24,7 @@ export default function HomeBlock({
     }, [onLoad])
 
     useEffect(() => {
-        if (!blockRef.current) return
+        if (item.type === "reading_progresses" || !blockRef.current) return
 
         intersectionObserverRef.current = new IntersectionObserver(([entries]) => {
             if (!entries.isIntersecting)
@@ -42,7 +41,7 @@ export default function HomeBlock({
         return () => {
             intersectionObserverRef.current?.disconnect()
         }
-    }, [blockRef.current])
+    }, [blockRef.current, item.type])
 
     return (
         <>
@@ -50,7 +49,7 @@ export default function HomeBlock({
                 <HeroSlider hash={item.hash} ref={blockRef}/>
             )}
             {item.type == "reading_progresses" && (
-                <ReadingProgresss hash={item.hash} ref={blockRef}/>
+                <ReadingProgress hash={item.hash}/>
             )}
             {item.type == "manga_list" && (
                 <MangaList title={item.title} hash={item.hash} ref={blockRef}/>

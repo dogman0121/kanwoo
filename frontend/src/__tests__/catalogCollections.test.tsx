@@ -3,6 +3,7 @@ import { act, createEvent, fireEvent, render, screen, waitFor } from "@testing-l
 import { Provider } from "react-redux"
 import MangaResults from "@/features/catalog/components/MangaResults"
 import MangaAddRemoveDialog from "@/features/collection/components/MangaAddRemoveDialog"
+import MangaMobilePage from "@/features/manga/pages/MangaMobilePage"
 import { setAuthProfile } from "@/features/auth/states/auth-profile/auth-profile.slice"
 import { selectCollectionsLoadStatus } from "@/features/auth/states/auth-profile/collections.slice"
 import {
@@ -16,7 +17,9 @@ import {
 import { clientFetch } from "@/lib/fetch/client-fetch.util"
 import { useAppDispatch, useAppSelector } from "@/lib/state/hooks"
 import { makeStore } from "@/lib/state/store"
+import type { Manga } from "@/types/manga"
 import type { AuthProfile } from "@/types/profile"
+import type { ReadingProgress } from "@/types/reading-progress"
 
 const manga = {
     id: 17,
@@ -28,9 +31,11 @@ const manga = {
 }
 
 jest.mock("@/features/search/hooks/useSearch", () => () => ({ results: [manga] }))
+jest.mock("@/features/manga/components/mobile/Header", () => () => null)
+jest.mock("@/features/manga/components/mobile/MobileSections", () => () => null)
 jest.mock("next/navigation", () => ({ useRouter: () => ({ push: jest.fn() }) }))
 jest.mock("@/lib/fetch/client-fetch.util", () => ({
-    clientFetch: { get: jest.fn() },
+    clientFetch: { get: jest.fn(), post: jest.fn() },
 }))
 
 const get = jest.mocked(clientFetch.get)
@@ -75,6 +80,54 @@ async function clickSave(device: "mobile" | "desktop") {
 beforeEach(() => {
     get.mockReset()
     get.mockRejectedValue(new Error("Request failed"))
+})
+
+test.each([true, false])("mobile manga save opens collections only when authorized (%s)", async authorized => {
+    Object.defineProperty(navigator, "sendBeacon", { configurable: true, value: jest.fn() })
+    get.mockResolvedValueOnce({ ...emptyCollections, data: { start_type: "start" } })
+    const collection = { id: 5, name: "Избранное", manga_count: 0, privacy: { name: "Личная" } }
+    get.mockResolvedValueOnce({ ...emptyCollections, data: [collection] })
+    const post = jest.mocked(clientFetch.post)
+    post.mockClear()
+    post.mockResolvedValueOnce({ ...emptyCollections, data: { success: true } })
+    const store = makeStore()
+    store.dispatch(setDeviceType("mobile"))
+    store.dispatch(setAuthProfile(authorized ? { id: 8 } as AuthProfile : null))
+    render(
+        <Provider store={store}>
+            <MangaMobilePage
+                manga={{
+                    data: { ...manga, stats: { views: 0, saves: 0, comments: 0 } } as Manga,
+                    context: { viewer: { collections: [] } },
+                }}
+                readingProgress={{ data: {} as ReadingProgress }}
+            />
+            <CollectionDialog />
+        </Provider>,
+    )
+
+    const readButton = await screen.findByRole("button", { name: "Читать" })
+    const saveButton = screen.getByRole("button", { name: "Сохранить" })
+    expect(readButton.nextElementSibling).toBe(saveButton)
+    fireEvent.click(saveButton)
+
+    expect(selectAuthSnackbarOpen(store.getState())).toBe(!authorized)
+    if (authorized) {
+        expect(selectCollectionDialogContext(store.getState()).mangaId).toBe(manga.id)
+        expect(await screen.findByRole("heading", { name: "Выберите коллекцию" })).toBeVisible()
+        const checkbox = await screen.findByRole("checkbox")
+        expect(checkbox).not.toBeChecked()
+        fireEvent.click(screen.getByText(collection.name))
+        await waitFor(() => expect(checkbox).toBeChecked())
+        expect(post).toHaveBeenCalledWith(
+            `/collections/${collection.id}/manga`,
+            { body: JSON.stringify({ manga_id: manga.id }) },
+            { use_json: true },
+        )
+    } else {
+        expect(selectCollectionDialogOpen(store.getState())).toBe(false)
+        expect(collectionRequests()).toHaveLength(0)
+    }
 })
 
 test.each(["mobile", "desktop"] as const)("guest save in the %s catalog shows the auth snackbar without opening collections", async device => {

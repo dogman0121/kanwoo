@@ -3,7 +3,7 @@
 import MangaItem, { MangaItemSquare } from "@/features/manga/components/MangaItem";
 import useSearch from "@/features/search/hooks/useSearch";
 import { useAppDispatch, useAppSelector } from "@/lib/state/hooks";
-import { Box, BoxProps, Breadcrumbs, Button, Drawer, IconButton, Popover, SxProps, Typography } from "@mui/material";
+import { Box, BoxProps, Breadcrumbs, Drawer, IconButton, Popover, SxProps, Typography } from "@mui/material";
 import Grid, { GridProps } from "@mui/material/Grid"
 import { MouseEvent, PointerEvent, RefObject, useEffect, useRef, useState } from "react";
 import BookmarkBorderRoundedIcon from '@mui/icons-material/BookmarkBorderRounded';
@@ -28,6 +28,7 @@ import NameTranslationsSkeleton from "@/features/manga/components/skeleton/NameT
 import { selectMangaBySlug } from "@/features/manga/states/manga/selectors";
 import { fetchManga } from "@/features/manga/states/manga/slice";
 import BottomPanel from "@/components/BottomPanel";
+import ButtonWithAuthorization from "@/components/ButtonWithAuthorization";
 
 
 interface MangaDetailsProps {
@@ -163,16 +164,17 @@ function MangaDetailsMobile({
 
                         }}
                     >
-                        <Button
+                        <ButtonWithAuthorization
                             startIcon={<BookmarkBorderRoundedIcon />}
                             variant="contained"
                             fullWidth
+                            onUnauthorized={onClose}
                             onClick={() => {
                                 dispatch(openCollectionDialog({mangaId: shortData.id}))
                             }}
                         >
                             Сохранить
-                        </Button>
+                        </ButtonWithAuthorization>
                         <IconButton onClick={() => router.push(toHref(routes.manga.item, {slug: shortData.slug}))}>
                             <OpenInNewRoundedIcon />
                         </IconButton>
@@ -304,7 +306,7 @@ function MangaDetailsDesktop({
                     <NameTranslationsSkeleton />
                 }
                 
-                <Button 
+                <ButtonWithAuthorization
                     size="small" 
                     variant="contained"
                     fullWidth
@@ -314,7 +316,7 @@ function MangaDetailsDesktop({
                     }}  
                 >
                         Сохранить
-                </Button>
+                </ButtonWithAuthorization>
             </Box>
         </Popover>
     )

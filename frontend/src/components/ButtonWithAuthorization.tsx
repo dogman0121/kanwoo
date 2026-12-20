@@ -1,24 +1,28 @@
 "use client"
 
 import { selectAuthProfile } from "@/features/auth/states/auth-profile"
-import { openSnackbar, setAuthSnackbarOpen } from "@/features/global/states/app/slice"
+import { setAuthSnackbarOpen } from "@/features/global/states/app/slice"
 import { useAppDispatch, useAppSelector } from "@/lib/state/hooks"
 import { Button, ButtonProps } from "@mui/material"
-import { MouseEvent } from "react"
 
 export default function ButtonWithAuthorization({
     onClick,
+    onUnauthorized,
     ...props
-}: ButtonProps) {
+}: ButtonProps & { onUnauthorized?: () => void }) {
     const dispatch = useAppDispatch()
 
     const authProfile = useAppSelector(selectAuthProfile)
     
-    const handleClick = (e: any) => {
-        if (!authProfile)
+    const handleClick: NonNullable<ButtonProps["onClick"]> = (event) => {
+        if (!authProfile) {
+            event.preventDefault()
             dispatch(setAuthSnackbarOpen(true))
+            onUnauthorized?.()
+            return
+        }
 
-        onClick?.(e)
+        onClick?.(event)
     }
 
     return (

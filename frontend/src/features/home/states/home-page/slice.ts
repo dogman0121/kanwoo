@@ -1,51 +1,59 @@
 import { createAsyncThunk, createEntityAdapter, createSlice, PayloadAction } from "@reduxjs/toolkit";
-import { Hero } from "../../types";
-import { MangaShort } from "@/types/manga";
 import { homeClientAPI } from "../../api/client.api";
 import { ApiError } from "@/lib/fetch/api-response.types";
 import { openSnackbar } from "@/features/global/states/app/slice";
-import { HomeBlockData, HomePageMap } from "../../types/hero";
+import { setAuthProfile } from "@/features/auth/states/auth-profile/auth-profile.slice";
+import { progressClientAPI } from "@/features/progress/api/client.api";
+import { HomeBlockData, HomePageItem, HomePageMap, HomeProgresses } from "../../types/hero";
 
 export interface HomeBlockState {
     hash: string,
+    type: HomePageItem["type"],
     data?: HomeBlockData,
-    status: string
+    status: "idle" | "loading" | "loaded" | "error",
+    requestId?: string
 }
 
 const adapter = createEntityAdapter({
     selectId: (homeBlock: HomeBlockState) => homeBlock.hash
 })
 
-const initialState = adapter.getInitialState()
+const initialState = adapter.getInitialState({ profileId: null as number | null })
 
 type RootState = {
     homePage: {page: typeof initialState}
 }
 
-export const loadBlocks = createAsyncThunk(
+export const loadBlocks = createAsyncThunk<{ data: HomeBlockData[] }, string[], { state: RootState }>(
     "homePage/loadBlockStatus",
-    async (blocks: string[], thunkAPI) => {
-        thunkAPI.dispatch(setBlocksStatuses({blocksHash: blocks, status: "loading"}))
-
+    async (blocks, { dispatch, getState, requestId }) => {
         try {
-            const response = await homeClientAPI.getHomeBlocks(blocks)
-            
-            return {
-                response
-            }
+            return await homeClientAPI.getHomeBlocks(blocks)
         } catch (e) {
-            let errorMessage = "нет доступа к интернету. Проверьте связь и обновите страницу."
-
-            if (e instanceof ApiError) {
-                errorMessage = "неизвестная ошибка. Попробуйте позже."
-                thunkAPI.rejectWithValue(e)
+            const entities = getState().homePage.page.entities
+            if (blocks.some(hash => entities[hash]?.requestId === requestId)) {
+                const errorMessage = e instanceof ApiError
+                    ? "неизвестная ошибка. Попробуйте позже."
+                    : "нет доступа к интернету. Проверьте связь и обновите страницу."
+                dispatch(openSnackbar({type: 'error', message: `Произошла ошибка: ${errorMessage}`}))
             }
-
-            thunkAPI.dispatch(setBlocksStatuses({blocksHash: blocks, status: "error"}))
-            thunkAPI.dispatch(openSnackbar({type: 'error', message: `Произошла ошибка: ${errorMessage}`}))
-            
             throw e
         }
+    },
+    {
+        condition: (blocks, { getState }) => {
+            const entities = getState().homePage.page.entities
+            return blocks.some(hash => entities[hash]?.status === "idle")
+        }
+    }
+)
+
+export const deleteReadingProgress = createAsyncThunk(
+    "homePage/deleteReadingProgress",
+    async ({ hash, progressId }: { hash: string, progressId: number }, { getState }) => {
+        const requestId = (getState() as RootState).homePage.page.entities[hash]?.requestId
+        await progressClientAPI.deleteProgress(progressId)
+        return requestId
     }
 )
 
@@ -59,36 +67,64 @@ export const homePageSlice = createSlice({
             for (let mapItem of map) {
                 adapter.addOne(state, {
                     hash: mapItem.hash,
-                    status: "idle",
-                    data: undefined
+                    type: mapItem.type,
+                    status: "idle"
                 })
-            }
-        },
-
-        setBlocksStatuses: (state, action: PayloadAction<{blocksHash: string[], status: string}>) => {
-            const {blocksHash, status} = action.payload
-
-            for (let hash of blocksHash) {
-                state.entities[hash].status = status
             }
         }
     },
     extraReducers: (builder) => (builder
-        .addCase(loadBlocks.fulfilled, (state, action) => {
-            const blocksHash = action.meta.arg
-            const { response } = action.payload
+        .addCase(setAuthProfile, (state, action) => {
+            const profileId = action.payload?.id ?? null
+            if (state.profileId === profileId) return
 
-            for (let i = 0; i < blocksHash.length; i++) {
-                state.entities[blocksHash[i]].data = response.data[i]
-                state.entities[blocksHash[i]].status = "loaded"
+            state.profileId = profileId
+            for (const hash of state.ids) {
+                const block = state.entities[hash]
+                if (block.type !== "reading_progresses") continue
+
+                block.status = "idle"
+                block.data = undefined
+                block.requestId = undefined
             }
+        })
+        .addCase(loadBlocks.pending, (state, action) => {
+            for (const hash of action.meta.arg) {
+                const block = state.entities[hash]
+                if (block?.status !== "idle") continue
+
+                block.status = "loading"
+                block.requestId = action.meta.requestId
+            }
+        })
+        .addCase(loadBlocks.fulfilled, (state, action) => {
+            for (const [index, hash] of action.meta.arg.entries()) {
+                const block = state.entities[hash]
+                if (block?.requestId !== action.meta.requestId) continue
+
+                block.data = action.payload.data[index]
+                block.status = "loaded"
+            }
+        })
+        .addCase(loadBlocks.rejected, (state, action) => {
+            for (const hash of action.meta.arg) {
+                const block = state.entities[hash]
+                if (block?.requestId === action.meta.requestId) block.status = "error"
+            }
+        })
+        .addCase(deleteReadingProgress.fulfilled, (state, action) => {
+            const { hash, progressId } = action.meta.arg
+            const block = state.entities[hash]
+            if (block?.type !== "reading_progresses" || block.requestId !== action.payload) return
+
+            const progresses = block.data as HomeProgresses[] | undefined
+            block.data = progresses?.filter(progress => progress.id !== progressId)
         })
     )
 })
 
 export const {
-    initializeMap,
-    setBlocksStatuses
+    initializeMap
 } = homePageSlice.actions
 
 export const {

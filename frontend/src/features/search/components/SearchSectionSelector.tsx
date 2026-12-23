@@ -1,7 +1,7 @@
 import { BoxProps, styled, ToggleButton, ToggleButtonGroup } from "@mui/material";
 import { useContext } from "react";
 import SearchContext from "../context/SearchContext";
-import SearchSection from "../types/searchSection";
+import SearchSection from "../types/search-section";
 
 const SectionToggleGroup = styled(ToggleButtonGroup)(({theme}) => ({
     columnGap: theme.spacing(1),

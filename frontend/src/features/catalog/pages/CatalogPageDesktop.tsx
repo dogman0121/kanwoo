@@ -1,7 +1,7 @@
 "use client"
 
 import SearchInputDesktop from "@/features/search/components/SearchInputDesktop";
-import SearchProvider from "@/features/search/components/SearchProvider";
+import SearchProvider from "@/features/search/SearchProvider";
 import SearchSectionSelector from "@/features/search/components/SearchSectionSelector";
 import SearchList from "@/features/search/components/ui/SearchList";
 import { Box, Container, Grid, Paper, Typography, useTheme } from "@mui/material";

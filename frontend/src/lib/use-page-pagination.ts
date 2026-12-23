@@ -12,7 +12,9 @@ interface UsePagePaginationResult<T> {
     setPage: React.Dispatch<React.SetStateAction<number>>;
     perPage: number;
     totalCount: number | null;
-    setTotalCount: React.Dispatch<React.SetStateAction<number | null>>;
+    setTotalCount: React.Dispatch<React.SetStateAction<number | null>>,
+    resultsLength: number,
+    setResultsLength: React.Dispatch<React.SetStateAction<number>>,
     hasMore: boolean;
     reset: () => void;
 }
@@ -24,8 +26,9 @@ export function usePagePagination<T>({
     const [results, setResults] = useState<T[]>([]);
     const [page, setPage] = useState(initialPage);
     const [totalCount, setTotalCount] = useState<number | null>(null);
+    const [resultsLength, setResultsLength] = useState(0)
 
-    const hasMore = totalCount !== null ? results.length < totalCount : true;
+    const hasMore = totalCount !== null ? resultsLength < totalCount : true;
 
     const reset = () => {
         setResults([]);
@@ -43,6 +46,8 @@ export function usePagePagination<T>({
         setTotalCount,
         hasMore,
         reset,
+        resultsLength, 
+        setResultsLength
     };
 }
 

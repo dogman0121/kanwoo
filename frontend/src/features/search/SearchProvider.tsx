@@ -1,76 +1,101 @@
 "use client"
 
 import { useEffect, useState, useRef, useCallback } from "react";
-import SearchContext from "../context/SearchContext";
-import { searchService } from "../services/api/searchService";
-import SearchSection from "../types/searchSection";
+import SearchContext from "./context/SearchContext";
+import SearchSection from "./types/search-section";
 import { usePagePagination } from "@/lib/use-page-pagination";
 import { debounce, has } from "lodash";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
-import { Manga } from "@/types/manga";
-import { Profile } from "@/types/profile";
-import { router } from "@/lib/api/api-config.type";
+import useSearchId from "./useSearchId";
+import { useAppDispatch, useAppSelector } from "@/lib/state/hooks";
+import { resetResults, search, selectResults, setResults } from "./states/slice";
+import { searchService } from "./search.service";
+import { SearchResult } from "./types/search-result.type";
 
 
 function SearchProvider({ 
     children, 
     processEmptyQuery = false,
-    fromSearchParams = false
+    fromSearchParams = false,
+    infiniteScrollDisabled = false // Если отключена автопрогрузка
 }: { 
     children: React.ReactNode, 
     processEmptyQuery?: boolean,
-    fromSearchParams?: boolean
+    fromSearchParams?: boolean,
+    infiniteScrollDisabled?: boolean
 }) {
+    const dispatch = useAppDispatch()
+
     const pathName = usePathname()
     const searchParams  = useSearchParams()
+    const { searchId } = useSearchId()
+
+    const results = useAppSelector((state) => selectResults(state, searchId))
 
     const {
         page,
         setPage,
-        results,
         perPage,
-        setResults,
         totalCount,
         hasMore,
         setTotalCount,
+        setResultsLength,
         reset
-    } = usePagePagination<Manga | Profile>({initialPage: 1, perPage: 20})
+    } = usePagePagination<SearchResult>({initialPage: 1, perPage: 20})
 
     const [query, setQuery] = useState<string>("");
     const [section, setSection] = useState<SearchSection>(SearchSection.MANGA);
     const [filters, setFilters] = useState<Map<string, string[]>>(new Map<string, string[]>());
+    const [topic, setTopic] = useState<string | null>(null)
     const [loading, setIsLoading] = useState(false)
+    
     const initializedRef = useRef(false);
     const firstFetchProtectRef = useRef(false)
     const loadingRef = useRef(false)
 
+    const _setResults = useCallback((result: SearchResult) => {
+        if (!searchId) return
+
+        dispatch(setResults({searchId: searchId, results: result}))
+    }, [searchId, dispatch, setResults])
 
     const loadResults = useCallback(async (
         query: string,
         filters: Map<string, string[]>,
         section: SearchSection,
+        topic: string | null,
         page: number, 
         perPage: number, 
-        results: (Manga | Profile)[],
-        hasMore: boolean
+        hasMore: boolean,
+        cleanBeforeRequest: boolean // Очищать список результатов перед запросом или нет
     ) => {
         if (loadingRef.current) return
         if (!hasMore) return;
+        if (!searchId) return;
 
         setIsLoading(true)
         loadingRef.current = true;
 
         try {
-            const response = await searchService.search(query, section, filters, page, perPage);
+            const { response } = await dispatch(search({
+                searchId,
+                query, 
+                section, 
+                filters, 
+                topic,
+                page, 
+                perPage,
+                cleanBeforeRequest
+            })).unwrap()
 
-            setResults([...results, ...response.data]);
             setPage(page + 1);
+            setResultsLength((prev) => prev + response.data.length)
             if (response.pagination) setTotalCount(response.pagination.total_count);
         } finally {
             loadingRef.current = false
             setIsLoading(false)
         }
-    }, [setResults, setPage, setTotalCount, setIsLoading]);
+    }, [searchId, setResultsLength, setPage, setTotalCount, setIsLoading]);
 
 
     const onLoadNextResults = () => {
@@ -78,14 +103,16 @@ function SearchProvider({
             query,
             filters,
             section,
+            topic,
             page,
             perPage,
-            results,
-            hasMore
+            hasMore,
+            false
         )
     }
 
     const debouncedLoadResults = useCallback(debounce(async (query, section, filters) => {
+        if (!searchId) return
         if (fromSearchParams) {
             const currentParams = new URLSearchParams(searchParams.toString())
             
@@ -102,23 +129,22 @@ function SearchProvider({
             window.history.replaceState({}, "", pathName + "?" + compiledParams.toString())
         }
 
+        dispatch(resetResults(searchId))
         reset()
-        if (query != "" || processEmptyQuery) {
+        // Проходим, даже если нет infiniteScroll, который сам инициализирует прогрузку
+        if (infiniteScrollDisabled && (query != "" || processEmptyQuery)) {
             await loadResults(
-                query,
-                filters,
-                section,
-                1,
-                20,
-                [],
-                true
+                query, filters, section, topic,
+                1, 20, true, true
             )
         }
-    }, 500), [])
+    }, 500), [searchId])
 
 
     useEffect(() => {
         // console.log(debouncedLoadResults, fromSearchParams, query, section, filters, initialized)
+        if (!searchId) return
+
         if (!initializedRef.current && fromSearchParams) {
             const {query, section, filters} = searchService.parseParams(searchParams)
 
@@ -138,7 +164,7 @@ function SearchProvider({
 
         debouncedLoadResults(query, section, filters)
 
-    }, [debouncedLoadResults, fromSearchParams, query, section, filters])
+    }, [searchId, debouncedLoadResults, fromSearchParams, query, section, filters])
 
     return (
         <SearchContext.Provider
@@ -148,9 +174,11 @@ function SearchProvider({
                 section: section,
                 setSection: setSection,
                 results: results,
-                setResults: setResults,
+                setResults: _setResults,
                 filters: filters,
                 setFilters: setFilters,
+                topic: topic,
+                setTopic: setTopic,
                 isLoading: loading,
                 hasMore: hasMore,
                 totalCount: totalCount,

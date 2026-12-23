@@ -1,7 +1,7 @@
 "use client"
 
 import SearchInputMobile from "@/features/search/components/SearchInputMobile"
-import SearchProvider from "@/features/search/components/SearchProvider"
+import SearchProvider from "@/features/search/SearchProvider"
 import { Box, Drawer, IconButton } from "@mui/material"
 import { useState } from "react"
 import MoreVertRoundedIcon from "@mui/icons-material/MoreVertRounded"

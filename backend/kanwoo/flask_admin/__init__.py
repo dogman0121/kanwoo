@@ -7,6 +7,7 @@ from kanwoo.user.models import User
 from kanwoo.profile.models import Profile
 from kanwoo.manga.models import Genre, Status, Adult, Type
 from kanwoo.models import Privacy, Language
+from kanwoo.collection.models import Collection, CatalogTopic
 
 from .csp import setup_flask_admin_csp, apply_flask_admin_csp
 
@@ -39,4 +40,6 @@ def setup_flask_admin(app: Flask) -> Admin:
     admin.add_view(MyModelView(Status, db.session))
     admin.add_view(MyModelView(Type, db.session))
     admin.add_view(MyModelView(Adult, db.session))
+    admin.add_view(MyModelView(CatalogTopic, db.session))
+    admin.add_view(MyModelView(Collection, db.session))
     apply_flask_admin_csp(app, talisman)

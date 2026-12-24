@@ -4,6 +4,7 @@ from dataclasses import dataclass
 @dataclass
 class SearchMangaDTO:
     query: Optional[str]
+    topic: Optional[str]
     genres: Optional[List[int]]
     types: Optional[List[int]]
     adults: Optional[List[int]]

@@ -18,6 +18,7 @@ class SearchService:
             adults=search_dto.adults,
             year_from=search_dto.year_from,
             year_to=search_dto.year_to,
+            topic=search_dto.topic
         )
 
         return results, total_count

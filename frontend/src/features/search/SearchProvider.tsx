@@ -111,12 +111,12 @@ function SearchProvider({
         )
     }
 
-    const debouncedLoadResults = useCallback(debounce(async (query, section, filters) => {
+    const debouncedLoadResults = useCallback(debounce(async (query, section, filters, topic) => {
         if (!searchId) return
         if (fromSearchParams) {
             const currentParams = new URLSearchParams(searchParams.toString())
             
-            const compiledParams = searchService.compileParams(query, section, filters)
+            const compiledParams = searchService.compileParams(query, section, filters, topic)
 
             for(const key in compiledParams.keys){
                 currentParams.delete(key)
@@ -162,13 +162,14 @@ function SearchProvider({
             return
         }
 
-        debouncedLoadResults(query, section, filters)
+        debouncedLoadResults(query, section, filters, topic)
 
-    }, [searchId, debouncedLoadResults, fromSearchParams, query, section, filters])
+    }, [searchId, debouncedLoadResults, fromSearchParams, query, section, filters, topic])
 
     return (
         <SearchContext.Provider
             value={{
+                searchId: searchId,
                 query: query,
                 setQuery: setQuery,
                 section: section,

@@ -6,7 +6,6 @@ from sqlalchemy import Integer, Text, ForeignKey, DateTime, Column, Table, Strin
 from sqlalchemy.ext.hybrid import hybrid_property, hybrid_method
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
-from kanwoo import db
 from kanwoo.permissions import Role
 from kanwoo.entities import  Privacy
 from kanwoo.models import BaseModel, StoredMediaMixin
@@ -16,12 +15,12 @@ from kanwoo.profile.models import Profile
 from kanwoo.profile.entity import AnonymousProfile
 
 
-manga_genres = Table(
-    "manga_genre_relation",
-    db.metadata,
-    Column("genre_id", Integer, db.ForeignKey("manga_genre.id")),
-    Column("manga_id", Integer, db.ForeignKey("manga.id")),
-)
+
+class MangaGenre(BaseModel):
+    __tablename__ = "manga_genre_relation"
+
+    genre_id: Mapped[int] = mapped_column(ForeignKey("manga_genre.id"), primary_key=True)
+    manga_id: Mapped[int] = mapped_column(ForeignKey("manga.id"), primary_key=True)
 
 class Genre(BaseModel):
     __tablename__ = "manga_genre"

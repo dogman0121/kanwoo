@@ -1,4 +1,4 @@
-from flask import jsonify, request, Blueprint
+from flask import jsonify, request, Blueprint, Request
 from dependency_injector.wiring import inject, Provide
 
 from kanwoo import AppContainer
@@ -14,19 +14,27 @@ from .dto import SearchMangaDTO
 
 bp = Blueprint('search', __name__)
 
-def parse_manga_filters():
-    types = request.args.getlist("type", type=int)
-    genres = request.args.getlist("genre", type=int)
-    statuses = request.args.getlist("status", type=int)
-    adult = request.args.getlist("adult", type=int)
+def parse_manga_filters(flask_request: Request):
+    topic = flask_request.args.get('topic')
+    query = flask_request.args.get('query', type=str)
+    types = flask_request.args.getlist("type", type=int)
+    genres = flask_request.args.getlist("genre", type=int)
+    statuses = flask_request.args.getlist("status", type=int)
+    adults = flask_request.args.getlist("adult", type=int)
+    year_from = flask_request.args.get("year_from", type=int)
+    year_to = flask_request.args.get("year_to", type=int)
 
 
-    return {
-        "types": types,
-        "genres": genres,
-        "statuses": statuses,
-        "adult": adult
-    }
+    return SearchMangaDTO(
+        query=query,
+        topic=topic,
+        genres=genres if genres else None,
+        types=types if types else None,
+        adults=adults if adults else None,
+        statuses=statuses if statuses else None,
+        year_from=year_from,
+        year_to=year_to
+    )
 
 @bp.route('', methods=['GET'], strict_slashes=False)
 @pagination
@@ -36,28 +44,14 @@ def search_route(
     page=1,
     per_page=20
 ):
-    query = request.args.get('query', type=str)
     section = request.args.get('section', 'manga', type=str)
-
+    
     if section == "manga":
-        types = request.args.getlist("type", type=int)
-        genres = request.args.getlist("genre", type=int)
-        statuses = request.args.getlist("status", type=int)
-        adults = request.args.getlist("adult", type=int)
-        year_from = request.args.get("year_from", type=int)
-        year_to = request.args.get("year_to", type=int)
+        search_filters_dto = parse_manga_filters(request)
 
-        search_dto = SearchMangaDTO(
-            query=query,
-            genres=genres if genres != [] else None,
-            types=types if types != [] else None,
-            adults=adults if adults != [] else None,
-            statuses=statuses if statuses != [] else None,
-            year_from=year_from,
-            year_to=year_to
+        search_results, total_count = search_service.search_manga(
+            search_filters_dto, page, per_page
         )
-
-        search_results, total_count = search_service.search_manga(search_dto, page, per_page)
 
         results = GetMangaSchemaMini().dump(search_results, many=True) 
     elif section == "profile":

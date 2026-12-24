@@ -161,3 +161,15 @@ class CollectionMangaService:
     def remove(self, actor, collection, remove_manga_dto: CollectionRemoveMangaDTO) -> None:
         with self.db_transaction:
             self.collection_repo.remove_manga_from_collection(collection, remove_manga_dto.manga_id)
+
+
+class CatalogTopicService:
+
+    def __init__(
+        self, 
+        collection_repo: CollectionRepository
+    ):
+        self.collection_repo = collection_repo
+
+    def get_list(self):
+        return self.collection_repo.get_catalog_topics(public=True)

@@ -3,10 +3,9 @@
 import SearchInputDesktop from "@/features/search/components/SearchInputDesktop";
 import SearchProvider from "@/features/search/SearchProvider";
 import SearchSectionSelector from "@/features/search/components/SearchSectionSelector";
-import SearchList from "@/features/search/components/ui/SearchList";
 import { Box, Container, Grid, Paper, Typography, useTheme } from "@mui/material";
-import MangaResults from "../components/MangaResults";
 import Filters from "../components/Filters";
+import SearchResults from "../components/SearchResults";
 
 export default function CatalogPageDesktop() {
     const theme = useTheme()
@@ -31,28 +30,18 @@ export default function CatalogPageDesktop() {
                     }}
                 >
                     <Grid size={7}>
-                        <Box>
-                            <SearchInputDesktop
-                                fullWidth
-                                sx={{
-                                    bgcolor: "background.paper"
-                                }}
-                            />
-                            <SearchSectionSelector 
-                                sx={{
-                                    mt: 2
-                                }}
-                            />
-                        </Box>
-                        <SearchList
-                            infinity
+                        <SearchInputDesktop
+                            fullWidth
                             sx={{
-                                mt: 3,
-                                pb: 4
+                                bgcolor: "background.paper"
                             }}
-                        >
-                            <MangaResults />
-                        </SearchList>
+                        />
+                        <SearchSectionSelector 
+                            sx={{
+                                mt: 1
+                            }}
+                        />
+                        <SearchResults />
                     </Grid>
                     <Grid size={3}>
                         <Paper

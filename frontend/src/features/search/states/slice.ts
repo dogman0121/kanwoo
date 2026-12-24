@@ -5,10 +5,15 @@ import { searchClientAPI } from "../api/client.api";
 import { SearchResult } from "../types/search-result.type";
 import SearchSection from "../types/search-section";
 import { act } from "react";
+import { CatalogTopic } from "../types/catalog-topic.type";
 
 
 interface SearchState {
     id: string,
+    topics: {
+        items: CatalogTopic[],
+        status: "idle" | "loading" | "error" | "loaded"
+    }
     requestId: string,
     results: SearchResult
 }
@@ -48,6 +53,19 @@ export const search = createAsyncThunk(
     }
 )
 
+export const fetchTopics = createAsyncThunk(
+    "search_slice/fetchTopics",
+    async (data: {searchId: string}, thunkAPI) => {
+        try {
+            const response = await searchClientAPI.fetchTopics()
+
+            return { response }
+        } catch (e) {
+            return thunkAPI.rejectWithValue(e)
+        }
+    }
+)
+
 const getSearchStateOrError = (state: SearchAdapterState, searchId: string) => {
     const searchState = state.entities[searchId]
     if (!searchState)
@@ -76,6 +94,10 @@ const searchSlice = createSlice({
         initialize: (state, searchId: PayloadAction<string>) => {
             searchAdapter.addOne(state, {
                 id: searchId.payload,
+                topics: {
+                    items: [],
+                    status: "idle"
+                },
                 requestId: "",
                 results: []
             })
@@ -103,12 +125,36 @@ const searchSlice = createSlice({
             if (searchState.requestId != requestId)
                 return
 
-            console.log(cleanBeforeRequest)
             if (cleanBeforeRequest) {
                 searchState.results = response.data
             } else {
                 searchState.results = [...searchState.results, ...response.data]
             }
+        })
+        .addCase(fetchTopics.pending, (state, action) => {
+            const {searchId} = action.meta.arg
+
+            const searchState = getSearchStateOrError(state, searchId)
+
+            searchState.topics.status = "loading"
+        })
+        .addCase(fetchTopics.rejected, (state, action) => {
+            const {searchId} = action.meta.arg
+
+            const searchState = getSearchStateOrError(state, searchId)
+
+            searchState.topics.status = "error"
+            console.log(123)
+        })
+        .addCase(fetchTopics.fulfilled, (state, action) => {
+            const {searchId} = action.meta.arg
+
+            const {response} = action.payload
+
+            const searchState = getSearchStateOrError(state, searchId)
+
+            searchState.topics.status = "loaded"
+            searchState.topics.items = response.data
         })
     )
 })
@@ -124,6 +170,24 @@ export const selectResults = (state: RootState, searchId: string | null) => {
     const searchState = getSearchStateOrError(state.search, searchId)
 
     return searchState.results
+}
+
+export const selectSearchTopicsLoadingStatus = (state: RootState, searchId: string | null) => {
+    if (!searchId)
+        return "idle"
+
+    const searchState = getSearchStateOrError(state.search, searchId)
+
+    return searchState.topics.status
+}
+
+export const selectSearchTopics = (state: RootState, searchId: string | null) => {
+    if (!searchId)
+        return []
+
+    const searchState = getSearchStateOrError(state.search, searchId)
+
+    return searchState.topics.items
 }
 
 export const {

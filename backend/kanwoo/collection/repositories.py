@@ -1,8 +1,9 @@
 from sqlalchemy import select, delete, update, exists, or_
 from sqlalchemy.orm import selectinload
 
+from kanwoo.entities import Privacy
 from kanwoo.repositories import BaseRepository
-from kanwoo.collection.models import Collection, CollectionManga, CollectionSave
+from kanwoo.collection.models import Collection, CollectionManga, CollectionSave, CatalogTopic
 
 class CollectionRepository(BaseRepository):
     model = Collection
@@ -126,3 +127,17 @@ class CollectionRepository(BaseRepository):
                 ).exists()
             )
         ).scalar()
+
+    def get_catalog_topics(self, public: bool = True):
+
+        stmt = (
+            select(CatalogTopic)
+            .join(Collection, Collection.id == CatalogTopic.collection_id)
+        )
+
+        if public:
+            stmt = stmt.where(
+                Collection.privacy_id == Privacy.PUBLIC
+            )
+
+        return self.db_session.execute(stmt).scalars().all()

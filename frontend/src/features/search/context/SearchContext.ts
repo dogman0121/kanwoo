@@ -3,11 +3,10 @@
 import { createContext } from "react";
 import Sections from "../types/search-section";
 import SearchSection from "../types/search-section";
-import { Manga } from "@/types/manga";
-import { Profile } from "@/types/profile";
 import { SearchResult } from "../types/search-result.type";
 
 interface SearchContextProps {
+    searchId: string | null,
     query: string,
     setQuery: (query: string) => void,
     results: SearchResult,
@@ -17,7 +16,7 @@ interface SearchContextProps {
     filters: Map<string, string[]>,
     setFilters: (filters: Map<string, string[]>) => void,
     topic: string | null,
-    setTopic: (topic: string) => void,
+    setTopic: (topic: string | null) => void,
     isLoading: boolean,
     hasMore: boolean,
     totalCount: number | null,
@@ -26,6 +25,7 @@ interface SearchContextProps {
 }
 
 const SearchContext = createContext<SearchContextProps>({
+    searchId: null,
     query: "",
     setQuery: () => {},
     results: [],

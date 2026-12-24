@@ -6,18 +6,17 @@ from typing import Optional
 
 
 from kanwoo.entities import Privacy
-from kanwoo.models import BaseModel
+from kanwoo.models import EntityModel, BaseModel
 from kanwoo.manga.models import Manga
 
 
-class Collection(BaseModel):
+class Collection(EntityModel):
     __tablename__ = 'collection'
 
     id: Mapped[int] = mapped_column(primary_key=True, autoincrement=True)
     name: Mapped[str] = mapped_column()
     description: Mapped[str] = mapped_column(nullable=True)
     creator_id: Mapped[int] = mapped_column(ForeignKey("profile.id"))
-    created_at: Mapped[datetime] = mapped_column(default=datetime.now(timezone.utc))
     privacy_id: Mapped[str] = mapped_column(ForeignKey("privacy.id"), nullable=True)
 
     manga: Mapped[list["Manga"]] = relationship(
@@ -102,3 +101,18 @@ class CollectionSave(BaseModel):
 
     collection_id: Mapped[int] = mapped_column(ForeignKey("collection.id", ondelete="CASCADE"), primary_key=True)
     profile_id: Mapped[int] = mapped_column(ForeignKey("profile.id", ondelete="CASCADE"), primary_key=True)
+
+    
+class CatalogTopic(EntityModel):
+    __tablename__ = "catalog_topic"
+
+    slug: Mapped[str] = mapped_column(unique=True)
+    name: Mapped[str] = mapped_column()
+    text_color: Mapped[str] = mapped_column()
+    background_color: Mapped[str] = mapped_column()
+    collection_id: Mapped[int] = mapped_column(ForeignKey("collection.id", ondelete="CASCADE"))
+    order: Mapped[int] = mapped_column()
+
+    collection: Mapped[Collection] = relationship()
+    
+

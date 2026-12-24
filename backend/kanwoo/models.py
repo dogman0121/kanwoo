@@ -43,6 +43,7 @@ class EntityModel(BaseModel):
         DateTime(timezone=True),
         default=lambda: datetime.now(timezone.utc),
         onupdate=lambda: datetime.now(timezone.utc),
+        nullable=True
     )
 
 

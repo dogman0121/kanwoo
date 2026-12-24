@@ -6,7 +6,8 @@ from .services import (
     CollectionContextService, 
     CollectionMangaService, 
     ProfileCollectionService,
-    CollectionSaveService
+    CollectionSaveService,
+    CatalogTopicService
 )
 
 
@@ -48,4 +49,9 @@ class CollectionContainer(containers.DeclarativeContainer):
         CollectionService,
         collection_repo=collection_repo,
         db_transaction=db_transaction,
+    )
+
+    catalog_topic_service = providers.Factory(
+        CatalogTopicService,
+        collection_repo=collection_repo
     )

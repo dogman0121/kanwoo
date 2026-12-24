@@ -1,15 +1,4 @@
-from flask import request, Blueprint
-from dependency_injector.wiring import inject, Provide
-
-from kanwoo import AppContainer
-from kanwoo.utils import respond
-from kanwoo.profile.middleware import profile_required
-
-from .schemas import (
-    GetCollectionSchema, 
-)
-from .services import CollectionService
-
+from flask import Blueprint
 
 from .handlers import (
     update_collection_handler,
@@ -21,7 +10,8 @@ from .handlers import (
     get_collections_list_handler,
     save_collection_handler,
     unsave_collection_handler,
-    get_collection_handler
+    get_collection_handler,
+    get_catalog_topics_list_handler,
 )
 
 bp = Blueprint('collections', __name__, url_prefix='/collections')
@@ -36,3 +26,4 @@ bp.add_url_rule("/<int:collection_id>/manga", view_func=remove_manga_from_collec
 bp.add_url_rule("/<int:collection_id>/manga", view_func=get_collection_manga_handler, methods=["GET"])
 bp.add_url_rule("/<int:collection_id>/saves", view_func=save_collection_handler, methods=["POST"])
 bp.add_url_rule("/<int:collection_id>/saves", view_func=unsave_collection_handler, methods=["DELETE"])
+bp.add_url_rule("/catalog-topics", view_func=get_catalog_topics_list_handler, methods=["GET"])

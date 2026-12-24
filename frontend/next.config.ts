@@ -4,10 +4,6 @@ const nextConfig: NextConfig = {
   /* config options here */
   reactStrictMode: false,
   allowedDevOrigins: ['192.168.1.103'],
-  experimental: {
-    agentUpgrade: "security",
-    proxyClientMaxBodySize: "100mb",
-  },
   output: "standalone",
   images: {
     remotePatterns: [

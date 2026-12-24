@@ -1,16 +1,21 @@
 "use client"
 
 import SearchInputMobile from "@/features/search/components/SearchInputMobile"
-import SearchProvider from "@/features/search/components/SearchProvider"
+import SearchProvider from "@/features/search/SearchProvider"
 import { Box, Drawer, IconButton } from "@mui/material"
-import { useState } from "react"
+import { useContext, useState } from "react"
 import MoreVertRoundedIcon from "@mui/icons-material/MoreVertRounded"
 import SearchSectionSelector from "@/features/search/components/SearchSectionSelector"
 import SearchList from "@/features/search/components/ui/SearchList"
 import Filters from "../components/Filters"
 import MangaResults from "../components/MangaResults"
+import { Topics } from "../components/SearchResults"
+import SearchContext from "@/features/search/context/SearchContext"
+import SearchSection from "@/features/search/types/search-section"
 
 export default function CatalogPageMobile() {
+    const {section} = useContext(SearchContext)
+
     const [filtersOpened, setFiltersOpened] = useState(false)
     
     return (
@@ -47,6 +52,9 @@ export default function CatalogPageMobile() {
                     </IconButton>
                 </Box>
                 <SearchSectionSelector />
+                {section == SearchSection.MANGA && (
+                    <Topics />
+                )}
             </Box>
             <SearchList
                 infinity

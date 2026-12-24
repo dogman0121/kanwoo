@@ -30,3 +30,10 @@ class GetCollectionSchema(Schema):
     creator = fields.Nested("GetProfileSchema")
     created_at = fields.DateTime()
     manga_count = fields.Integer()
+
+class GetCatalogTopicSchema(Schema):
+    slug = fields.String()
+    name = fields.String()
+    text_color = fields.String()
+    background_color = fields.String()
+    

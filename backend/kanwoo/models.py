@@ -1,4 +1,4 @@
-from sqlalchemy import ForeignKey, func, select, or_, and_, asc, desc
+from sqlalchemy import ForeignKey, func, select, or_, and_, asc, desc, DateTime
 from sqlalchemy.orm import Mapped, mapped_column, declared_attr, relationship, Query, Session
 from typing import Optional
 
@@ -8,10 +8,6 @@ from datetime import datetime, timezone
 
 class BaseModel(db.Model):
     __abstract__ = True
-
-    @classmethod
-    def get(cls, entity_id):
-        return db.session.get(cls, entity_id)
 
     def add(self, commit=False):
         db.session.add(self)
@@ -35,20 +31,24 @@ class BaseModel(db.Model):
     def save(self):
         db.session.commit()
 
-class FileModelMixin:
+class EntityModel(BaseModel):
     __abstract__ = True
 
-    uuid: Mapped[str] = mapped_column(nullable=False, primary_key=True)
-    path: Mapped[str] = mapped_column(nullable=True)
-    orig_filename: Mapped[str] = mapped_column(nullable=True)
-    uploaded_at: Mapped[datetime] = mapped_column(nullable=False, default=lambda x: datetime.now())
-    is_deleted: Mapped[bool] = mapped_column(nullable=True, default=False)
+    id: Mapped[int] = mapped_column(autoincrement=True, primary_key=True)
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True),
+        default=lambda: datetime.now(timezone.utc),
+    )
+    updated_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True),
+        default=lambda: datetime.now(timezone.utc),
+        onupdate=lambda: datetime.now(timezone.utc),
+    )
 
-    def delete(self):
-        self.is_deleted = True
 
-    def __str__(self):
-        return file_storage.get_url(self.path)
+    @classmethod
+    def get(cls, entity_id):
+        return db.session.get(cls, entity_id)
 
 
 class FileModel(BaseModel):

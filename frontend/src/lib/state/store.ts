@@ -18,6 +18,7 @@ import { studioPageReducer } from '@/features/studio/states/reducer'
 import mangaReducer from "@/features/manga/states/manga/slice"
 import { commentsReducer } from "@/features/comment/states/reducer"
 import { authReducer } from '@/features/auth/states/reducer'
+import searchReducer from "@/features/search/states/slice"
 
 const rootReducers = combineReducers({
   notifications: notificationsReducer,
@@ -37,7 +38,8 @@ const rootReducers = combineReducers({
   authProfileHistoryPage: authProfileHistoryPage,
   collectionPage: collectionPageReducer,
   manga: mangaReducer,
-  comments: commentsReducer
+  comments: commentsReducer,
+  search: searchReducer
 })
 
 export const makeStore = () => {

@@ -8,6 +8,7 @@ from .get_collections_list_handler import get_collections_list_handler
 from .save_collection_handler import save_collection_handler
 from .unsave_collection_handler import unsave_collection_handler
 from .get_collection_handler import get_collection_handler
+from .get_catalog_topics_list_handler import get_catalog_topics_list_handler
 
 __all__ = [
     "update_collection_handler", 
@@ -19,5 +20,6 @@ __all__ = [
     "get_collections_list_handler",
     "save_collection_handler",
     "unsave_collection_handler",
-    "get_collection_handler"
+    "get_collection_handler",
+    "get_catalog_topics_list_handler",
 ]

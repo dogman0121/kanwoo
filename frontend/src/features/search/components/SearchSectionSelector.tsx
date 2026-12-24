@@ -1,7 +1,8 @@
 import { BoxProps, styled, ToggleButton, ToggleButtonGroup } from "@mui/material";
 import { useContext } from "react";
 import SearchContext from "../context/SearchContext";
-import SearchSection from "../types/searchSection";
+import SearchSection from "../types/search-section";
+import { borderLeft } from "@mui/system";
 
 const SectionToggleGroup = styled(ToggleButtonGroup)(({theme}) => ({
     columnGap: theme.spacing(1),
@@ -14,16 +15,13 @@ const SectionToggleButton = styled(ToggleButton)(({theme}) => ({
     borderRadius: "6px",
     lineHeight: "1.4",
 
-    "&.MuiToggleButtonGroup-firstButton": {
+    "&.MuiToggleButtonGroup-firstButton, &.MuiToggleButtonGroup-lastButton, &.MuiToggleButtonGroup-middleButton": {
         borderRight: "inherit",
-        borderTopRightRadius: "inherit",
-        borderBottomRightRadius:"inherit",
-    },
-
-    "&.MuiToggleButtonGroup-lastButton": {
         borderLeft: "inherit",
         borderTopLeftRadius: "inherit",
         borderBottomLeftRadius: "inherit",
+        borderTopRightRadius: "inherit",
+        borderBottomRightRadius:"inherit",
     },
 }))
 
@@ -41,6 +39,7 @@ function SearchSectionSelector({ sx }: BoxProps) {
             onChange={handleChoose}
             exclusive
             sx={{
+                px: 0,
                 ...sx
             }}
         >

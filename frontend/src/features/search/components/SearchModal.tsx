@@ -2,7 +2,7 @@
 
 import { selectDeviceType } from "@/features/global/states/app/slice"
 import { useAppSelector } from "@/lib/state/hooks"
-import SearchProvider from "./SearchProvider"
+import SearchProvider from "../SearchProvider"
 import { Box, Divider, Modal, Paper, Typography } from "@mui/material"
 import ArrowBackRoundedIcon from '@mui/icons-material/ArrowBackRounded';
 import { useContext, useRef, useState, type KeyboardEvent } from "react"
@@ -236,7 +236,7 @@ export default function SearchModal({...props}: SearchModalProps) {
     const deviceType = useAppSelector(selectDeviceType)
     
     return (
-        <SearchProvider>
+        <SearchProvider infiniteScrollDisabled>
             {deviceType == "mobile" && (
                 <MobileModal {...props}/>
             )}

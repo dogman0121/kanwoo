@@ -146,11 +146,12 @@ function SearchProvider({
         if (!searchId) return
 
         if (!initializedRef.current && fromSearchParams) {
-            const {query, section, filters} = searchService.parseParams(searchParams)
+            const {query, section, filters, topic} = searchService.parseParams(searchParams)
 
             setQuery(query)
             setSection(section)
             setFilters(filters)
+            setTopic(topic)
 
             initializedRef.current = true
             firstFetchProtectRef.current = true

@@ -140,4 +140,6 @@ class CollectionRepository(BaseRepository):
                 Collection.privacy_id == Privacy.PUBLIC
             )
 
+        stmt = stmt.order_by(CatalogTopic.order.asc())
+
         return self.db_session.execute(stmt).scalars().all()

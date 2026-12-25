@@ -142,7 +142,6 @@ function SearchProvider({
 
 
     useEffect(() => {
-        // console.log(debouncedLoadResults, fromSearchParams, query, section, filters, initialized)
         if (!searchId) return
 
         if (!initializedRef.current && fromSearchParams) {

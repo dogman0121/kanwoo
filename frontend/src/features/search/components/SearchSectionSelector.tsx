@@ -39,7 +39,7 @@ function SearchSectionSelector({ sx }: BoxProps) {
             onChange={handleChoose}
             exclusive
             sx={{
-                px: 0,
+                p: 0,
                 ...sx
             }}
         >

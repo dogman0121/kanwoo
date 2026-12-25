@@ -62,6 +62,7 @@ export default function SearchTopics({
             direction="row"
             spacing={1}
             sx={{
+                overflowX: "auto",
                 ...sx
             }}
         >

@@ -1,40 +1,59 @@
-from typing import List
+from typing import TYPE_CHECKING, List
 
 from kanwoo.exceptions import ApiBadRequest, ApiNotFound, ApiForbidden
 from kanwoo.database import DBTransaction
 from kanwoo.profile.entity import AnonymousProfile
 from kanwoo.profile.models import Profile
+from kanwoo.notification.dto import CommentRepliedNotification
+
+if TYPE_CHECKING:
+    from kanwoo.notification.services import NotificationService
 
 from .repositories import CommentRepository
 from .permissions import CommentPolicy
 from .dto import CreateCommentDTO, SubthreadDTO, CommentContextDTO, CommentViewerContextDTO, SubthreadContextDTO
 from .models import Comment
 
-class CommentService:
+class CommentBatchLoader:
+    def __init__(self, comment_repo: CommentRepository):
+        self.comment_repo = comment_repo
+
+    def load(self, ids: list[int]) -> dict[int, Comment]:
+        comments_ids = set(ids)
+        if not comments_ids:
+            return {}
+        comments = self.comment_repo.get_comments_by_ids(comments_ids)
+
+        dct = {}
+        for comment in comments:
+            dct[comment.id] = comment
+
+        return dct
+
+
+class CommentCRUDService:
 
     def __init__(
         self,
         comment_repo: CommentRepository,
-        comment_policy: CommentPolicy,
         db_transaction: DBTransaction
     ):
         self.comment_repo = comment_repo
-        self.comment_policy = comment_policy
         self.db_transaction = db_transaction
 
-    def user_get_comment_by_id(self, actor: AnonymousProfile | Profile, comment_id):
-        comment = self.comment_repo.get_comment_by_id_from_user(actor.id, comment_id)
+    def get_comment_by_id(self, comment_id: int):
+        comment = self.comment_repo.get_comment_by_id(comment_id)
 
         if comment is None:
             raise ApiNotFound()
 
         return comment
 
-    def user_create_manga_comment(self, actor, manga, create_comment_dto: CreateCommentDTO):
+    def create_manga_comment(self, creator_id: int, manga, create_comment_dto: CreateCommentDTO):
         with self.db_transaction:
             comment = Comment(
                 text=create_comment_dto.text,
-                creator_id=actor.id
+                creator_id=creator_id
             )
             self.comment_repo.create_comment(comment)
 
@@ -44,13 +63,13 @@ class CommentService:
 
         return comment
 
-    def user_create_chapter_comment(self, actor, chapter, create_comment_dto: CreateCommentDTO):
+    def create_chapter_comment(self, creator_id: int, chapter, create_comment_dto: CreateCommentDTO):
         with self.db_transaction:
             comment = Comment(
                 text=create_comment_dto.text,
-                creator_id=actor.id
+                creator_id=creator_id
             )
-            comment.add()
+            self.comment_repo.create_comment(comment)
 
             self.db_transaction.flush()
             
@@ -58,7 +77,56 @@ class CommentService:
 
         return comment
 
-    def user_create_comment_reply(self, actor, parent_comment, create_comment_dto):
+    def delete_comment(self, comment: Comment):
+        with self.db_transaction:
+            self.comment_repo.delete_comment(comment)
+
+
+class CommentPublicService:
+    def __init__(
+        self,
+        comment_repo: CommentRepository,
+        comment_crud_service: CommentCRUDService,
+        comment_policy: CommentPolicy,
+    ):
+        self.comment_repo = comment_repo
+        self.comment_crud_service = comment_crud_service
+        self.comment_policy = comment_policy
+
+    def get_comment_by_id(self, actor: AnonymousProfile | Profile, comment_id: int):
+        comment = self.comment_repo.get_comment_by_id_from_user(actor.id, comment_id)
+        if comment is None:
+            raise ApiNotFound()
+        return comment
+
+    def create_manga_comment(self, actor: Profile, manga, create_comment_dto: CreateCommentDTO):
+        if not self.comment_policy.can_create(actor):
+            raise ApiForbidden()
+        return self.comment_crud_service.create_manga_comment(actor.id, manga, create_comment_dto)
+
+    def create_chapter_comment(self, actor: Profile, chapter, create_comment_dto: CreateCommentDTO):
+        if not self.comment_policy.can_create(actor):
+            raise ApiForbidden()
+        return self.comment_crud_service.create_chapter_comment(actor.id, chapter, create_comment_dto)
+
+    def delete_comment(self, actor: Profile, comment: Comment):
+        if not self.comment_policy.can_delete(actor, comment):
+            raise ApiForbidden()
+        return self.comment_crud_service.delete_comment(comment)
+
+
+class CommentReplyService:
+    def __init__(
+        self,
+        comment_repo: CommentRepository,
+        notification_service: 'NotificationService',
+        db_transaction: DBTransaction,
+    ):
+        self.comment_repo = comment_repo
+        self.notification_service = notification_service
+        self.db_transaction = db_transaction
+
+    def reply(self, actor: Profile, parent_comment: Comment, create_comment_dto: CreateCommentDTO) -> Comment:
         with self.db_transaction:
             comment = Comment(
                 text=create_comment_dto.text,
@@ -74,16 +142,21 @@ class CommentService:
                 comment.subthread_root_id = parent_comment.subthread_root_id
 
             self.comment_repo.create_comment(comment)
+            self.db_transaction.flush()
 
+            if actor.id != parent_comment.creator_id:
+                self.notification_service.create(
+                    parent_comment.creator_id,
+                    CommentRepliedNotification(reply_id=comment.id),
+                )
 
         return comment
 
-    def user_delete_comment(self, actor, comment):
-        with self.db_transaction:
-            if not(self.comment_policy.can_delete(actor, comment)):
-                raise ApiForbidden()
-            
-            self.comment_repo.delete_comment(comment)
+
+class CommentService:
+    def __init__(self, comment_repo: CommentRepository, db_transaction: DBTransaction):
+        self.comment_repo = comment_repo
+        self.db_transaction = db_transaction
 
     def user_get_comment_replies(self, actor: AnonymousProfile | Profile, comment, cursor, limit):
 

@@ -20,7 +20,7 @@ export default function NameTranslations({
         <Box
             {...props}
         >
-            <Typography variant="h3">Другие названия</Typography>
+            <Typography variant="h4">Другие названия</Typography>
             <Breadcrumbs sx={{mt: theme.spacing(1)}}>
                 {nameTranslations?.map((name: {lang: Language, name: string}) => (
                     <Typography 

@@ -6,7 +6,7 @@ from kanwoo.exceptions import ApiBadRequest
 from kanwoo.profile.middleware import profile_required
 from kanwoo.chapter.services.chapter import ChapterService
 from kanwoo.manga.services import MangaService
-from kanwoo.comment.services import CommentService
+from kanwoo.comment.services import CommentPublicService, CommentService
 from kanwoo.comment.schemas import CreateCommentSchema, GetCommentSchema, GetCommentContextSchema
 from kanwoo.comment.dto import CreateCommentDTO
 
@@ -16,6 +16,7 @@ def create_comment_handler(
     current_profile,
     chapter_service: ChapterService = Provide[AppContainer.chapter_container.chapter_service],
     comment_service: CommentService = Provide[AppContainer.comment_container.comment_service],
+    comment_public_service: CommentPublicService = Provide[AppContainer.comment_container.comment_public_service],
     manga_service: MangaService = Provide[AppContainer.manga_container.manga_service],
 ):
 
@@ -28,11 +29,11 @@ def create_comment_handler(
     if "manga_id" in comment_create_schema:
         manga = manga_service.user_get_manga_by_slug(current_profile, comment_create_schema.get("manga_id"))
 
-        comment = comment_service.user_create_manga_comment(current_profile, manga, comment_create_dto)
+        comment = comment_public_service.create_manga_comment(current_profile, manga, comment_create_dto)
     elif "chapter_id" in comment_create_schema:
         chapter = chapter_service.user_get_chapter_by_id(current_profile, comment_create_schema.get("chapter_id"))
 
-        comment = comment_service.user_create_chapter_comment(current_profile, chapter, comment_create_dto)
+        comment = comment_public_service.create_chapter_comment(current_profile, chapter, comment_create_dto)
     else:
         raise ApiBadRequest({
             "message": ["chapter_id or manga_slug must be not null."]

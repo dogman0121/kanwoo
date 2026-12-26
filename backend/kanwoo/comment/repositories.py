@@ -11,6 +11,14 @@ from .models import Comment, MangaComment, ChapterComment, Vote
 
 class CommentRepository(BaseRepository):
 
+    def get_comment_by_id(self, comment_id: int):
+        query = select(Comment).where(Comment.id == comment_id)
+        return self.db_session.execute(self._add_options(query, None)).scalar()
+
+    def get_comments_by_ids(self, ids: list[int]):
+        stmt = select(Comment).where(Comment.id.in_(ids), Comment.is_deleted.is_(False))
+        return self.db_session.execute(stmt).scalars().all()
+
     def _add_options(self, q, profile_id: Optional[int]):
         child = aliased(Comment, name="child_comment")
 

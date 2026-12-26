@@ -23,6 +23,7 @@ from kanwoo.settings.containers import SettingsContainer
 from kanwoo.comment.containers import CommentContainer
 from kanwoo.post.containers import PostContainer
 from kanwoo.notification.containers import NotificationContainer
+from kanwoo.notification.conf import NotificationConfig
 from kanwoo.flask_admin.containers import FlaskAdminContainer
 
 class AppContainer(containers.DeclarativeContainer):
@@ -86,11 +87,25 @@ class AppContainer(containers.DeclarativeContainer):
         db_session=db_session
     )
 
+    comment_container = providers.Container(
+        CommentContainer,
+        db_session=db_session,
+        db_transaction=db_transaction,
+    )
+
+    notification_config = providers.Configuration(default={
+        'SUBSCRIPTION_WINDOW_HOURS': NotificationConfig.SUBSCRIPTION_WINDOW_HOURS,
+    })
+
     notification_container = providers.Container(
         NotificationContainer,
+        config=notification_config,
+        comment_batch_loader=comment_container.comment_batch_loader,
         db_session=db_session,
         db_transaction=db_transaction
     )
+
+    comment_container.notification_service.override(notification_container.notification_service)
 
     profile_container = providers.Container(
         ProfileContainer,
@@ -100,6 +115,8 @@ class AppContainer(containers.DeclarativeContainer):
         image_service_factory=image_service_factory,
         db_transaction=db_transaction
     )
+
+    notification_container.profile_batch_loader.override(profile_container.profile_batch_loader)
 
     manga_container = providers.Container(
         MangaContainer,
@@ -184,12 +201,6 @@ class AppContainer(containers.DeclarativeContainer):
 
     post_container = providers.Container(
         PostContainer,
-        db_session=db_session,
-        db_transaction=db_transaction
-    )
-
-    comment_container = providers.Container(
-        CommentContainer,
         db_session=db_session,
         db_transaction=db_transaction
     )

@@ -8,7 +8,7 @@ import ProgressItem from "./ProgressItem"
 export default function HistoryDateGroup({ date }: { date: string }) {
     const entries = useAppSelector(state => selectDateHistory(state, date))
     return (
-        <DateListGroup date={date}>
+        <DateListGroup date={date} allowHide={false}>
             {entries.map(entry => <ProgressItem key={entry.progress.id} {...entry} />)}
         </DateListGroup>
     )

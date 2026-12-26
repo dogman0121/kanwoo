@@ -7,10 +7,25 @@ from kanwoo.repositories import BaseRepository
 
 from kanwoo.profile.models import Profile
 from .models import Notification, NotificationSettings
+from .entity import NotificationTypeEnum
 
 
 class NotificationRepository(BaseRepository):
     model = Notification
+
+    def lock_recipient(self, recipient_id: int):
+        self.db_session.scalar(
+            select(Profile.id).where(Profile.id == recipient_id).with_for_update()
+        )
+
+    def has_recent_subscription(self, recipient_id: int, subscriber_id: int, since: datetime) -> bool:
+        query = select(Notification.id).where(
+            Notification.recipient_id == recipient_id,
+            Notification.type_id == NotificationTypeEnum.PROFILE_SUBSCRIBED.value,
+            Notification.detail['subscriber_id'].as_integer() == subscriber_id,
+            Notification.created_at > since,
+        )
+        return self.db_session.scalar(select(query.exists()))
 
     def get_settings(self, profile_id, *, lock=False):
         if lock:

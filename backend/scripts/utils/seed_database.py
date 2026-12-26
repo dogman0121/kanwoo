@@ -10,6 +10,23 @@ from kanwoo.profile.models import Profile
 from kanwoo.moderation.models import ModerationStatusType, MangaModerationStatus
 from kanwoo.manga.models import Type, Status, Adult, Genre, Manga
 from kanwoo.translation.models import ReadingMode
+from kanwoo.notification.entity import NotificationTypeEnum
+from kanwoo.notification.models import NotificationType
+
+
+def create_notification_types(session: Session):
+    names = {
+        NotificationTypeEnum.PROFILE_SUBSCRIBED: "подписка на профиль",
+        NotificationTypeEnum.COMMENT_LIKED: "лайк комментария",
+        NotificationTypeEnum.COMMENT_REPLIED: "ответ на комментарий",
+        NotificationTypeEnum.COMMENT_DELETED: "удаление комментария",
+        NotificationTypeEnum.TRANSLATION_CHAPTER_ADDED: "новая глава перевода",
+        NotificationTypeEnum.MANGA_MODERATED: "модерация манги",
+    }
+    session.add_all([
+        NotificationType(id=notification_type.value, name=name)
+        for notification_type, name in names.items()
+    ])
 
 def create_privacy(session: Session):
     privacy1 = Privacy(name="приватный")
@@ -163,6 +180,7 @@ def create_lookup_tables(session: Session):
     create_adult(session)
 
     create_manga_lookup(session)
+    create_notification_types(session)
 
 def create_entities(session: Session):
     print("Создание сущностей")
@@ -186,4 +204,3 @@ def seed_database():
         create_entities(session)
 
         session.commit()
-    

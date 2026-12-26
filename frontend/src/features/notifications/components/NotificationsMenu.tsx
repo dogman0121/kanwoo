@@ -5,6 +5,7 @@ import {
     Box,
     Button,
     Divider,
+    List,
     Menu,
     Typography
 } from "@mui/material"
@@ -13,7 +14,7 @@ import Link from "next/link"
 import { routes, toHref } from "@/constants/routes/main.routes"
 import { selectUnredNotificationsCount } from "@/features/auth/states/auth-profile/auth-profile.slice"
 import { useAppSelector } from "@/lib/state/hooks"
-import NotificationsList from "./NotificationsList"
+import NotificationsMenuList from "./NotificationsMenuList"
 import ReadAllNotificationsButton from "./ReadAllNotificationsButton"
 
 export default function NotificationsMenu() {
@@ -67,7 +68,8 @@ export default function NotificationsMenu() {
                             display: "flex",
                             flexDirection: "row",
                             alignItems: "center",
-                            justifyContent: "space-between"
+                            justifyContent: "space-between",
+                            pb: 1
                         }}
                     >
                         <Box></Box>
@@ -82,16 +84,17 @@ export default function NotificationsMenu() {
                         </Typography>
                         <ReadAllNotificationsButton />
                     </Box>
-                    <Divider sx={{ my: 1 }} />
-                    <Box
+                    <Divider sx={{ m: 0 }} />
+                    <List
+                        component="div"
                         sx={{
                             maxHeight: "60vh",
                             overflowY: "auto"
                         }}
                     >
-                        <NotificationsList view="menu" />
-                    </Box>
-                    <Divider />
+                        <NotificationsMenuList />
+                    </List>
+                    <Divider sx={{ m: 0 }} />
                     <Box>
                         <Button
                             component={Link}
@@ -104,7 +107,7 @@ export default function NotificationsMenu() {
                                 px: 2,
                                 
                                 bgcolor: 'none',
-                                borderRadius: 0
+                                borderRadius: 0,
                             }}
                         >
                             Показать все уведомления

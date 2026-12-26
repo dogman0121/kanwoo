@@ -1,6 +1,7 @@
 from marshmallow import Schema, ValidationError, fields, validate, validates_schema
 
 from .entity import NotificationDeleteModeEnum
+from .dto import CommentRepliedNotificationDetail, ProfileSubscribedNotificationDetail
 
 
 class NotificationSettingsSchema(Schema):
@@ -11,12 +12,37 @@ class NotificationSettingsSchema(Schema):
     comment_likes = fields.Boolean(dump_default=True)
 
 
+class NotificationReplySchema(Schema):
+    id = fields.Integer()
+    text = fields.String()
+    creator_id = fields.Integer()
+
+
+class CommentRepliedNotificationDetailSchema(Schema):
+    reply = fields.Nested(NotificationReplySchema, allow_none=True)
+
+
+class ProfileSubscribedNotificationDetailSchema(Schema):
+    subscriber = fields.Nested(
+        'GetProfileSchema',
+        only=('id', 'slug', 'name', 'avatar'),
+        allow_none=True,
+    )
+
+
 class NotificationSchema(Schema):
     id = fields.Integer()
     type_id = fields.Integer()
-    detail = fields.Dict()
+    detail = fields.Method('dump_detail')
     created_at = fields.DateTime()
     read_at = fields.DateTime(allow_none=True)
+
+    def dump_detail(self, notification):
+        if isinstance(notification.detail, CommentRepliedNotificationDetail):
+            return CommentRepliedNotificationDetailSchema().dump(notification.detail)
+        if isinstance(notification.detail, ProfileSubscribedNotificationDetail):
+            return ProfileSubscribedNotificationDetailSchema().dump(notification.detail)
+        return notification.detail
 
 
 class NotificationListSchema(Schema):

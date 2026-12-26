@@ -1,12 +1,13 @@
 import "@testing-library/jest-dom"
+import { formatDate } from "@/components/date-list/format-date"
 import { act, fireEvent, render, screen, waitFor } from "@testing-library/react"
 import { combineReducers, configureStore } from "@reduxjs/toolkit"
 import { Provider } from "react-redux"
-import reducer, { deleteNotifications, loadNotifications, readAllNotifications, setAllNotificationsSelected, setNotificationSelected } from "@/features/notifications/states/slice"
+import reducer, { deleteNotifications, loadMenuNotifications, loadPageNotifications, readAllNotifications, setAllNotificationsSelected, setNotificationSelected } from "@/features/notifications/states/slice"
 import authReducer, { setAuthProfile } from "@/features/auth/states/auth-profile/auth-profile.slice"
 import appReducer from "@/features/global/states/app/slice"
 import { notificationsClientAPI as api } from "@/features/notifications/api/client.api"
-import NotificationsList from "@/features/notifications/components/NotificationsList"
+import NotificationsMenuList from "@/features/notifications/components/NotificationsMenuList"
 import NotificationsMenu from "@/features/notifications/components/NotificationsMenu"
 import NotificationsPage from "@/features/notifications/pages/NotificationsPage"
 import ReadAllNotificationsButton from "@/features/notifications/components/ReadAllNotificationsButton"
@@ -14,8 +15,9 @@ import NotificationItem from "@/features/notifications/components/NotificationIt
 import AuthProfileProvider from "@/app/_components/AuthProfileProvider"
 import CommentDatePassed from "@/features/comment/components/ui/CommentDatePassed"
 import type Notification from "@/features/notifications/types/notification.type"
+import { NotificationType } from "@/features/notifications/types/notification.type"
 import type { AuthProfile } from "@/types/profile"
-import type { ReactNode } from "react"
+import { StrictMode, type ReactNode } from "react"
 
 jest.mock("@/features/notifications/api/client.api", () => ({ notificationsClientAPI: {
     list: jest.fn(), readAll: jest.fn(), remove: jest.fn(),
@@ -34,10 +36,14 @@ jest.mock("react-infinite-scroll-component", () => ({ __esModule: true,
     },
 }))
 const profile = { id: 1, name: "Тест", unread_notifications_count: 2 } as AuthProfile
-const entry = (id: number, type_id = 5, read_at: string | null = null): Notification => ({
-    id, type_id, read_at, detail: { status: 2, message: "Сообщение " + id },
-    created_at: id === 3 ? "2026-11-30T12:00:00" : "2026-12-01T12:00:00",
-})
+const entry = (id: number, type_id = NotificationType.MangaModerated, read_at: string | null = null): Notification => {
+    const common = { id, read_at, created_at: id === 3 ? "2026-11-30T12:00:00" : "2026-12-01T12:00:00" }
+    if (type_id === NotificationType.ProfileSubscribed)
+        return { ...common, type_id, detail: { subscriber: null } }
+    if (type_id === NotificationType.CommentReplied)
+        return { ...common, type_id, detail: { reply: null } }
+    return { ...common, type_id, detail: { status: 2, message: "Сообщение " + id } }
+}
 const page = (data = [entry(1), entry(2)], page = 1, total = data.length) => ({
     data, pagination: { page, per_page: 20, total_count: total }, metadata: null, context: null, permission: null,
 })
@@ -58,6 +64,49 @@ beforeEach(() => {
     jest.mocked(api.remove).mockResolvedValue({ data: { success: true } } as never)
 })
 
+test.each(["menu", "page"] as const)("expanded subscription and reply details render in the %s list", async view => {
+    jest.mocked(api.list).mockResolvedValue(page([
+        { ...entry(1), type_id: NotificationType.ProfileSubscribed,
+            detail: { subscriber: { id: 8, slug: "reader", name: "Читатель", avatar: null } } },
+        { ...entry(2), type_id: NotificationType.CommentReplied,
+            detail: { reply: { id: 4, text: "Текст ответа из API", creator_id: 8 } } },
+    ]))
+    const store = createStore()
+    const List = view === "menu" ? NotificationsMenuList : NotificationsPage
+    render(<Provider store={store}><List /></Provider>)
+
+    expect(await screen.findByText("Читатель подписался на ваш профиль.")).toBeInTheDocument()
+    expect(screen.getByText("Текст ответа из API")).toBeInTheDocument()
+    expect(screen.getByRole("link")).toHaveAttribute("href", "/profiles/reader?")
+    const replyButton = screen.queryByRole("button", { name: /Ответ на комментарий/ })
+    if (view === "menu") {
+        expect(replyButton).toBeInTheDocument()
+        expect(replyButton).toHaveAttribute("tabindex", "0")
+        expect(replyButton).toHaveTextContent("Текст ответа из API")
+        expect(replyButton!.querySelector('[aria-label="Не прочитано"]')).not.toBeNull()
+        const profileLink = screen.getByRole("link")
+        expect(profileLink).toHaveTextContent("Читатель подписался на ваш профиль.")
+        expect(profileLink.querySelector('[aria-label="Не прочитано"]')).not.toBeNull()
+        expect(profileLink.querySelector('a, button, [role="button"]')).toBeNull()
+    } else {
+        expect(replyButton).not.toBeInTheDocument()
+    }
+    expect(api.list).toHaveBeenCalledWith(1, view === "menu" ? 5 : 20)
+    expect(screen.queryAllByRole("checkbox", { name: /Выбрать уведомление/ })).toHaveLength(view === "page" ? 2 : 0)
+})
+
+test("page date groups stay visible when their headings are clicked", async () => {
+    const store = createStore()
+    render(<Provider store={store}><NotificationsPage desktop /></Provider>)
+    await screen.findByText("Сообщение 1")
+    const heading = screen.getByRole("heading", { name: formatDate("2026-12-01") })
+    expect(screen.queryByRole("button", { name: formatDate("2026-12-01") })).toBeNull()
+    fireEvent.click(heading)
+    expect(screen.getByRole("region", { name: formatDate("2026-12-01") })).toBeVisible()
+    expect(screen.getByText("Сообщение 1")).toBeVisible()
+    expect(screen.getByText("Сообщение 2")).toBeVisible()
+})
+
 test("menu loads five recent notifications and links to the full page without marking read", async () => {
     const store = createStore()
     render(<Provider store={store}><NotificationsMenu /></Provider>)
@@ -69,13 +118,75 @@ test("menu loads five recent notifications and links to the full page without ma
     expect(api.readAll).not.toHaveBeenCalled()
 })
 
+test.each([false, true])("opening the page reads notifications once and clears counters (desktop=%s)", async desktop => {
+    const store = createStore()
+    let finishRead!: (value: Awaited<ReturnType<typeof api.readAll>>) => void
+    jest.mocked(api.readAll).mockReturnValueOnce(new Promise(resolve => { finishRead = resolve }))
+    jest.mocked(api.list).mockResolvedValue(page([entry(1, 5, "2026-12-26T12:00:00Z")]))
+    const content = (isDesktop: boolean) => (
+        <StrictMode><Provider store={store}><NotificationsPage desktop={isDesktop} /></Provider></StrictMode>
+    )
+    const view = render(content(desktop))
+
+    expect(api.readAll).toHaveBeenCalledTimes(1)
+    expect(api.list).not.toHaveBeenCalled()
+    expect(store.getState().auth.authProfile.profile.profile?.unread_notifications_count).toBe(2)
+
+    await act(async () => { finishRead({ data: { success: true } } as never) })
+    await waitFor(() => expect(store.getState().notifications.reading).toBe(false))
+    expect(store.getState().auth.authProfile.profile.profile?.unread_notifications_count).toBe(0)
+    expect(screen.queryAllByLabelText("Не прочитано")).toHaveLength(0)
+    expect(api.list).toHaveBeenCalledTimes(2)
+    expect(api.list).toHaveBeenNthCalledWith(1, 1, 5)
+    expect(api.list).toHaveBeenNthCalledWith(2, 1, 20)
+
+    view.rerender(content(desktop))
+    expect(api.readAll).toHaveBeenCalledTimes(1)
+    view.rerender(content(!desktop))
+    expect(api.readAll).toHaveBeenCalledTimes(1)
+    expect(api.list).toHaveBeenCalledTimes(2)
+
+    view.unmount()
+    render(content(desktop))
+    await waitFor(() => expect(store.getState().notifications.reading).toBe(false))
+    expect(api.readAll).toHaveBeenCalledTimes(2)
+})
+
+test("failed automatic reading retains counters, loads the list and retries on reopening", async () => {
+    const store = createStore()
+    jest.mocked(api.readAll).mockRejectedValueOnce(new Error("offline"))
+    const view = render(<Provider store={store}><NotificationsPage /></Provider>)
+
+    expect(await screen.findByText("Сообщение 1")).toBeInTheDocument()
+    expect(store.getState().auth.authProfile.profile.profile?.unread_notifications_count).toBe(2)
+    expect(store.getState().global.app.ui.snackbar.context.message).toContain("Не удалось прочитать")
+    expect(api.readAll).toHaveBeenCalledTimes(1)
+    expect(api.list).toHaveBeenCalledTimes(1)
+    expect(api.list).toHaveBeenCalledWith(1, 20)
+
+    view.unmount()
+    render(<Provider store={store}><NotificationsPage /></Provider>)
+    await waitFor(() => expect(store.getState().notifications.reading).toBe(false))
+    expect(api.readAll).toHaveBeenCalledTimes(2)
+    expect(store.getState().auth.authProfile.profile.profile?.unread_notifications_count).toBe(0)
+})
+
+test("the page does not send a read request without an active profile", () => {
+    const store = createStore()
+    store.dispatch(setAuthProfile(null))
+    render(<Provider store={store}><NotificationsPage /></Provider>)
+    expect(api.readAll).not.toHaveBeenCalled()
+    expect(api.list).not.toHaveBeenCalled()
+})
+
 test("page groups dates and appends the next API page without duplicates", async () => {
     const store = createStore()
-    jest.mocked(api.list).mockResolvedValueOnce(page([entry(1), entry(2)], 1, 21))
-        .mockResolvedValueOnce(page([entry(2), entry(3)], 2, 21))
+    jest.mocked(api.list).mockImplementation(async (number = 1, perPage = 20) => perPage === 5
+        ? page([])
+        : number === 1 ? page([entry(1), entry(2)], 1, 21) : page([entry(2), entry(3)], 2, 21))
     render(<Provider store={store}><NotificationsPage desktop /></Provider>)
     expect(await screen.findByText("Сообщение 1")).toBeInTheDocument()
-    fireEvent.click(screen.getByRole("button", { name: "Следующая страница" }))
+    fireEvent.click(await screen.findByRole("button", { name: "Следующая страница" }))
     expect(await screen.findByText("Сообщение 3")).toBeInTheDocument()
     expect(api.list).toHaveBeenLastCalledWith(2, 20)
     expect(screen.getAllByRole("heading", { level: 2 })).toHaveLength(2)
@@ -85,7 +196,7 @@ test("page groups dates and appends the next API page without duplicates", async
 
 test("read all refreshes notifications and clears the local unread count", async () => {
     const store = createStore()
-    render(<Provider store={store}><ReadAllNotificationsButton /><NotificationsList /></Provider>)
+    render(<Provider store={store}><ReadAllNotificationsButton /><NotificationsMenuList /></Provider>)
     await screen.findByText("Сообщение 1")
     jest.mocked(api.list).mockResolvedValue(page([entry(1, 5, "2026-12-02T00:00:00")]))
     fireEvent.click(screen.getByRole("button", { name: "Прочитать все" }))
@@ -97,7 +208,7 @@ test("read all refreshes notifications and clears the local unread count", async
 
 test("failed reading preserves entries and count and allows retry", async () => {
     const store = createStore()
-    await store.dispatch(loadNotifications({ view: "page" }))
+    await store.dispatch(loadPageNotifications())
     jest.mocked(api.readAll).mockRejectedValueOnce(new Error("offline"))
     await store.dispatch(readAllNotifications())
     expect(store.getState().notifications.page.items.map(item => item.id)).toEqual([1, 2])
@@ -107,13 +218,21 @@ test("failed reading preserves entries and count and allows retry", async () => 
     expect(store.getState().global.app.ui.snackbar.context.type).toBe("error")
 })
 
-test("list failure can be retried and an empty response has an explicit state", async () => {
+test.each(["menu", "page"] as const)("%s list failure can be retried and an empty response has an explicit state", async view => {
     const store = createStore()
-    jest.mocked(api.list).mockRejectedValueOnce(new Error("offline")).mockResolvedValueOnce(page([]))
-    render(<Provider store={store}><NotificationsList /></Provider>)
-    fireEvent.click(await screen.findByRole("button", { name: "Повторить загрузку" }))
+    let fail = true
+    jest.mocked(api.list).mockImplementation(async (_page = 1, perPage = 20) => {
+        if (fail && perPage === (view === "menu" ? 5 : 20)) {
+            fail = false
+            throw new Error("offline")
+        }
+        return page([])
+    })
+    const List = view === "menu" ? NotificationsMenuList : NotificationsPage
+    render(<Provider store={store}><List /></Provider>)
+    fireEvent.click(await screen.findByRole("button", { name: "Обновить" }))
     expect(await screen.findByText("У вас пока нет уведомлений.")).toBeInTheDocument()
-    expect(api.list).toHaveBeenLastCalledWith(1, 20)
+    expect(api.list).toHaveBeenLastCalledWith(1, view === "menu" ? 5 : 20)
 })
 
 test("profile and manga events have different visual components and unknown types have a fallback", () => {
@@ -124,7 +243,7 @@ test("profile and manga events have different visual components and unknown type
     expect(screen.getByTestId("MenuBookRoundedIcon")).toBeInTheDocument()
     expect(screen.queryByRole("link")).not.toBeInTheDocument()
     expect(screen.queryByRole("button")).not.toBeInTheDocument()
-    rerender(<NotificationItem notification={entry(1, 100)} />)
+    rerender(<NotificationItem notification={{ ...entry(1), type_id: 100 }} />)
     expect(screen.getByText("Новое уведомление")).toBeInTheDocument()
 })
 
@@ -141,6 +260,7 @@ test("mobile page offers selection and deletion without read-all", async () => {
     const store = createStore()
     render(<Provider store={store}><NotificationsPage /></Provider>)
     expect(await screen.findByText("Сообщение 1")).toBeInTheDocument()
+    await waitFor(() => expect(store.getState().notifications.reading).toBe(false))
     expect(screen.getByRole("heading", { name: "Уведомления" })).toBeInTheDocument()
     expect(screen.queryByRole("button", { name: "Прочитать все" })).not.toBeInTheDocument()
     expect(screen.getByRole("checkbox", { name: "Выбрать все" })).toBeEnabled()
@@ -150,9 +270,11 @@ test("mobile page offers selection and deletion without read-all", async () => {
 
 test("selected deletion waits for success then reloads the page and menu and updates count", async () => {
     const store = createStore()
-    await store.dispatch(loadNotifications({ view: "menu" }))
+    await store.dispatch(loadMenuNotifications())
     render(<Provider store={store}><NotificationsPage desktop /></Provider>)
     await screen.findByText("Сообщение 1")
+    await waitFor(() => expect(store.getState().notifications.reading).toBe(false))
+    jest.mocked(api.list).mockClear()
     expect(screen.queryByRole("button", { name: "Прочитать все" })).not.toBeInTheDocument()
     expect(screen.getByRole("button", { name: "Удалить" })).toBeDisabled()
     fireEvent.click(screen.getByRole("checkbox", { name: "Выбрать уведомление 1" }))
@@ -162,6 +284,7 @@ test("selected deletion waits for success then reloads the page and menu and upd
     jest.mocked(api.list).mockResolvedValue(page([entry(2)]))
     fireEvent.click(screen.getByRole("button", { name: "Удалить" }))
     expect(api.remove).toHaveBeenCalledWith("selected", [1])
+    expect(store.getState().notifications.page.items.map(item => item.id)).toEqual([1, 2])
     expect(screen.getByText("Сообщение 1")).toBeInTheDocument()
     expect(screen.getByRole("button", { name: "Удалить" })).toBeDisabled()
     expect(screen.getByRole("checkbox", { name: "Выбрать уведомление 1" })).toBeDisabled()
@@ -173,20 +296,22 @@ test("selected deletion waits for success then reloads the page and menu and upd
     expect(store.getState().notifications.menu.items.map(item => item.id)).toEqual([2])
     expect(store.getState().notifications.selectedIDs).toEqual([])
     expect(store.getState().auth.authProfile.profile.profile?.unread_notifications_count).toBe(0)
-    expect(api.list).toHaveBeenNthCalledWith(3, 1, 5)
-    expect(api.list).toHaveBeenNthCalledWith(4, 1, 20)
+    expect(api.list).toHaveBeenNthCalledWith(1, 1, 5)
+    expect(api.list).toHaveBeenNthCalledWith(2, 1, 20)
 })
 
 test("select all applies to unloaded notifications and includes subsequently loaded pages", async () => {
     const store = createStore()
-    jest.mocked(api.list).mockResolvedValueOnce(page([entry(1), entry(2)], 1, 21))
-        .mockResolvedValueOnce(page([entry(3)], 2, 21))
-        .mockResolvedValue(page([]))
+    jest.mocked(api.list).mockImplementation(async (number = 1, perPage = 20) => perPage === 5
+        ? page([])
+        : number === 1 ? page([entry(1), entry(2)], 1, 21) : page([entry(3)], 2, 21))
     render(<Provider store={store}><NotificationsPage desktop /></Provider>)
     await screen.findByText("Сообщение 1")
+    await waitFor(() => expect(store.getState().notifications.reading).toBe(false))
     fireEvent.click(screen.getByRole("checkbox", { name: "Выбрать все" }))
     fireEvent.click(screen.getByRole("button", { name: "Следующая страница" }))
     expect(await screen.findByRole("checkbox", { name: "Выбрать уведомление 3" })).toBeChecked()
+    jest.mocked(api.list).mockResolvedValue(page([]))
     fireEvent.click(screen.getByRole("button", { name: "Удалить" }))
     expect(await screen.findByText("У вас пока нет уведомлений.")).toBeInTheDocument()
     expect(api.remove).toHaveBeenCalledWith("all", [])
@@ -195,7 +320,7 @@ test("select all applies to unloaded notifications and includes subsequently loa
 
 test("deselecting an item after select all keeps the other loaded items selected", async () => {
     const store = createStore()
-    await store.dispatch(loadNotifications({ view: "page" }))
+    await store.dispatch(loadPageNotifications())
     store.dispatch(setAllNotificationsSelected(true))
     store.dispatch(setNotificationSelected({ id: 1, selected: false }))
     expect(store.getState().notifications.allSelected).toBe(false)
@@ -206,7 +331,7 @@ test("deselecting an item after select all keeps the other loaded items selected
 
 test("deletion failure retains notifications, selection and unread count", async () => {
     const store = createStore()
-    await store.dispatch(loadNotifications({ view: "page" }))
+    await store.dispatch(loadPageNotifications())
     store.dispatch(setNotificationSelected({ id: 1, selected: true }))
     jest.mocked(api.remove).mockRejectedValueOnce(new Error("offline"))
     const result = await store.dispatch(deleteNotifications())
@@ -267,7 +392,7 @@ test("the initial unread count comes from the authenticated backend profile", ()
 })
 
 
-test("initial loading and pagination each show exactly one spinner", async () => {
+test("initial loading, pagination and retry each show exactly one spinner", async () => {
     mockUseActualInfiniteScroll = true
     const originalObserver = Object.getOwnPropertyDescriptor(globalThis, "IntersectionObserver")
     let intersect!: IntersectionObserverCallback
@@ -282,15 +407,21 @@ test("initial loading and pagination each show exactly one spinner", async () =>
 
     let resolveFirst!: (value: ReturnType<typeof page>) => void
     let resolveNext!: (value: ReturnType<typeof page>) => void
+    let rejectNext!: (reason: Error) => void
     jest.mocked(api.list)
-        .mockReturnValueOnce(new Promise(resolve => { resolveFirst = resolve }))
-        .mockReturnValueOnce(new Promise(resolve => { resolveNext = resolve }))
+        .mockImplementation((number = 1, perPage = 20) => perPage === 5
+            ? Promise.resolve(page([]))
+            : new Promise((resolve, reject) => {
+                if (number === 1) resolveFirst = resolve
+                else { resolveNext = resolve; rejectNext = reject }
+            }))
 
     try {
         const store = createStore()
         const view = render(<Provider store={store}><NotificationsPage desktop /></Provider>)
         expect(screen.getAllByRole("progressbar")).toHaveLength(1)
 
+        await waitFor(() => expect(api.list).toHaveBeenCalledWith(1, 20))
         await act(async () => { resolveFirst(page([entry(1), entry(2)], 1, 21)) })
         expect(screen.queryByRole("progressbar")).not.toBeInTheDocument()
 
@@ -298,6 +429,13 @@ test("initial loading and pagination each show exactly one spinner", async () =>
             intersect([{ isIntersecting: true } as IntersectionObserverEntry], {} as IntersectionObserver)
         })
         expect(api.list).toHaveBeenLastCalledWith(2, 20)
+        expect(screen.getAllByRole("progressbar")).toHaveLength(1)
+
+        await act(async () => { rejectNext(new Error("offline")) })
+        expect(screen.queryByRole("progressbar")).not.toBeInTheDocument()
+        fireEvent.click(screen.getByRole("button", { name: "Обновить" }))
+        expect(api.list).toHaveBeenLastCalledWith(2, 20)
+        expect(screen.getByText("Сообщение 1")).toBeInTheDocument()
         expect(screen.getAllByRole("progressbar")).toHaveLength(1)
 
         await act(async () => { resolveNext(page([entry(3)], 2, 21)) })

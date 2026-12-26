@@ -1,16 +1,30 @@
 "use client"
 
+import { useEffect, useRef } from "react"
 import { Box, Container, Typography } from "@mui/material"
 import { notFound } from "next/navigation"
 import { AppMobilePageHeader, BackButton } from "@/components/app/AppPageHeader"
 import MobileContainer from "@/components/MobileContainer"
 import { selectAuthProfile } from "@/features/auth/states/auth-profile/auth-profile.slice"
-import { useAppSelector } from "@/lib/state/hooks"
-import NotificationsList from "../components/NotificationsList"
+import { useAppDispatch, useAppSelector } from "@/lib/state/hooks"
+import { loadPageNotifications, readAllNotifications } from "../states/slice"
+import NotificationsPageList from "../components/NotificationsPageList"
 import NotificationsOptions from "../components/NotificationsOptions"
 
 export default function NotificationsPage({ desktop = false }: { desktop?: boolean }) {
+    const dispatch = useAppDispatch()
     const profile = useAppSelector(selectAuthProfile)
+    const profileID = profile?.id
+    const openedProfile = useRef<number | null>(null)
+
+    useEffect(() => {
+        if (profileID == null || openedProfile.current === profileID) return
+        openedProfile.current = profileID
+
+        dispatch(readAllNotifications()).then(result => {
+            if (readAllNotifications.rejected.match(result)) dispatch(loadPageNotifications())
+        })
+    }, [dispatch, profileID])
 
     if (!profile)
         return notFound()
@@ -26,7 +40,7 @@ export default function NotificationsPage({ desktop = false }: { desktop?: boole
             >
                 <NotificationsOptions />
             </Box>
-            <NotificationsList />
+            <NotificationsPageList />
         </>
     )
 

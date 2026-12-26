@@ -301,3 +301,23 @@ class ProfilePublicService:
         if profile is None:
             raise ProfileNotFoundException()
         return profile
+
+
+class ProfileBatchLoader:
+    def __init__(
+        self,
+        profile_repo: ProfileRepository
+    ):
+        self.profile_repo = profile_repo
+
+    def load(self, ids: list[int]) -> dict[int, Profile]:
+        profiles_ids = set(ids)
+        if not profiles_ids:
+            return {}
+        profiles = self.profile_repo.get_profiles_by_ids(profiles_ids)
+
+        dct = {}
+        for profile in profiles:
+            dct[profile.id] = profile
+
+        return dct

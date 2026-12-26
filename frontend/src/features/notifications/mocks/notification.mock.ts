@@ -12,39 +12,45 @@ export const notificationMock: Notification = {
     read_at: null
 }
 
-const examples: Pick<Notification, "type_id" | "detail">[] = [
+const examples: Notification[] = [
     notificationMock,
     {
+        ...notificationMock,
         type_id: NotificationType.ProfileSubscribed,
         detail: {
-            message: "На ваш профиль подписался новый читатель."
+            subscriber: { id: 8, slug: "reader", name: "Читатель", avatar: null }
         }
     },
     {
+        ...notificationMock,
         type_id: NotificationType.CommentReplied,
         detail: {
-            message: "Вам ответили: «Спасибо за перевод! Очень жду продолжения этой истории»."
+            reply: { id: 42, text: "Спасибо за перевод! Очень жду продолжения этой истории.", creator_id: 8 }
         }
     },
     {
+        ...notificationMock,
         type_id: NotificationType.TranslationChapterAdded,
         detail: {
             message: "В переводе появилась новая глава. Приятного чтения!"
         }
     },
     {
+        ...notificationMock,
         type_id: NotificationType.CommentLiked,
         detail: {
             message: "Другому читателю понравился ваш комментарий."
         }
     },
     {
+        ...notificationMock,
         type_id: NotificationType.CommentDeleted,
         detail: {
             message: "Ваш комментарий удалён модератором. Причина: сообщение не относится к обсуждаемой главе."
         }
     },
     {
+        ...notificationMock,
         type_id: NotificationType.MangaModerated,
         detail: {
             status: 2,

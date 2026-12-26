@@ -7,9 +7,7 @@ import {
 } from "@/features/auth/states/auth-profile/auth-profile.slice"
 import { openSnackbar } from "@/features/global/states/app/slice"
 
-export type NotificationView = "menu" | "page"
-
-const emptyView = () => ({
+const emptyList = () => ({
     items: [] as Notification[],
     page: 0,
     requestedPage: 1,
@@ -19,8 +17,8 @@ const emptyView = () => ({
 })
 
 const initialState = {
-    menu: emptyView(),
-    page: emptyView(),
+    menu: emptyList(),
+    page: emptyList(),
     reading: false,
     deleting: false,
     allSelected: false,
@@ -29,10 +27,14 @@ const initialState = {
 
 type RootState = { notifications: typeof initialState }
 
-export const loadNotifications = createAsyncThunk(
-    "notifications/load",
-    async ({ view, page = 1 }: { view: NotificationView, page?: number }) =>
-        notificationsClientAPI.list(page, view === "menu" ? 5 : 20)
+export const loadMenuNotifications = createAsyncThunk(
+    "notifications/loadMenu",
+    async () => notificationsClientAPI.list(1, 5)
+)
+
+export const loadPageNotifications = createAsyncThunk(
+    "notifications/loadPage",
+    async (page: number | undefined = 1) => notificationsClientAPI.list(page, 20)
 )
 
 export const readAllNotifications = createAsyncThunk(
@@ -50,8 +52,8 @@ export const readAllNotifications = createAsyncThunk(
 
         dispatch(setUnreadNotificationsCount(0))
         dispatch(invalidateNotifications())
-        await dispatch(loadNotifications({ view: "menu" }))
-        await dispatch(loadNotifications({ view: "page" }))
+        await dispatch(loadMenuNotifications())
+        await dispatch(loadPageNotifications())
     }
 )
 
@@ -75,8 +77,8 @@ export const deleteNotifications = createAsyncThunk(
         // Reload from page one because deletion shifts the API's page offsets.
         dispatch(setUnreadNotificationsCount(0))
         dispatch(invalidateNotifications())
-        await dispatch(loadNotifications({ view: "menu" }))
-        await dispatch(loadNotifications({ view: "page" }))
+        await dispatch(loadMenuNotifications())
+        await dispatch(loadPageNotifications())
     }
 )
 
@@ -85,8 +87,8 @@ const slice = createSlice({
     initialState,
     reducers: {
         invalidateNotifications: state => {
-            state.menu = emptyView()
-            state.page = emptyView()
+            state.menu = emptyList()
+            state.page = emptyList()
             state.selectedIDs = []
             state.allSelected = false
         },
@@ -110,28 +112,40 @@ const slice = createSlice({
     },
     extraReducers: builder => builder
         .addCase(setAuthProfile, () => initialState)
-        .addCase(loadNotifications.pending, (state, action) => {
-            const view = state[action.meta.arg.view]
-            view.loading = true
-            view.requestedPage = action.meta.arg.page ?? 1
-            view.error = false
+        .addCase(loadMenuNotifications.pending, state => {
+            state.menu.loading = true
+            state.menu.error = false
         })
-        .addCase(loadNotifications.fulfilled, (state, action) => {
-            const view = state[action.meta.arg.view]
+        .addCase(loadMenuNotifications.fulfilled, (state, action) => {
+            const { data, pagination } = action.payload
+            state.menu.items = data
+            state.menu.page = pagination.page
+            state.menu.total = pagination.total_count
+            state.menu.loading = false
+        })
+        .addCase(loadMenuNotifications.rejected, state => {
+            state.menu.loading = false
+            state.menu.error = true
+        })
+        .addCase(loadPageNotifications.pending, (state, action) => {
+            state.page.loading = true
+            state.page.requestedPage = action.meta.arg ?? 1
+            state.page.error = false
+        })
+        .addCase(loadPageNotifications.fulfilled, (state, action) => {
             const { data, pagination } = action.payload
 
-            view.items = pagination.page === 1 ? data : Array.from(
-                new Map([...view.items, ...data].map(item => [item.id, item])).values()
+            state.page.items = pagination.page === 1 ? data : Array.from(
+                new Map([...state.page.items, ...data].map(item => [item.id, item])).values()
             )
 
-            view.page = pagination.page
-            view.total = pagination.total_count
-            view.loading = false
+            state.page.page = pagination.page
+            state.page.total = pagination.total_count
+            state.page.loading = false
         })
-        .addCase(loadNotifications.rejected, (state, action) => {
-            const view = state[action.meta.arg.view]
-            view.loading = false
-            view.error = true
+        .addCase(loadPageNotifications.rejected, state => {
+            state.page.loading = false
+            state.page.error = true
         })
         .addCase(readAllNotifications.pending, state => {
             state.reading = true
@@ -153,7 +167,8 @@ const slice = createSlice({
         })
 })
 
-export const selectNotificationsView = (state: RootState, view: NotificationView) => state.notifications[view]
+export const selectMenuNotifications = (state: RootState) => state.notifications.menu
+export const selectPageNotifications = (state: RootState) => state.notifications.page
 export const selectNotificationsPageItems = (state: RootState) => state.notifications.page.items
 export const selectIsAllNotificationsSelected = (state: RootState) => state.notifications.allSelected
 export const selectSelectedNotificationIDs = (state: RootState) => state.notifications.selectedIDs

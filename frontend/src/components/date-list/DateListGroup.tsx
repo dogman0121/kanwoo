@@ -5,8 +5,31 @@ import { formatDate } from "./format-date"
 import ExpandMoreRoundedIcon from "@mui/icons-material/ExpandMoreRounded"
 import {ReactNode, useId} from "react"
 
-export default function DateListGroup({ date, children }: { date: string, children: ReactNode }) {
+export default function DateListGroup({ date, children, allowHide = true }: { date: string, children: ReactNode, allowHide?: boolean }) {
     const id = useId()
+
+    const content = (
+        <Paper sx={{ borderRadius: 2, overflow: "hidden" }}>
+            <Stack divider={<Divider sx={{ mx: { xs: 2, sm: 3 } }} />}>
+                {children}
+            </Stack>
+        </Paper>
+    )
+
+    if (!allowHide) {
+        return (
+            <Stack component="section" aria-labelledby={`${id}-heading`} spacing={2}>
+                <Typography
+                    component="h2"
+                    id={`${id}-heading`}
+                    sx={{ color: "text.secondary", fontSize: 14, fontWeight: 500, lineHeight: "20px" }}
+                >
+                    <time dateTime={date}>{formatDate(date)}</time>
+                </Typography>
+                {content}
+            </Stack>
+        )
+    }
 
     return (
         <Accordion 
@@ -72,22 +95,7 @@ export default function DateListGroup({ date, children }: { date: string, childr
                 </Typography>
             </AccordionSummary>
             <AccordionDetails sx={{ p: 0, mt: 2 }}>
-                <Paper sx={{ 
-                    borderRadius: 2, 
-                    overflow: "hidden"
-                    }}
-                >
-                    <Stack divider={
-                        <Divider sx={{ 
-                            mx: { 
-                                xs: 2, 
-                                sm: 3 
-                            } 
-                        }}/>
-                    }>
-                        {children}
-                    </Stack>
-                </Paper>
+                {content}
             </AccordionDetails>
         </Accordion>
     )

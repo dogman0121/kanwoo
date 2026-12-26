@@ -1,4 +1,5 @@
 from sqlalchemy import select
+from sqlalchemy.orm import selectinload
 
 from kanwoo.repositories import BaseRepository
 
@@ -7,6 +8,17 @@ from .models import Profile, ProfileAvatar, ProfileLink
 from typing import List
 
 class ProfileRepository(BaseRepository):
+
+    def get_profiles_by_ids(self, ids: list[int]):
+        stmt = (
+            select(Profile)
+            .options(selectinload(Profile.avatar))
+            .where(
+                Profile.id.in_(ids)
+            )
+        )
+
+        return self.db_session.execute(stmt).scalars().all()
 
     def create_profile(self, profile: Profile):
         profile.add()

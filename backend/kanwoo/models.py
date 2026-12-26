@@ -52,7 +52,7 @@ class EntityModel(BaseModel):
         return db.session.get(cls, entity_id)
 
 
-class FileModel(EntityModel):
+class FileModel(BaseModel):
     __tablename__ = "file"
 
     uuid: Mapped[str] = mapped_column(nullable=False, primary_key=True)
@@ -65,6 +65,9 @@ class FileModel(EntityModel):
     file_size: Mapped[Optional[int]] = mapped_column(nullable=True)
     uploaded_by_profile_id: Mapped[Optional[int]] = mapped_column(nullable=True)
 
+    @classmethod
+    def get(cls, entity_id):
+        return db.session.get(cls, entity_id)
 
 class StoredMediaMixin:
     uuid: Mapped[str] = mapped_column(primary_key=True)

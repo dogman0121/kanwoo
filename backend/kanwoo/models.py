@@ -52,7 +52,7 @@ class EntityModel(BaseModel):
         return db.session.get(cls, entity_id)
 
 
-class FileModel(BaseModel):
+class FileModel(EntityModel):
     __tablename__ = "file"
 
     uuid: Mapped[str] = mapped_column(nullable=False, primary_key=True)

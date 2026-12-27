@@ -3,10 +3,12 @@ from dependency_injector import containers, providers
 from .repositories import ProfileRepository
 from .services import MeService, ProfileAuthService, ProfileAvatarService, ProfileBatchLoader, ProfileCRUDService, ProfilePublicService
 from .permissions import ProfilePolicy, ProfileAuthPolicy
+from .services import ProfileCachedService, ProfileAuthCachedService
 
 class ProfileContainer(containers.DeclarativeContainer):
 
     db_session = providers.Dependency()
+    cache = providers.Dependency()
 
     image_service_factory = providers.Dependency()
 
@@ -19,6 +21,14 @@ class ProfileContainer(containers.DeclarativeContainer):
     profile_repo = providers.Singleton(
         ProfileRepository,
         db_session
+    )
+
+    profile_cached_service = providers.Factory(
+        ProfileCachedService, profile_repo=profile_repo, cache=cache,
+    )
+
+    profile_auth_cached_service = providers.Factory(
+        ProfileAuthCachedService, profile_repo=profile_repo, cache=cache,
     )
 
     profile_batch_loader = providers.Factory(
@@ -61,9 +71,11 @@ class ProfileContainer(containers.DeclarativeContainer):
         profile_repo=profile_repo,
         profile_auth_policy=profile_auth_policy,
         profile_crud_service=profile_crud_service,
+        profile_auth_cached_service=profile_auth_cached_service,
     )
 
     profile_public_service = providers.Factory(
         ProfilePublicService,
         profile_repo=profile_repo,
+        profile_cached_service=profile_cached_service,
     )

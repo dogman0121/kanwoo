@@ -68,7 +68,8 @@ class AppContainer(containers.DeclarativeContainer):
 
     user_container = providers.Container(
         UserContainer,
-        db_session=db_session
+        db_session=db_session,
+        cache=cache,
     )
 
     auth_container = providers.Container(
@@ -109,6 +110,7 @@ class AppContainer(containers.DeclarativeContainer):
 
     profile_container = providers.Container(
         ProfileContainer,
+        cache=cache,
         notification_repo=notification_container.notification_repo,
         db_session=db_session,
         file_storage=file_storage,

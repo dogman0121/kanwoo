@@ -8,7 +8,13 @@ import ChapterFooter from "./ChapterFooter"
 import OffsetContainer from "@/features/reader/components/ui/OffsetContainer"
 import { selectEndOfChapterReached, selectOffsetEnabled, setEndOfChapterReached } from "@/features/reader/states/ui/slice"
 import useNavigationController from "@/features/reader/hooks/controllers/useNavigationController"
-import { selectChapterBackgroundColor, selectCurrentChapterIndex, selectCurrentPageNumber, selectInitialized } from "@/features/reader/states/reader/selectors"
+import {
+    selectChapterBackgroundColor,
+    selectChapterDefaultReadingMode,
+    selectCurrentChapterIndex,
+    selectCurrentPageNumber,
+    selectInitialized
+} from "@/features/reader/states/reader/selectors"
 import usePageController from "../hooks/controllers/usePageController"
 import useAutoplayController from "@/features/reader/hooks/controllers/useAutoplayController"
 import AutoplayConfirmation from "@/features/reader/components/AutoplayConfirmation"
@@ -18,9 +24,11 @@ import { selectReadingSettings } from "@/features/reader/states/reading-settings
 import { useEffect, useLayoutEffect } from "react"
 import useWakeController from "@/features/reader/hooks/controllers/useWakeController"
 import type { Chapter } from "@/types/chapter"
+import { ReadingModeEnum } from "@/features/translations/entities/reading-mode.enum"
 
-function PageContainer({chapterId, sx, ...props}: BoxProps & { chapterId: number }){
+function PageContainer({ chapterId, sx, ...props }: BoxProps & { chapterId: number }) {
     const backgroundColor = useAppSelector(state => selectChapterBackgroundColor(state, chapterId))
+
     return (
         <Box
             sx={{
@@ -41,10 +49,14 @@ function PageContainer({chapterId, sx, ...props}: BoxProps & { chapterId: number
     )
 }
 
-const StyledReaderPage = ({page, style, ...props}: ReaderPageProps) => {
+const StyledReaderPage = ({ chapterId, page, style, ...props }: ReaderPageProps & { chapterId: number }) => {
+    const defaultReadingMode = useAppSelector(state => selectChapterDefaultReadingMode(state, chapterId))
+    const dynamicLightAvailable = defaultReadingMode !== ReadingModeEnum.HORIZONTAL
+
     return (
         <ReaderPage 
             page={page}
+            dynamicLightAvailable={dynamicLightAvailable}
             style={{
                 margin: "0 auto",
                 display: "block",
@@ -167,7 +179,7 @@ export default function HorizontalScreen({
             if (direction === "next") onChapterFinished(chapter)
             // AUTOPLAY-002. Прогрузка следующей главы
             if (infinityChapter && chapter.next_chapter_id != null) {
-                void Promise.resolve(onLoadNextChapter(chapter)).catch(() => {
+                Promise.resolve(onLoadNextChapter(chapter)).catch(() => {
                     autoplay.stop()
                     open()
                 })
@@ -244,7 +256,7 @@ export default function HorizontalScreen({
                                     chapterId={chapter.id}
                                     key={`reader_chapter_${chapter.id}_page_${ind}`}
                                 >
-                                    <StyledReaderPage page={page} />
+                                    <StyledReaderPage chapterId={chapter.id} page={page} />
                                 </PageContainer>
                             ))}
                             <PageContainer chapterId={chapter.id}>

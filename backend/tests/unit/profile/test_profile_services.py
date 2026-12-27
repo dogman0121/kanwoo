@@ -7,6 +7,7 @@ from kanwoo.exceptions import ApiForbidden
 from kanwoo.profile.exceptions import ProfileNotFoundException
 from kanwoo.profile.permissions import ProfileAuthPolicy
 from kanwoo.profile.services import ProfileAuthService, ProfileCRUDService, ProfilePublicService
+from kanwoo.profile.services import ProfileCachedService, ProfileAuthCachedService
 from kanwoo.profile.dto import CreateProfileDTO
 from sqlalchemy.exc import IntegrityError
 
@@ -18,7 +19,7 @@ def repo():
 
 @pytest.fixture
 def auth_service(repo):
-    return ProfileAuthService(repo, ProfileAuthPolicy(), Mock(spec=ProfileCRUDService))
+    return ProfileAuthService(repo, ProfileAuthPolicy(), Mock(spec=ProfileCRUDService), Mock(spec=ProfileAuthCachedService))
 
 
 @pytest.fixture
@@ -49,21 +50,21 @@ def test_auth_creation_rejects_another_owner_before_calling_crud_service(auth_se
 def test_select_owned_profile(auth_service, repo):
     user = SimpleNamespace(id=1)
     profile = SimpleNamespace(id=10, owner_id=1)
-    repo.user_get_profile_by_id.return_value = profile
+    auth_service.profile_auth_cached_service.get.return_value = profile
 
     assert auth_service.select_profile(user, 10) is profile
-    repo.user_get_profile_by_id.assert_called_once_with(10)
+    auth_service.profile_auth_cached_service.get.assert_called_once_with(10)
 
 
 def test_cannot_select_another_users_profile(auth_service, repo):
-    repo.user_get_profile_by_id.return_value = SimpleNamespace(id=10, owner_id=2)
+    auth_service.profile_auth_cached_service.get.return_value = SimpleNamespace(id=10, owner_id=2)
 
     with pytest.raises(ApiForbidden):
         auth_service.select_profile(SimpleNamespace(id=1), 10)
 
 
 def test_select_missing_profile(auth_service, repo):
-    repo.user_get_profile_by_id.return_value = None
+    auth_service.profile_auth_cached_service.get.side_effect = ProfileNotFoundException
 
     with pytest.raises(ProfileNotFoundException):
         auth_service.select_profile(SimpleNamespace(id=1), 999)
@@ -79,19 +80,23 @@ def test_slug_availability_includes_system_profiles(auth_service, repo, exists):
 
 @pytest.mark.parametrize("lookup,value", [("id", 10), ("slug", "test")])
 def test_public_profile_lookup(repo, lookup, value):
-    service = ProfilePublicService(repo)
-    method = repo.get_profile_by_id if lookup == "id" else repo.user_get_profile_by_slug
-    profile = method.return_value
+    cached = Mock(spec=ProfileCachedService)
+    service = ProfilePublicService(repo, cached)
+    repo.user_get_profile_by_slug.return_value.id = 10
+    profile = cached.get.return_value
 
     assert getattr(service, f"get_profile_by_{lookup}")(value) is profile
-    method.assert_called_once_with(value)
+    cached.get.assert_called_once_with(10)
+    if lookup == "slug":
+        repo.user_get_profile_by_slug.assert_called_once_with(value)
 
 
 @pytest.mark.parametrize("lookup,value", [("id", 999), ("slug", "missing")])
 def test_public_profile_lookup_raises_not_found(repo, lookup, value):
-    service = ProfilePublicService(repo)
-    method = repo.get_profile_by_id if lookup == "id" else repo.user_get_profile_by_slug
-    method.return_value = None
+    cached = Mock(spec=ProfileCachedService)
+    cached.get.side_effect = ProfileNotFoundException
+    service = ProfilePublicService(repo, cached)
+    repo.user_get_profile_by_slug.return_value = None
 
     with pytest.raises(ProfileNotFoundException):
         getattr(service, f"get_profile_by_{lookup}")(value)

@@ -133,9 +133,11 @@ def test_get_resolves_subscribers_and_replies_in_batches_without_changing_stored
 
 def test_profile_batch_loader_deduplicates_ids_and_returns_map():
     repo = Mock()
-    profile = SimpleNamespace(id=8)
+    from kanwoo.profile.models import Profile
+    from kanwoo.profile.services import to_profile_entity
+    profile = Profile(id=8, slug="reader", name="Reader")
     repo.get_profiles_by_ids.return_value = [profile]
-    assert ProfileBatchLoader(repo).load([8, 8, 9]) == {8: profile}
+    assert ProfileBatchLoader(repo).load([8, 8, 9]) == {8: to_profile_entity(profile)}
     repo.get_profiles_by_ids.assert_called_once_with({8, 9})
 
 

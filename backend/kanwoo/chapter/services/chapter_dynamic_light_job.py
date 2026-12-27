@@ -105,12 +105,17 @@ class ChapterDynamicLightJobService:
         )
 
     @staticmethod
-    def _get_reading_mode(chapter: Chapter) -> ReadingModeEnum:
+    def get_reading_mode(chapter: Chapter) -> ReadingModeEnum:
         translation = chapter.translation
+
         if translation is None or not translation.default_reading_mode_id:
             return ReadingModeEnum.VERTICAL
 
         return ReadingModeEnum(translation.default_reading_mode_id)
+
+    @staticmethod
+    def needs_background(chapter: Chapter, reading_mode: ReadingModeEnum) -> bool:
+        return reading_mode != ReadingModeEnum.HORIZONTAL and chapter.background_color_map is None
 
     @log_runtime
     def compute(self, chapter_id: int) -> None:
@@ -125,61 +130,72 @@ class ChapterDynamicLightJobService:
             "Состояние главы для расчёта карт: chapter_id=%s optimization_status_id=%s",
             chapter_id, chapter.optimization_status_id,
         )
+
         if chapter.optimization_status_id != completed:
             logger.info("Расчёт карт пропущен: chapter_id=%s reason=optimization_not_completed", chapter_id)
             return
 
         pages = self._get_optimized_pages(chapter)
-        background_missing = chapter.background_color_map is None
-        missing_page_maps = sum(page.color_map is None for page in pages)
+        pending_pages = [page for page in pages if page.color_map is None]
+        reading_mode = self.get_reading_mode(chapter)
+        needs_background = self.needs_background(chapter, reading_mode)
+
         logger.info(
             "Страницы для расчёта карт: chapter_id=%s source_pages=%s original_pages=%s "
             "completed_original_pages=%s optimized_pages=%s background_missing=%s missing_page_maps=%s",
             chapter_id, len(chapter.chapter_pages),
             sum(page.is_orig for page in chapter.chapter_pages),
             sum(page.is_orig and page.process_status_id == completed for page in chapter.chapter_pages),
-            len(pages), background_missing, missing_page_maps,
+            len(pages), needs_background, len(pending_pages),
         )
+
         if not pages:
             logger.info("Расчёт карт пропущен: chapter_id=%s reason=no_optimized_pages", chapter_id)
             return
 
-        if not background_missing and missing_page_maps == 0:
+        if not needs_background and not pending_pages:
             logger.info("Расчёт карт пропущен: chapter_id=%s reason=maps_complete", chapter_id)
             return
 
-        self._compute_maps(chapter, pages)
-
-    @log_runtime
-    def _compute_maps(self, chapter: Chapter, pages: list[OptimizedPage]) -> None:
-        chapter_id = chapter.id
-        needs_background = chapter.background_color_map is None
-        reading_mode = self._get_reading_mode(chapter)
-        logger.info(
-            "Начат расчёт карт: chapter_id=%s reading_mode=%s include_background=%s",
-            chapter_id, reading_mode.name, needs_background,
+        self._compute_maps(
+            chapter, pages, pending_pages,
+            reading_mode=reading_mode,
+            include_background=needs_background,
         )
 
-        pages_to_load = pages
-        # Для горизонтального режиме можно не пересчитывать, 
-        # так как карта для каждой страницы одна и та же
-        if not needs_background and reading_mode == ReadingModeEnum.HORIZONTAL:
-            pages_to_load = [page for page in pages if page.color_map is None]
+    @log_runtime
+    def _compute_maps(
+        self,
+        chapter: Chapter,
+        pages: list[OptimizedPage],
+        pending_pages: list[OptimizedPage],
+        *,
+        reading_mode: ReadingModeEnum,
+        include_background: bool,
+    ) -> None:
+        chapter_id = chapter.id
+
+        logger.info(
+            "Начат расчёт карт: chapter_id=%s reading_mode=%s include_background=%s",
+            chapter_id, reading_mode.name, include_background,
+        )
+
+        # Горизонтальные карты страниц не зависят от соседних изображений.
+        pages_to_load = pending_pages if reading_mode == ReadingModeEnum.HORIZONTAL else pages
 
         page_keys = self._get_page_keys(pages)
         pending_indices = {index for index, page in enumerate(pages_to_load) if page.color_map is None}
-        pending_pages = [page for index, page in enumerate(pages_to_load) if index in pending_indices]
         pending_page_keys = self._get_page_keys(pending_pages)
 
         result = self.dynamic_light.process(
             self._load_images(pages_to_load),
             reading_mode,
             page_indices=pending_indices,
-            include_background=needs_background,
+            include_background=include_background,
         )
 
         background_map = None
-        if needs_background:
+        if include_background:
             page_maps, background_map = result
         else:
             page_maps = result

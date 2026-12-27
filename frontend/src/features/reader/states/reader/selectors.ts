@@ -56,6 +56,10 @@ export const selectChapterBackgroundColor = (state: RootState, chapterId: number
     return chapter?.data.main_color || chapter?.context?.translation.main_color || "#FFFFFF"
 }
 
+export const selectChapterDefaultReadingMode = (state: RootState, chapterId: number) => {
+    return selectChapterBlockById(state, chapterId)?.context?.translation.default_reading_mode?.id
+}
+
 export const selectCurrentChapterBackgroundColor = (state: RootState) => {
     const chapterId = selectCurrentChapterId(state)
     return chapterId == null ? "#FFFFFF" : selectChapterBackgroundColor(state, chapterId)

@@ -13,6 +13,7 @@ from kanwoo.moderation.models import MangaModerationStatus
 from kanwoo.moderation.entity import ModerationStatus
 from kanwoo.profile.models import Profile
 from kanwoo.profile.entity import AnonymousProfile
+from kanwoo.profile.entities import ProfileAuthEntity
 
 
 
@@ -258,9 +259,9 @@ class Manga(BaseModel):
     
     @hybrid_method
     def can_view(self, profile: Profile | AnonymousProfile, by_link=False):
-        if isinstance(profile, Profile) and profile.role >= Role.ADMIN:
+        if isinstance(profile, (Profile, ProfileAuthEntity)) and profile.role >= Role.ADMIN:
             return True
-        if isinstance(profile, Profile) and profile.id:
+        if isinstance(profile, (Profile, ProfileAuthEntity)) and profile.id:
             if self.author_id == profile.id: return True
         if self.moderation_status_type_id != ModerationStatus.APPROVED.value:
             return False
@@ -273,7 +274,7 @@ class Manga(BaseModel):
  
     @can_view.expression
     def can_view(self, profile: Optional[Profile], by_link=False):
-        if isinstance(profile, Profile):
+        if isinstance(profile, (Profile, ProfileAuthEntity)):
             return or_(
                 profile.role >= Role.ADMIN,
                 self.creator_id == profile.id, # Пользователь - это создатель

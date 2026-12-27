@@ -21,6 +21,6 @@ def update_profile_handler(
         raise ApiBadRequest(error="invalid_profile_data") from exc
     files = ProfileFilesSchema().load(request.files)
 
-    me_service.update_profile(current_profile, EditMeDTO(files=files, **data))
+    profile = me_service.update_profile(current_profile, EditMeDTO(files=files, **data))
 
-    return respond(data=CurrentProfileSchema().dump(current_profile))
+    return respond(data=CurrentProfileSchema().dump(profile))

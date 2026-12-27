@@ -1,4 +1,4 @@
-from sqlalchemy import select
+from sqlalchemy import select, update
 from sqlalchemy.orm import selectinload
 
 from kanwoo.repositories import BaseRepository
@@ -8,11 +8,18 @@ from .models import Profile, ProfileAvatar, ProfileLink
 from typing import List
 
 class ProfileRepository(BaseRepository):
+    model = Profile
+
+    def update(self, id: int, data: dict) -> Profile | None:
+        return self.db_session.scalars(
+            update(Profile).where(Profile.id == id).values(**data).returning(Profile),
+            execution_options={"populate_existing": True},
+        ).one_or_none()
 
     def get_profiles_by_ids(self, ids: list[int]):
         stmt = (
             select(Profile)
-            .options(selectinload(Profile.avatar))
+            .options(selectinload(Profile.avatar), selectinload(Profile.cover), selectinload(Profile.links))
             .where(
                 Profile.id.in_(ids)
             )

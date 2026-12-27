@@ -54,6 +54,7 @@ class StudioContainer(containers.DeclarativeContainer):
 
     studio_profile_service = providers.Factory(
         StudioProfileService,
+        profile_cached_service=profile_container.profile_cached_service,
         profile_repo=profile_container.profile_repo,
         profile_avatar_service=profile_container.profile_avatar_service,
         profile_policy=profile_policy,

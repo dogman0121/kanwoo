@@ -12,6 +12,7 @@ export interface ReaderPageProps {
     page: Page,
     style?: CSSProperties,
     disableRender?: boolean,
+    dynamicLightAvailable?: boolean,
     ref?: RefObject<HTMLElement | null>
 }
 
@@ -19,12 +20,18 @@ export default function ReaderPage({
     page,
     style,
     disableRender,
+    dynamicLightAvailable = true,
     ref
 }: ReaderPageProps) {
     const imageRef = useRef<HTMLElement | null>(null)
 
-    const { enabled: dynamicLightEnabled } = useDynamicLightController(imageRef, Infinity, !disableRender)
-    const colorMapUrl = useColorMapUrl(!disableRender && dynamicLightEnabled ? page.color_map : null)
+    const { enabled: dynamicLightEnabled } = useDynamicLightController(
+        imageRef,
+        Infinity,
+        !disableRender && dynamicLightAvailable
+    )
+    const colorMapUrl = useColorMapUrl(dynamicLightEnabled ? page.color_map : null)
+
     const { imageUrl, isImageReady, placeholderUrl, onImageLoaded } = usePagePlaceholderController(page, disableRender)
 
     const setImageRef = useCallback((element: HTMLElement | null) => {
@@ -41,7 +48,7 @@ export default function ReaderPage({
             sx={{
                 position: "relative",
                 isolation: "isolate",
-                "&::before": colorMapUrl && !disableRender && dynamicLightEnabled ? {
+                "&::before": colorMapUrl ? {
                     content: '\"\"',
                     position: "absolute",
                     inset: 0,

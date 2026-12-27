@@ -48,6 +48,13 @@ def make_chapter():
     )
 
 
+def make_chapter_with_reading_mode(mode_id: int | None) -> Chapter:
+    chapter = make_chapter()
+    chapter.translation = Translation(manga_id=1, default_reading_mode_id=mode_id)
+
+    return chapter
+
+
 def make_service(session):
     pixels = {
         "pages/first": np.array([[10, 20]], dtype=np.uint8),
@@ -231,26 +238,30 @@ def test_compute_skips_missing_pending_or_empty_chapter(chapter):
     generator.process.assert_not_called()
 
 
-def test_compute_only_loads_and_processes_pages_without_maps(session):
-    chapter = make_chapter()
-    chapter.translation = Translation(manga_id=1, default_reading_mode_id=ReadingModeEnum.HORIZONTAL.value)
-    chapter.background_color_map = b"background"
+@pytest.mark.parametrize("background", [None, b"background"])
+def test_compute_only_loads_and_processes_pages_without_maps(session, background):
+    chapter = make_chapter_with_reading_mode(ReadingModeEnum.HORIZONTAL.value)
+    chapter.background_color_map = background
     chapter.chapter_pages[0].optimized_pages[0].color_map = b"first map"
+
     session.add(chapter)
     session.commit()
+
     service = make_service(session)
     service.dynamic_light._generate_page_map = Mock(wraps=service.dynamic_light._generate_page_map)
     service.dynamic_light._encode_background_map = Mock(wraps=service.dynamic_light._encode_background_map)
 
+    service.compute(chapter.id)
     service.compute(chapter.id)
     session.expire_all()
 
     service.storage.read.assert_called_once_with("pages/second")
     service.dynamic_light._generate_page_map.assert_called_once()
     service.dynamic_light._encode_background_map.assert_not_called()
+
     assert chapter.chapter_pages[0].optimized_pages[0].color_map == b"first map"
     assert chapter.chapter_pages[0].optimized_pages[1].color_map is not None
-    assert chapter.background_color_map == b"background"
+    assert chapter.background_color_map == background
 
 
 def test_compute_missing_background_keeps_existing_page_maps(session):

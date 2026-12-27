@@ -9,6 +9,7 @@ from kanwoo.manga.services import MangaService
 from kanwoo.comment.services import CommentPublicService, CommentService
 from kanwoo.comment.schemas import CreateCommentSchema, GetCommentSchema, GetCommentContextSchema
 from kanwoo.comment.dto import CreateCommentDTO
+from kanwoo.post.services import PostPublicService
 
 @profile_required()
 @inject
@@ -18,6 +19,7 @@ def create_comment_handler(
     comment_service: CommentService = Provide[AppContainer.comment_container.comment_service],
     comment_public_service: CommentPublicService = Provide[AppContainer.comment_container.comment_public_service],
     manga_service: MangaService = Provide[AppContainer.manga_container.manga_service],
+    post_service: PostPublicService = Provide[AppContainer.post_container.post_public_service],
 ):
 
     comment_create_schema = CreateCommentSchema().load(request.json)
@@ -34,9 +36,12 @@ def create_comment_handler(
         chapter = chapter_service.user_get_chapter_by_id(current_profile, comment_create_schema.get("chapter_id"))
 
         comment = comment_public_service.create_chapter_comment(current_profile, chapter, comment_create_dto)
+    elif "post_id" in comment_create_schema:
+        post = post_service.get_post(current_profile, comment_create_schema["post_id"])
+        comment = comment_public_service.create_post_comment(current_profile, post, comment_create_dto)
     else:
         raise ApiBadRequest({
-            "message": ["chapter_id or manga_slug must be not null."]
+            "message": ["manga_id, chapter_id or post_id is required."]
         })
 
     comment_context = comment_service.user_get_comment_context(current_profile, comment)

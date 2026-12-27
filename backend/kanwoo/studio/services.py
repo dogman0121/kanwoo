@@ -25,7 +25,8 @@ from kanwoo.profile.exceptions import ProfileUpdateNotAllowedException
 from kanwoo.profile.models import Profile, ProfileLink
 from kanwoo.profile.repositories import ProfileRepository
 from kanwoo.profile.schemas import AvatarAction
-from kanwoo.profile.services import ProfileAvatarService
+from kanwoo.profile.services import ProfileAvatarService, ProfileCachedService, to_profile_entity
+from kanwoo.profile.entities import ProfileEntity, ProfileAuthEntity
 from kanwoo.profile.exceptions import ProfileNotFoundException
 from kanwoo.translation.entities import ReadingModeEnum
 from kanwoo.translation.models import Translation
@@ -284,11 +285,13 @@ class StudioProfileService:
         profile_avatar_service: ProfileAvatarService,
         profile_policy: StudioProfilePolicy,
         db_transaction: DBTransaction,
+        profile_cached_service: ProfileCachedService,
     ):
         self.profile_repo = profile_repo
         self.profile_avatar_service = profile_avatar_service
         self.profile_policy = profile_policy
         self.db_transaction = db_transaction
+        self.profile_cached_service = profile_cached_service
 
     def _get_slug(self, name: str):
         base_slug = slugify(name)
@@ -309,14 +312,14 @@ class StudioProfileService:
                 owner_id=profile_dto.owner_id,
             )
 
-            if profile_dto.avatar:
-                self.profile_avatar_service.update_profile_avatar(profile, profile_dto.avatar)
-
             self.profile_repo.create_profile(profile)
+            self.db_transaction.flush()
+            if profile_dto.avatar:
+                self.profile_avatar_service.update_profile_avatar(to_profile_entity(profile), profile_dto.avatar)
 
-            return profile
+            return to_profile_entity(profile)
 
-    def update_profile(self, actor, profile: Profile, data: UpdateProfileDTO):
+    def update_profile(self, actor: ProfileAuthEntity, profile: ProfileEntity, data: UpdateProfileDTO):
         if not self.profile_policy.can_edit(actor, profile):
             raise ProfileUpdateNotAllowedException()
 
@@ -332,29 +335,28 @@ class StudioProfileService:
             links = []
 
         with self.db_transaction:
+            updated = self.profile_repo.update(profile.id, {
+                "name": data.name, "slug": data.slug, "about": data.about,
+            })
+            if updated is None:
+                raise ProfileNotFoundException()
+            self.profile_repo.add_links(updated, links)
             if data.avatar_action == FileAction.DELETE:
                 self.profile_avatar_service.delete_profile_avatar(profile)
             elif data.avatar_action == FileAction.UPDATE:
                 self.profile_avatar_service.update_profile_avatar(profile, data.avatar)
 
-            profile.update({
-                "name": data.name,
-                "slug": data.slug,
-                "about": data.about,
-                "links": links,
-            })
+        return to_profile_entity(updated)
 
-        return profile
-
-    def get_profile_by_slug(self, actor: Profile, slug: str) -> Profile:
+    def get_profile_by_slug(self, actor: ProfileAuthEntity, slug: str) -> ProfileEntity:
         profile = self.profile_repo.get_profile_by_slug(slug)
 
         if profile is None or not self.profile_policy.can_view(actor, profile):
             raise ProfileNotFoundException()
         
-        return profile
+        return self.profile_cached_service.get(profile.id)
 
-    def get_profile_permission(self, actor: Profile, profile: Profile) -> ProfilePermissionDTO:
+    def get_profile_permission(self, actor: ProfileAuthEntity, profile: ProfileEntity) -> ProfilePermissionDTO:
         return ProfilePermissionDTO(
             edit=self.profile_policy.can_edit(actor, profile),
             delete=self.profile_policy.can_delete(actor, profile),
@@ -366,7 +368,7 @@ class StudioProfileService:
         if profile is None or not self.profile_policy.can_view(actor, profile):
             raise ProfileNotFoundException()
 
-        return profile
+        return self.profile_cached_service.get(profile.id)
 
 
 class StudioTranslationService:

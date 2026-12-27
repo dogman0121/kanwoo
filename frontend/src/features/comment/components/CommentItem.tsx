@@ -18,7 +18,7 @@ function ReplyInput({
     onClose
 }: {
     onClose?: () => void,
-    onReply?: (text: string) => void
+    onReply?: (text: string) => void | Promise<unknown>
 }) {
     return (
         <CommentInput 
@@ -68,17 +68,17 @@ export default function CommentItem({
         }))
     }
 
-    const handleReply = (text: string) => {
+    const handleReply = async (text: string) => {
         if (!authProfile) {
             dispatch(setAuthSnackbarOpen(true))
             return
         }
 
-        dispatch(addReply({
+        await dispatch(addReply({
             parentCommentId: parentId,
             comment: comment.data,
             text: text
-        }))
+        })).unwrap()
         dispatch(setReplyInputOpen({commentId: comment.data.id, open: false}))
     }
 

@@ -10,10 +10,9 @@ import encodeCursor from "@/lib/fetch/encode-cursor.util"
 export const commentsClientApi = {
     getPreview: async (type: "manga" | "chapter" | "post", entityId: number | string) => {
         const urlParams = new URLSearchParams()
-        urlParams.set("type", type)
-        urlParams.set("id", entityId.toString())
+        urlParams.set(`${type}_id`, entityId.toString())
 
-        const response = await clientFetch.get<Comment[], {total_count: number}, null, CursorPagination>("/comments/preview?" + urlParams.toString())
+        const response = await clientFetch.get<Comment[], {total_count: number}, CommentContext[], CursorPagination>("/comments/preview?" + urlParams.toString())
 
         return response
     },
@@ -25,25 +24,22 @@ export const commentsClientApi = {
         limit?: number
     ) => {
         const urlParams = new URLSearchParams()
-        urlParams.set("type", type)
-        urlParams.set("id", entityId.toString())
+        urlParams.set(`${type}_id`, entityId.toString())
 
         if (cursor)
             urlParams.set("cursor", encodeCursor(cursor))
         if (limit)
             urlParams.set("limit", limit.toString())
 
-        const response = await clientFetch.get<Comment[], null, null, CursorPagination>("/comments?" + urlParams.toString())
+        const response = await clientFetch.get<Comment[], null, CommentContext[], CursorPagination>("/comments?" + urlParams.toString())
 
         return response
     },
 
     addComment: async (type: "manga" | "chapter" | "post", entityId: number | string, text: string) => {
-        const urlParams = new URLSearchParams()
-        urlParams.set("type", type)
-        urlParams.set("id", entityId.toString())
-
-        const response = await clientFetch.post<Comment, null, CommentContext>("/comments" + urlParams.toString())
+        const response = await clientFetch.post<Comment, null, CommentContext>("/comments", {
+            body: JSON.stringify({ [`${type}_id`]: entityId, text }),
+        }, { use_json: true })
 
         return response
     },

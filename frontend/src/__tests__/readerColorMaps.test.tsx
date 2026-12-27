@@ -11,6 +11,7 @@ import ChapterBlock from "@/features/reader/readers/vertical/components/ChapterB
 import HorizontalScreen from "@/features/reader/readers/horizontal/components/Screen"
 import type Page from "@/types/chapter/page"
 import type { Chapter, ChapterContext } from "@/types/chapter"
+import { ReadingModeEnum } from "@/features/translations/entities/reading-mode.enum"
 
 jest.mock("@/features/reader/hooks/usePageLoader")
 jest.mock("next/image", () => ({
@@ -42,6 +43,16 @@ function getPageGlowStyle(pageElement: HTMLElement) {
     }
 
     return undefined
+}
+
+function prepareReaderChapter(defaultReadingMode: ReadingModeEnum) {
+    const store = makeStore()
+    const chapter = { id: 1, pages: [page], main_color: "#112233", background_color_map: null } as Chapter
+    const context = { translation: { default_reading_mode: { id: defaultReadingMode } } } as ChapterContext
+
+    store.dispatch(initReader({ chapter: { data: chapter, context }, pageNumber: 0, procent: 0 }))
+
+    return { store, chapter }
 }
 
 beforeEach(() => {
@@ -219,3 +230,67 @@ test("a disabled page shows its map without blur or external glow", () => {
     expect(getPageGlowStyle(container.firstElementChild as HTMLElement)).toBeUndefined()
     expect(screen.queryByAltText("Страница")).toBeNull()
 })
+
+test.each([
+    [ReadingModeEnum.HORIZONTAL, false],
+    [ReadingModeEnum.VERTICAL, true],
+])("horizontal reader with default mode %s keeps placeholders and applies glow=%s", (mode, glowExpected) => {
+    const { store, chapter } = prepareReaderChapter(mode)
+
+    jest.mocked(usePageLoader).mockReturnValue({
+        getPageImageUrlByUUID: () => "blob:original",
+        removeLoadingCallback: jest.fn(),
+    } as unknown as ReturnType<typeof usePageLoader>)
+
+    const measure = jest.mocked(HTMLElement.prototype.getBoundingClientRect)
+    measure.mockClear()
+
+    const horizontalScreen = (
+        <Provider store={store}>
+            <HorizontalScreen
+                chapters={[chapter]}
+                infinityChapter={false}
+                onPageChanged={() => {}}
+                onLoadNextChapter={() => {}}
+                onChapterFinished={() => {}}
+            />
+        </Provider>
+    )
+    const { rerender } = renderUI(horizontalScreen)
+
+    const placeholder = screen.getByRole("img", { name: "Страница загружается" })
+    const surface = placeholder.parentElement!.parentElement!
+
+    expect(getComputedStyle(placeholder).backgroundImage).toContain("blob:map")
+    expect(Boolean(getPageGlowStyle(surface))).toBe(glowExpected)
+    if (!glowExpected) expect(measure).not.toHaveBeenCalled()
+
+    fireEvent.load(screen.getByAltText("Страница"))
+
+    expect(screen.queryByRole("img", { name: "Страница загружается" })).toBeNull()
+    expect(Boolean(getPageGlowStyle(surface))).toBe(glowExpected)
+    if (!glowExpected) expect(URL.revokeObjectURL).toHaveBeenCalledWith("blob:map")
+
+    rerender(<Provider store={store}><ChapterBlock chapter={chapter} /></Provider>)
+
+    const verticalSurface = screen.getByAltText("Страница").parentElement!.parentElement!
+    expect(getPageGlowStyle(verticalSurface)?.filter).toBe("blur(20px)")
+
+    rerender(horizontalScreen)
+
+    const horizontalSurface = screen.getByAltText("Страница").parentElement!.parentElement!
+    expect(Boolean(getPageGlowStyle(horizontalSurface))).toBe(glowExpected)
+})
+
+test.each([ReadingModeEnum.HORIZONTAL, ReadingModeEnum.VERTICAL])(
+    "vertical reader preserves glow for translation default mode %s",
+    mode => {
+        const { store, chapter } = prepareReaderChapter(mode)
+
+        renderUI(<Provider store={store}><ChapterBlock chapter={chapter} /></Provider>)
+
+        const placeholder = screen.getByRole("img", { name: "Страница загружается" })
+
+        expect(getPageGlowStyle(placeholder.parentElement!.parentElement!)?.filter).toBe("blur(20px)")
+    }
+)

@@ -9,7 +9,7 @@ from dependency_injector.wiring import inject, Provide
 
 from kanwoo import AppContainer, jwt_manager 
 from kanwoo.exceptions import ApiUnauthorized
-from kanwoo.user.services import UserService
+from kanwoo.user.services import UserCachedService
 from kanwoo.user.exceptions import UserNotFoundException
 from kanwoo.user.entity import DebugUser
 
@@ -26,14 +26,14 @@ def user_identity_lookup(user):
 def user_lookup_callback(
     _jwt_header, 
     jwt_data,
-    user_service: UserService = Provide[AppContainer.user_container.user_service]
+    user_cached_service: UserCachedService = Provide[AppContainer.user_container.user_cached_service]
 ):
     identity = jwt_data["sub"]
     if identity is None:
         return None
 
     try:
-        return user_service.get_user_by_id(identity)
+        return user_cached_service.get(identity)
     except UserNotFoundException:
         return None 
 

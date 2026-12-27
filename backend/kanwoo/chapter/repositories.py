@@ -1,4 +1,4 @@
-from sqlalchemy import select, exists, func, or_
+from sqlalchemy import select, exists, func, or_, and_
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import selectinload, joinedload, undefer
 
@@ -7,6 +7,7 @@ from kanwoo.entities import Privacy
 from kanwoo.models import cursor_paginate
 from kanwoo.repositories import BaseRepository
 from kanwoo.translation.models import Translation
+from kanwoo.translation.entities import ReadingModeEnum
 
 from .exceptions import ChapterWithNumberAlreadyExists
 from .entity import ChapterPagesOptimizationStatus
@@ -34,15 +35,21 @@ class ChapterRepository(BaseRepository):
             .correlate(Chapter)
         )
 
+        is_horizontal_translation = Chapter.translation.has(
+            Translation.default_reading_mode_id == ReadingModeEnum.HORIZONTAL.value
+        )
+        needs_background = and_(
+            ~is_horizontal_translation,
+            Chapter.background_color_map.is_(None),
+        )
+        has_missing_page_maps = optimized_pages.where(OptimizedPage.color_map.is_(None)).exists()
+
         stmt = (
             select(Chapter.id)
             .where(
                 Chapter.optimization_status_id == completed,
                 optimized_pages.exists(),
-                or_(
-                    Chapter.background_color_map.is_(None),
-                    optimized_pages.where(OptimizedPage.color_map.is_(None)).exists(),
-                ),
+                or_(needs_background, has_missing_page_maps),
             )
             .order_by(Chapter.id)
         )

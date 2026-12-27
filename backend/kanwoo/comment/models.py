@@ -81,8 +81,9 @@ class ChapterComment(BaseModel):
     comment_id: Mapped[int] = mapped_column(ForeignKey('comment.id'), primary_key=True)
 
 
-# class PostComment(Base):
-#     __tablename__ = 'post_comment'
-#
-#     post_id: Mapped[int] = mapped_column(ForeignKey('post.id'), nullable=False, primary_key=True)
-#     comment_id: Mapped[int] = mapped_column(ForeignKey('comment.id'), nullable=False, primary_key=True)
+class PostComment(BaseModel):
+    __tablename__ = 'post_comment'
+    __table_args__ = (UniqueConstraint('comment_id', name='uq_post_comment_comment_id'),)
+
+    post_id: Mapped[int] = mapped_column(ForeignKey('post.id'), primary_key=True)
+    comment_id: Mapped[int] = mapped_column(ForeignKey('comment.id', ondelete='CASCADE'), primary_key=True)

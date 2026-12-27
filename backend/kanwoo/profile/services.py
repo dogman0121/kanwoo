@@ -1,3 +1,4 @@
+import json
 import logging
 import re
 from dataclasses import asdict
@@ -11,6 +12,8 @@ from kanwoo.file_storage import FileStorageMixin
 from kanwoo.uuid import UUIDGenerator
 from kanwoo.database import DBTransaction
 from kanwoo.exceptions import ApiBadRequest, ApiConflict, ApiForbidden
+from kanwoo.cache import CacheMixin
+from kanwoo.logs import log_runtime
 
 from kanwoo.notification.repositories import NotificationRepository
 
@@ -19,6 +22,75 @@ from .models import Profile, ProfileAvatar, ProfileCover, ProfileLink
 from .repositories import ProfileRepository
 from .exceptions import ProfileNotFoundException
 from .permissions import ProfileAuthPolicy
+from .entities import ProfileEntity, ProfileAuthEntity, ProfileLinkEntity
+
+
+def to_profile_entity(profile: Profile) -> ProfileEntity:
+    return ProfileEntity(
+        id=profile.id, slug=profile.slug, name=profile.name, about=profile.about,
+        avatar=str(profile.avatar) if profile.avatar else None,
+        cover=str(profile.cover) if profile.cover else None,
+        creator_id=profile.creator_id, created_at=profile.created_at,
+        links=[ProfileLinkEntity(link.id, link.name, link.link) for link in profile.links],
+    )
+
+
+def to_auth_profile_entity(profile: Profile) -> ProfileAuthEntity:
+    public = to_profile_entity(profile)
+    return ProfileAuthEntity(
+        **vars(public), owner_id=profile.owner_id, role=profile.role,
+        unread_notifications_count=profile.unread_notifications_count,
+    )
+
+
+class ProfileCachedService:
+    TTL = 300
+
+    def __init__(self, profile_repo: ProfileRepository, cache: CacheMixin):
+        self.profile_repo = profile_repo
+        self.cache = cache
+
+    @log_runtime
+    def get(self, id: int) -> ProfileEntity:
+        key = f"profile:{id}"
+        cached = self.cache.get(key)
+        if cached is not None:
+            return ProfileEntity.from_dict(json.loads(cached))
+
+        profile = self.profile_repo.get_profile_by_id(id)
+        if profile is None:
+            raise ProfileNotFoundException()
+
+        entity = to_profile_entity(profile)
+        self.cache.set(key, json.dumps(entity.to_dict()), self.TTL)
+        return entity
+
+
+class ProfileAuthCachedService:
+    TTL = 300
+
+    def __init__(self, profile_repo: ProfileRepository, cache: CacheMixin):
+        self.profile_repo = profile_repo
+        self.cache = cache
+
+    @log_runtime
+    def get(self, id: int) -> ProfileAuthEntity:
+        key = f"profile_auth:{id}"
+        cached = self.cache.get(key)
+        if cached is not None:
+            return ProfileAuthEntity.from_dict(json.loads(cached))
+
+        profile = self.profile_repo.system_get_profile_by_id(id)
+        if profile is None:
+            raise ProfileNotFoundException()
+
+        entity = to_auth_profile_entity(profile)
+        self.cache.set(key, json.dumps(entity.to_dict()), self.TTL)
+        return entity
+
+
+AuthProfileCachedService = ProfileAuthCachedService
+
 
 class ProfileAvatarService:
     AVATAR_SIZE = (120, 120)
@@ -36,7 +108,7 @@ class ProfileAvatarService:
     def __get_avatar_path(self, uuid, ext):
         return f"profiles/{uuid}{ext}"
 
-    def update_profile_avatar(self, profile, avatar_file):
+    def update_profile_avatar(self, profile: ProfileEntity, avatar_file):
         image_service = self.image_service_factory.create(avatar_file, "JPEG")
 
         avatar_resized_file = image_service.resize(self.AVATAR_SIZE)
@@ -56,7 +128,10 @@ class ProfileAvatarService:
 
         self.storage.save(avatar_resized_file, avatar_path)
 
-        self.profile_repo.update_avatar(profile, profile_avatar)
+        model = self.profile_repo.system_get_profile_by_id(profile.id)
+        if model is None:
+            raise ProfileNotFoundException()
+        self.profile_repo.update_avatar(model, profile_avatar)
 
 
     def prepare_avatar(self, upload):
@@ -93,7 +168,10 @@ class ProfileAvatarService:
         return stored_file, file
 
     def delete_profile_avatar(self, profile):
-        self.profile_repo.delete_avatar(profile)
+        model = self.profile_repo.system_get_profile_by_id(profile.id)
+        if model is None:
+            raise ProfileNotFoundException()
+        self.profile_repo.delete_avatar(model)
 
 
 class MeService:
@@ -114,10 +192,10 @@ class MeService:
         if profile.id != profile_id:
             raise ApiConflict(error="profile_changed")
 
-    def get_notification_settings(self, profile: Profile):
+    def get_notification_settings(self, profile: ProfileAuthEntity):
         return self.notification_repo.get_settings(profile.id) or {"profile_id": profile.id}
 
-    def update_notification_settings(self, profile: Profile, dto: NotificationPreferencesDTO):
+    def update_notification_settings(self, profile: ProfileAuthEntity, dto: NotificationPreferencesDTO):
         self._check_profile(profile, dto.profile_id)
         changes = {key: value for key, value in asdict(dto).items()
                    if key != "profile_id" and value is not None}
@@ -128,8 +206,9 @@ class MeService:
             settings.update(changes)
         return settings
 
-    def update_profile(self, profile: Profile, dto: EditMeDTO):
+    def update_profile(self, profile: ProfileAuthEntity, dto: EditMeDTO):
         self._check_profile(profile, dto.profile_id)
+        profile_id = profile.id
         slug = dto.slug
         if slug != profile.slug:
             if slug in {"me", "check_slug"} or not re.fullmatch(r"[a-z0-9_]{1,32}", slug):
@@ -150,9 +229,11 @@ class MeService:
         saved = []
         try:
             with self.db_transaction:
-                profile.slug = slug
-                profile.name = dto.name.strip()
-                profile.about = dto.about
+                profile = self.profile_repo.update(profile_id, {
+                    "slug": slug, "name": dto.name.strip(), "about": dto.about,
+                })
+                if profile is None:
+                    raise ProfileNotFoundException()
                 existing_links = [{"name": link.name, "link": link.link} for link in profile.links]
                 if dto.links != existing_links:
                     self.profile_repo.add_links(profile, [
@@ -185,6 +266,8 @@ class MeService:
                 if existing and existing.id != profile.id:
                     raise ApiConflict(error="slug_taken") from exc
             raise
+
+        return to_auth_profile_entity(profile)
 
 
 class ProfileCRUDService:
@@ -226,9 +309,9 @@ class ProfileCRUDService:
                         raise
 
             if profile_dto.avatar:
-                self.profile_avatar_service.update_profile_avatar(profile, profile_dto.avatar)
+                self.profile_avatar_service.update_profile_avatar(to_profile_entity(profile), profile_dto.avatar)
 
-            return profile
+            return to_auth_profile_entity(profile)
 
 
 class ProfileAuthService:
@@ -238,10 +321,12 @@ class ProfileAuthService:
             profile_repo: ProfileRepository,
             profile_auth_policy: ProfileAuthPolicy,
             profile_crud_service: ProfileCRUDService,
+            profile_auth_cached_service: ProfileAuthCachedService,
         ):
         self.profile_repo = profile_repo
         self.profile_auth_policy = profile_auth_policy
         self.profile_crud_service = profile_crud_service
+        self.profile_auth_cached_service = profile_auth_cached_service
 
     def user_create_profile(self, user, data: CreateProfileDTO):
         if user.id != data.owner_id:
@@ -253,31 +338,25 @@ class ProfileAuthService:
         return self.profile_crud_service.create(data)
     
     def system_get_profile_by_id(self, profile_id):
-        profile = self.profile_repo.system_get_profile_by_id(profile_id)
-
-        if profile is None:
-            raise ProfileNotFoundException
-        return profile
+        return self.profile_auth_cached_service.get(profile_id)
     
-    def system_get_profile_by_slug(self, slug: str) -> Profile:
+    def system_get_profile_by_slug(self, slug: str) -> ProfileAuthEntity:
         profile = self.profile_repo.system_get_profile_by_slug(slug)
 
         if profile is None:
             raise ProfileNotFoundException
 
-        return profile
+        return self.profile_auth_cached_service.get(profile.id)
         
     def user_get_user_profiles(self, user):
-        return self.profile_repo.get_user_profiles(user.id)
+        return [to_auth_profile_entity(profile) for profile in self.profile_repo.get_user_profiles(user.id)]
     
     def system_check_user_access_for_profile(self, user, profile):
         return self.profile_auth_policy.can_use(user, profile)
 
     def select_profile(self, user, profile_id):
-        profile = self.profile_repo.user_get_profile_by_id(profile_id)
+        profile = self.profile_auth_cached_service.get(profile_id)
         
-        if profile is None:
-            raise ProfileNotFoundException()
         if not self.profile_auth_policy.can_use(user, profile):
             raise ApiForbidden()
         return profile
@@ -287,20 +366,18 @@ class ProfileAuthService:
         
 
 class ProfilePublicService:
-    def __init__(self, profile_repo: ProfileRepository):
+    def __init__(self, profile_repo: ProfileRepository, profile_cached_service: ProfileCachedService):
         self.profile_repo = profile_repo
+        self.profile_cached_service = profile_cached_service
 
-    def get_profile_by_id(self, profile_id: int) -> Profile:
-        profile = self.profile_repo.get_profile_by_id(profile_id)
-        if profile is None:
-            raise ProfileNotFoundException()
-        return profile
+    def get_profile_by_id(self, profile_id: int) -> ProfileEntity:
+        return self.profile_cached_service.get(profile_id)
 
-    def get_profile_by_slug(self, slug: str) -> Profile:
+    def get_profile_by_slug(self, slug: str) -> ProfileEntity:
         profile = self.profile_repo.user_get_profile_by_slug(slug)
         if profile is None:
             raise ProfileNotFoundException()
-        return profile
+        return self.profile_cached_service.get(profile.id)
 
 
 class ProfileBatchLoader:
@@ -310,7 +387,7 @@ class ProfileBatchLoader:
     ):
         self.profile_repo = profile_repo
 
-    def load(self, ids: list[int]) -> dict[int, Profile]:
+    def load(self, ids: list[int]) -> dict[int, ProfileEntity]:
         profiles_ids = set(ids)
         if not profiles_ids:
             return {}
@@ -318,6 +395,6 @@ class ProfileBatchLoader:
 
         dct = {}
         for profile in profiles:
-            dct[profile.id] = profile
+            dct[profile.id] = to_profile_entity(profile)
 
         return dct

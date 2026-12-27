@@ -81,6 +81,14 @@ class CommentCRUDService:
         with self.db_transaction:
             self.comment_repo.delete_comment(comment)
 
+    def create_post_comment(self, creator_id, post, create_comment_dto: CreateCommentDTO):
+        with self.db_transaction:
+            comment = Comment(text=create_comment_dto.text, creator_id=creator_id)
+            self.comment_repo.create_comment(comment)
+            self.db_transaction.flush()
+            self.comment_repo.link_comment_with_post(comment.id, post.id)
+        return comment
+
 
 class CommentPublicService:
     def __init__(
@@ -113,6 +121,11 @@ class CommentPublicService:
         if not self.comment_policy.can_delete(actor, comment):
             raise ApiForbidden()
         return self.comment_crud_service.delete_comment(comment)
+
+    def create_post_comment(self, actor: Profile, post, create_comment_dto: CreateCommentDTO):
+        if not self.comment_policy.can_create(actor):
+            raise ApiForbidden()
+        return self.comment_crud_service.create_post_comment(actor.id, post, create_comment_dto)
 
 
 class CommentReplyService:
@@ -150,6 +163,8 @@ class CommentReplyService:
                     CommentRepliedNotification(reply_id=comment.id),
                 )
 
+            self.comment_repo.link_reply_with_post(comment.id, parent_comment.id)
+
         return comment
 
 
@@ -161,6 +176,12 @@ class CommentService:
     def user_get_comment_replies(self, actor: AnonymousProfile | Profile, comment, cursor, limit):
 
         return self.comment_repo.get_comment_replies(actor.id, comment.id, cursor, limit)
+
+    def user_get_post_comments(self, actor, post, cursor=None, limit=10):
+        return self.comment_repo.get_post_comments(actor.id, post.id, cursor, limit)
+
+    def user_get_post_comments_preview(self, actor, post):
+        return self.comment_repo.get_post_comments_preview(actor.id, post.id)
 
     def user_get_manga_comments(self, actor, manga, cursor, limit):
         

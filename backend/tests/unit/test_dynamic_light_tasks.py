@@ -10,8 +10,9 @@ from kanwoo.chapter.tasks import (
     make_compute_dynamic_light_tasks, optimize_chapter_pages,
 )
 from kanwoo.unit_of_work import UnitOfWork
+from kanwoo.translation.entities import ReadingModeEnum
 
-from .test_chapter_dynamic_light_job import make_chapter, session
+from .test_chapter_dynamic_light_job import make_chapter, make_chapter_with_reading_mode, session
 
 
 def prepare_optimization(session):
@@ -84,6 +85,35 @@ def test_compute_task_delegates_to_job_service():
     compute_dynamic_light.run(7, service=service)
 
     service.compute.assert_called_once_with(7)
+
+
+@pytest.mark.parametrize("missing_page_map", [False, True])
+def test_completed_horizontal_optimization_only_enqueues_missing_page_maps(session, monkeypatch, missing_page_map):
+    chapter = make_chapter_with_reading_mode(ReadingModeEnum.HORIZONTAL.value)
+
+    for part in chapter.chapter_pages[0].optimized_pages:
+        part.color_map = b"ready"
+
+    if missing_page_map:
+        chapter.chapter_pages[0].optimized_pages[0].color_map = None
+
+    session.add(chapter)
+    session.commit()
+
+    enqueue, optimization = Mock(), Mock()
+    monkeypatch.setattr(compute_dynamic_light, "delay", enqueue)
+
+    optimize_chapter_pages.run(
+        chapter.id, repository=ChapterRepository(session), optimization=optimization, uow=UnitOfWork(session),
+    )
+
+    if missing_page_map:
+        enqueue.assert_called_once_with(chapter.id)
+    else:
+        enqueue.assert_not_called()
+
+    optimization.optimize_page.assert_not_called()
+    assert chapter.background_color_map is None
 
 
 def test_cron_enqueues_all_chapters_with_missing_dynamic_light(monkeypatch, caplog):

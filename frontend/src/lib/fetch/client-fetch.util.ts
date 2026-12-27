@@ -160,12 +160,12 @@ export const clientFetch = {
         return this._sendRequest<D, M, C, PAG, PERM>(url, newPayload, options)
     },
 
-    async delete(url: string, payload?: RequestInit, options?: ClientFetchOptions) {
+    async delete<D=null, M=null, C=null, PAG=null, PERM=null>(url: string, payload?: RequestInit, options?: ClientFetchOptions) {
         const newPayload = {
             ...payload,
             method: "DELETE"
         };
         
-        return this._sendRequest(url, newPayload, options)
+        return this._sendRequest<D, M, C, PAG, PERM>(url, newPayload, options)
     },
 }

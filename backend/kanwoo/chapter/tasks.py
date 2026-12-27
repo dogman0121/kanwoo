@@ -44,8 +44,17 @@ def optimize_chapter_pages(
 
     if chapter.optimization_status_id == completed:
         pages = [page for page in chapter.pages if isinstance(page, OptimizedPage)]
-        if pages and (chapter.background_color_map is None or any(page.color_map is None for page in pages)):
+
+        if not pages:
+            return
+
+        reading_mode = ChapterDynamicLightJobService.get_reading_mode(chapter)
+        needs_background = ChapterDynamicLightJobService.needs_background(chapter, reading_mode)
+        has_missing_page_maps = any(page.color_map is None for page in pages)
+
+        if needs_background or has_missing_page_maps:
             _enqueue_dynamic_light(chapter_id, "completed_chapter_missing_maps")
+
         return
 
     if chapter.optimization_status_id != waiting:

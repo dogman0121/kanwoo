@@ -205,7 +205,7 @@ class AuthService:
             created = user is None
             
             if created:
-                user = self.user_service.system_create_user(UserCreateDTO(email=email, password_hash=password_hash))
+                user = self.user_service.create_user(UserCreateDTO(email=email, password_hash=password_hash))
                 self.db_transaction.flush()
             else:
                 self.user_repo.update_user(user, {"password": password_hash})
@@ -271,7 +271,7 @@ class AuthService:
 
     def login_user(self, login_dto: AuthLoginDTO):
         try:
-            user = self.user_service.system_get_user_by_email(login_dto.email)
+            user = self.user_service.get_user_by_email(login_dto.email)
         except UserNotFoundException:
             raise AuthUserWithLoginNotExistException(error="invalid_credentials", detail={"password": ["Invalid credentials"]})
         if not user.password or not self.hash_service.check_password_hash(user.password, login_dto.password):

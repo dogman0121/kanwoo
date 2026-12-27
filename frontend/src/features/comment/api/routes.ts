@@ -1,6 +1,7 @@
 import { ApiConfig } from "@/lib/api/api-config.type";
 
 export const commentApiConfig: ApiConfig = {
+    "/comments/preview": { GET: { mode: "proxy", url: "/comments/preview" } },
     "/comments": {
         GET: {
             mode: "proxy",

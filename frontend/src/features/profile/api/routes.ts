@@ -8,6 +8,7 @@ function publicProfileRoutes(path: string): ApiConfig {
             GET: { mode: "aggregate", urls: [{ name: "profile", url: path }] },
         },
         [`${path}/collections`]: { GET: { mode: "proxy", url: `${path}/collections` } },
+        [`${path}/posts`]: { GET: { mode: "proxy", url: `${path}/posts` } },
         [`${path}/manga`]: { GET: { mode: "proxy", url: `${path}/manga` } },
         [`${path}/translations`]: { GET: { mode: "proxy", url: `${path}/translations` } },
         [`${path}/progresses`]: { GET: { mode: "proxy", url: `${path}/progress` } },

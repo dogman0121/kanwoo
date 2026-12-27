@@ -35,7 +35,7 @@ export const voteComment = createAsyncThunk(
     async (data: {commentId: number, vote: number}, thunkAPI) => {
         const {commentId, vote} = data
 
-        commentsClientApi.voteComment(commentId, vote)
+        await commentsClientApi.voteComment(commentId, vote)
 
         return {
             commentId: commentId,

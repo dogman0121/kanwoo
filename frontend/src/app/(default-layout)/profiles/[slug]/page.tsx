@@ -1,7 +1,8 @@
 import { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { profileServerApi } from "@/lib/fetch/features/profile/server.api";
-import Adapter from "./Adapter";
+import ProfileDesktopPage from "@/features/profile/pages/ProfileDesktopPage";
+import ProfileMobilePage from "@/features/profile/pages/ProfileMobilePage";
 
 export async function generateMetadata({
     params 
@@ -46,11 +47,9 @@ export default async function Page({
     if (!profile)
         return notFound()
 
-    return (
-        <Adapter 
-            deviceType={viewport == "desktop" ? "desktop" : "mobile"}
-            profile={profile}
-            profileContext={profileContext}
-        />
+    return viewport == "desktop" ? (
+        <ProfileDesktopPage profile={profile} profileContext={profileContext} />
+    ) : (
+        <ProfileMobilePage profile={profile} profileContext={profileContext} />
     )
 }

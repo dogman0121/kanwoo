@@ -1,27 +1,30 @@
 "use client"
 
-import WestRoundedIcon from '@mui/icons-material/WestRounded';
+import { useInitializeProfilePage, ProfilePageProps } from "../hooks/useInitializeProfilePage"
+import ProfileInfoModal from "../components/ProfileInfoModal"
+
 import ProfileCover from "@/features/profile/components/ProfileCover"
 import { routes } from "@/constants/routes/main.routes"
 import Link from "next/link"
 import MobileContainer from "@/components/MobileContainer";
-import { Avatar, Box, Button, Chip, Container, Icon, IconButton, Typography } from "@mui/material";
+import { Avatar, Box, Button, Chip, Container, IconButton, Typography } from "@mui/material";
 import { useAppDispatch, useAppSelector } from "@/lib/state/hooks";
 import { selectIsSubscribed, selectProfile, selectSection } from "@/lib/state/features/profile-page/page/selectors";
 import { AppTab, AppTabContext, AppTabList, AppTabPanel } from "@/components/app/AppTabs";
 import WrappedText from "@/components/WrapperTypography";
-import ShowMore from "./ShowMore";
-import Posts from "./_components/Posts";
-import Collections from "./_components/Collections";
+import ShowMore from "../components/ShowMore";
+import Posts from "../components/Posts";
+import Collections from "../components/Collections";
 import { selectAuthProfile } from '@/features/auth/states/auth-profile';
 import AppPageHeader, { BackButton } from '@/components/app/AppPageHeader';
 import { SyntheticEvent, useState } from 'react';
-import { setSection } from '@/lib/state/features/profile-page/page/slice';
+import { setInfoModalOpen, setSection } from '@/lib/state/features/profile-page/page/slice';
 import MoreVertRoundedIcon from '@mui/icons-material/MoreVertRounded';
-import Options from './_components/mobile/Options';
-import LinkBlock from './_components/ProfileLink';
+import Options from '../components/mobile/Options';
+import LinkBlock from '../components/ProfileLink';
 
-export default function MobilePage() {
+export default function ProfileMobilePage({ profile: initialProfile, profileContext }: ProfilePageProps) {
+    useInitializeProfilePage(initialProfile, profileContext)
     const dispatch = useAppDispatch()
 
     const authProfile = useAppSelector(selectAuthProfile)
@@ -37,7 +40,7 @@ export default function MobilePage() {
         dispatch(setSection(value))
     }
 
-    if (!profile) return
+    if (!profile || profile.slug !== initialProfile.slug) return null
 
     return (
         <>
@@ -105,7 +108,7 @@ export default function MobilePage() {
                         >
                             {profile.about}
                         </WrappedText>
-                        <ShowMore />
+                        <ShowMore onClick={() => dispatch(setInfoModalOpen(true))} />
                     </Box>
                     {profile.links.length > 0 && (
                         <Box
@@ -165,6 +168,7 @@ export default function MobilePage() {
                     </Box>
                 </AppTabContext>
             </MobileContainer>
+            <ProfileInfoModal />
             <Options 
                 open={optionsOpen}
                 onClose={() => setOptionsOpen(false)}

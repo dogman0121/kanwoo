@@ -9,6 +9,8 @@ from kanwoo.manga.services import MangaService
 from kanwoo.profile.middleware import profile_required
 from kanwoo.comment.services import CommentService
 from kanwoo.comment.schemas import GetCommentSchema, GetCommentContextSchema
+from kanwoo.post.services import PostPublicService
+from kanwoo.exceptions import ApiBadRequest
 
 @profile_required(optional=True)
 @pagination
@@ -18,6 +20,7 @@ def get_comments_list_handler(
     chapter_service: ChapterService = Provide[AppContainer.chapter_container.chapter_service],
     comment_service: CommentService = Provide[AppContainer.comment_container.comment_service],
     manga_service: MangaService = Provide[AppContainer.manga_container.manga_service],
+    post_service: PostPublicService = Provide[AppContainer.post_container.post_public_service],
     cursor = None,
     limit = 10
 ):
@@ -31,7 +34,10 @@ def get_comments_list_handler(
 
         comments, new_cursor, has_more = comment_service.user_get_chapter_comments(current_profile, chapter, cursor=cursor, limit=limit)
     elif "post_id" in request.args:
-        raise NotImplementedError()
+        post = post_service.get_post(current_profile, request.args.get("post_id", type=int))
+        comments, new_cursor, has_more = comment_service.user_get_post_comments(current_profile, post, cursor, limit)
+    else:
+        raise ApiBadRequest({"message": ["manga_id, chapter_id or post_id is required."]})
 
     comments_contexts = [comment_service.user_get_comment_context(current_profile, c) for c in comments]
 

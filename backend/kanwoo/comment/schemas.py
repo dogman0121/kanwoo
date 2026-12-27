@@ -1,10 +1,16 @@
-from marshmallow import fields, Schema, validate, pre_dump
+from marshmallow import fields, Schema, validate, pre_dump, validates_schema, ValidationError
 
 
 class CreateCommentSchema(Schema):
-    text = fields.String(validate=[validate.Length(max=1000)])
+    text = fields.String(required=True, validate=[validate.Length(min=1, max=1000), validate.Regexp(r"\s*\S")])
     manga_id = fields.String(allow_none=True)
     chapter_id = fields.Integer(allow_none=True)
+    post_id = fields.Integer(validate=validate.Range(min=1))
+
+    @validates_schema
+    def validate_target(self, data, **kwargs):
+        if sum(data.get(key) is not None for key in ("manga_id", "chapter_id", "post_id")) > 1:
+            raise ValidationError("Choose one comment target.")
 
 
 class GetCommentSchema(Schema):

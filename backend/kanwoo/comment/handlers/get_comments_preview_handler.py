@@ -7,6 +7,8 @@ from kanwoo.chapter.services.chapter import ChapterService
 from kanwoo.profile.middleware import profile_required
 from kanwoo.comment.services import CommentService
 from kanwoo.comment.schemas import GetCommentSchema, GetCommentContextSchema
+from kanwoo.post.services import PostPublicService
+from kanwoo.exceptions import ApiBadRequest
 
 @profile_required(optional=True)
 @inject
@@ -15,6 +17,7 @@ def get_comments_preview_handler(
     chapter_service: ChapterService = Provide[AppContainer.chapter_container.chapter_service],
     comment_service: CommentService = Provide[AppContainer.comment_container.comment_service],
     manga_service: MangaService = Provide[AppContainer.manga_container.manga_service],
+    post_service: PostPublicService = Provide[AppContainer.post_container.post_public_service],
 ):
     comments = []
     if "manga_id" in request.args:
@@ -26,7 +29,10 @@ def get_comments_preview_handler(
 
         comments, new_cursor, has_more, total_count = comment_service.user_get_chapter_comments_preview(current_profile, chapter)
     elif "post_id" in request.args:
-        raise NotImplementedError()
+        post = post_service.get_post(current_profile, request.args.get("post_id", type=int))
+        comments, new_cursor, has_more, total_count = comment_service.user_get_post_comments_preview(current_profile, post)
+    else:
+        raise ApiBadRequest({"message": ["manga_id, chapter_id or post_id is required."]})
 
     comments_contexts = [comment_service.user_get_comment_context(current_profile, c) for c in comments]
 

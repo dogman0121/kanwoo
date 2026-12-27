@@ -7,7 +7,7 @@ from sqlalchemy.dialects.postgresql import insert
 from kanwoo.repositories import BaseRepository
 from kanwoo.models import cursor_paginate
 
-from .models import Comment, MangaComment, ChapterComment, Vote
+from .models import Comment, MangaComment, ChapterComment, PostComment, Vote
 
 class CommentRepository(BaseRepository):
 
@@ -17,9 +17,14 @@ class CommentRepository(BaseRepository):
 
     def get_comments_by_ids(self, ids: list[int]):
         stmt = select(Comment).where(Comment.id.in_(ids), Comment.is_deleted.is_(False))
-        return self.db_session.execute(stmt).scalars().all()
+        return self.db_session.execute(self._add_options(stmt, None)).scalars().all()
 
     def _add_options(self, q, profile_id: Optional[int]):
+        from kanwoo.post.models import Post
+
+        hidden_post = (select(PostComment.comment_id).join(Post, Post.id == PostComment.post_id)
+                       .where(PostComment.comment_id == Comment.id, Post.is_deleted.is_(True)).exists())
+        q = q.where(~hidden_post)
         child = aliased(Comment, name="child_comment")
 
         replies_count_expr = (
@@ -85,6 +90,28 @@ class CommentRepository(BaseRepository):
         )
 
         self.db_session.add(chapter_comment)
+
+    def link_comment_with_post(self, comment_id: int, post_id: int):
+        self.db_session.add(PostComment(comment_id=comment_id, post_id=post_id))
+
+    def link_reply_with_post(self, comment_id: int, parent_id: int):
+        post_id = self.db_session.scalar(select(PostComment.post_id).where(PostComment.comment_id == parent_id))
+        if post_id is not None:
+            self.link_comment_with_post(comment_id, post_id)
+
+    def get_post_comments(self, profile_id, post_id, cursor=None, limit=10):
+        query = (select(Comment).join(PostComment, Comment.id == PostComment.comment_id)
+                 .where(PostComment.post_id == post_id, Comment.parent_id.is_(None), Comment.is_deleted.is_(False)))
+        query = self._add_options(query, profile_id)
+        return cursor_paginate(Comment, self.db_session, query, cursor=cursor, limit=limit, direction="desc")
+
+    def get_post_comments_preview(self, profile_id, post_id, preview_size=5):
+        comments, cursor, has_more = self.get_post_comments(profile_id, post_id, limit=preview_size)
+        total_count = self.db_session.scalar(
+            select(func.count()).select_from(PostComment).join(Comment, Comment.id == PostComment.comment_id)
+            .where(PostComment.post_id == post_id, Comment.is_deleted.is_(False))
+        )
+        return comments, cursor, has_more, total_count
 
     def get_comment_replies(self, profile_id: Optional[int], comment_id: int, cursor, limit):
         q = select(Comment).filter(

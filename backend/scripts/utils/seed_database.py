@@ -7,6 +7,7 @@ from kanwoo.models import Privacy, Language
 from kanwoo.auth.services import HashService
 from kanwoo.user.models import User
 from kanwoo.profile.models import Profile
+from kanwoo.post.models import Post
 from kanwoo.moderation.models import ModerationStatusType, MangaModerationStatus
 from kanwoo.manga.models import Type, Status, Adult, Genre, Manga
 from kanwoo.translation.models import ReadingMode
@@ -91,6 +92,27 @@ def create_profiles(session: Session):
 
     session.add_all([profile1, profile2])
 
+    session.flush()
+
+    return profile1
+
+
+def create_posts(session: Session, profile: Profile):
+    posts = [
+        Post(
+            creator_id=profile.id,
+            text="Привет! Это мой первый пост на Kanwoo. Здесь буду делиться впечатлениями от прочитанного и новостями переводов."
+        ),
+        Post(
+            creator_id=profile.id,
+            text="Что читаете сейчас? Посоветуйте мангу с интересным сюжетом и героями, за которых хочется переживать."
+        ),
+        Post(
+            creator_id=profile.id,
+            text="Небольшое обновление: готовлю список любимых историй.\n\nДобавлю как законченные произведения, так и те, за продолжением которых слежу каждую неделю."
+        ),
+    ]
+    session.add_all(posts)
     session.flush()
 
 def create_manga_lookup(session: Session):
@@ -186,7 +208,8 @@ def create_entities(session: Session):
     print("Создание сущностей")
 
     create_users(session)
-    create_profiles(session)
+    first_profile = create_profiles(session)
+    create_posts(session, first_profile)
 
     create_manga(session)
     create_manga_moderation_status(session)

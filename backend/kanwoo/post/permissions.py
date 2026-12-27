@@ -1,4 +1,6 @@
 class PostPolicy:
+    def can_create(self, actor):
+        return getattr(actor, "id", None) is not None
 
-    def can_view_posts(self, profile, current_profile):
-        return True
+    def can_delete(self, actor, post):
+        return self.can_create(actor) and actor.id == post.creator_id

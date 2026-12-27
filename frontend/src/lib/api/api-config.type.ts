@@ -17,6 +17,7 @@ import { settingApiConfig } from "@/features/settings/api/routs";
 import { progressApiConfig } from "@/features/progress/api/routes";
 import { readerRoutes } from "@/features/reader/api/routes";
 import { translationApiConfig } from "@/features/translations/api/routes";
+import { postApiConfig } from "@/features/post/api/routes";
 
 export type AggregateURL = {
     name: string
@@ -40,6 +41,7 @@ export type ApiConfig = {
 }
 
 export const apiConfig: ApiConfig = {
+    ...postApiConfig,
     ...notificationsApiConfig,
     ...globalApiConfig,
     ...readerRoutes,

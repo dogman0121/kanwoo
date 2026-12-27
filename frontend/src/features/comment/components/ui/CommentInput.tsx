@@ -1,7 +1,7 @@
 "use client"
 
 import { useAppDispatch, useAppSelector } from "@/lib/state/hooks"
-import { Box, BoxProps, Button, ButtonProps, FormControl, FormControlProps, IconButton, IconButtonProps, InputAdornment, InputBase, Paper, SvgIcon, SxProps, Typography, useTheme } from "@mui/material"
+import { Box, BoxProps, Button, ButtonProps, FormControl, FormControlProps, FormHelperText, IconButton, IconButtonProps, InputAdornment, InputBase, Paper, SvgIcon, SxProps, Typography, useTheme } from "@mui/material"
 import { ChangeEvent, Children, MouseEvent, useState, useTransition } from "react"
 import SendRoundedIcon from "@mui/icons-material/SendRounded"
 import { MAX_COMMENT_LENGTH } from "@/constants/comments"
@@ -14,6 +14,9 @@ type CommentAuthorizedWithoutSizeProps = {
     onSend?: () => void
     value: string,
     disabled: boolean,
+    placeholder?: string,
+    sendLabel?: string,
+    maxLength?: number,
     defaultOpen?: boolean,
     sx?: SxProps,
     open?: boolean,
@@ -26,7 +29,11 @@ type CommentAuthorizedWithoutSizeProps = {
 
 type CommentAuthorizedWithSizeProps = {
     size: "small" | "medium",
-    onSend?: (text: string) => void,
+    onSend?: (text: string) => void | Promise<unknown>,
+    pending?: boolean,
+    placeholder?: string,
+    sendLabel?: string,
+    maxLength?: number,
     sx?: SxProps,
     open?: boolean,
     onOpen?: () => void,
@@ -69,7 +76,10 @@ function MediumInputInner({
     onClose,
     onOpen,
     onSend,
-    sx
+    sx,
+    placeholder = "Введите текст комментария",
+    sendLabel = "Отправить",
+    maxLength = MAX_COMMENT_LENGTH
 }: CommentAuthorizedWithoutSizeProps) {
 
     const [opened, setOpened] = useState(defaultOpen)
@@ -106,7 +116,7 @@ function MediumInputInner({
                     multiline
                     value={value}
                     onChange={onChange}
-                    placeholder="Введите текст комментария"
+                    placeholder={placeholder}
                 />
             </InputContainer>
         )
@@ -126,7 +136,7 @@ function MediumInputInner({
                 multiline
                 value={value}
                 onChange={onChange}
-                placeholder="Введите текст комментария"
+                placeholder={placeholder}
             />
             <Box
                 sx={{
@@ -136,7 +146,7 @@ function MediumInputInner({
                     columnGap: 2,
                 }}
             >
-                <Typography> {value.length} / {MAX_COMMENT_LENGTH} </Typography>
+                <Typography> {value.length} / {maxLength} </Typography>
                 <Box
                     sx={{
                         display: "flex",
@@ -158,7 +168,7 @@ function MediumInputInner({
                         disabled={disabled}
                         onClick={handleSend}
                     >
-                        Отправить
+                        {sendLabel}
                     </Button>
                 </Box>
             </Box>
@@ -285,6 +295,8 @@ export default function CommentInput({
     size,
     onSend,
     onClose,
+    pending = false,
+    maxLength = MAX_COMMENT_LENGTH,
     ...props
 }: CommentAuthorizedWithSizeProps  ) {
     const dispatch = useAppDispatch()
@@ -294,17 +306,23 @@ export default function CommentInput({
     const [isPending, startTransition] = useTransition()
     const [commentText, setCommentText] = useState("");
 
-    const [error, setError] = useState(false)
+    const error = commentText.length > maxLength
+    const [sendError, setSendError] = useState(false)
 
     const handleSend = () => {
         if (!authProfile)
             return dispatch(setAuthSnackbarOpen(true))
 
-        if (commentText.length != 0) {
+        if (commentText.trim() && !error && !isPending && !pending) {
+            setSendError(false)
             startTransition(async () => {
-                onSend?.(commentText)
+                try {
+                    await onSend?.(commentText.trim())
+                    setCommentText("")
+                } catch {
+                    setSendError(true)
+                }
             })
-            setCommentText("")
         }
     }
 
@@ -316,8 +334,7 @@ export default function CommentInput({
     const handleChange = (event: ChangeEvent<HTMLInputElement>) => {
         const text = event.target.value;
 
-        setError(text.length > MAX_COMMENT_LENGTH)
-        setCommentText(event.target.value)
+        setCommentText(text)
     }
 
     return (
@@ -327,7 +344,7 @@ export default function CommentInput({
             { size=="small" ?
                 <SmallInputInner 
                     onSend={handleSend}
-                    disabled={isPending || error}
+                    disabled={pending || isPending || error || !commentText.trim()}
                     value={commentText}
                     onClose={handleClose}
                     onChange={handleChange}
@@ -335,14 +352,16 @@ export default function CommentInput({
                 />
                 :
                 <MediumInputInner 
+                    maxLength={maxLength}
                     onSend={handleSend}
-                    disabled={isPending || error}
+                    disabled={pending || isPending || error || !commentText.trim()}
                     value={commentText}
                     onClose={handleClose}
                     onChange={handleChange}
                     {...props}
                 />
             }
+            {sendError && <FormHelperText error role="alert">Не удалось отправить. Текст сохранён.</FormHelperText>}
         </FormControl>
     )
 }

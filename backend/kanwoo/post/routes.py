@@ -1,46 +1,15 @@
-from flask import Blueprint, request
-from dependency_injector.wiring import Provide, inject
+from flask import Blueprint
 
-from kanwoo import AppContainer
-from kanwoo.utils import respond
-from kanwoo.profile.middleware import profile_required
+from .handlers import (
+    get_posts_handler, get_post_handler, create_post_handler, delete_post_handler,
+    like_post_handler, unlike_post_handler, vote_post_handler,
+)
 
-from .services import PostService
-from .schemas import PostCreateSchema, PostSchema
-from .dto import PostCreateDTO
-
-bp = Blueprint('posts', __name__, url_prefix='/posts')
-
-@bp.get("", strict_slashes=False)
-@inject
-def get_posts_route(
-    post_service: PostService = Provide[AppContainer.post_container.post_service]
-):
-    raise NotImplementedError
-
-@bp.post('', strict_slashes=False)
-@profile_required()
-@inject
-def create_post_route(
-    current_profile,
-    post_service: PostService = Provide[AppContainer.post_container.post_service]
-):
-    text = request.form.get("text"),
-
-    create_schema = PostCreateSchema().load({
-        "text": text
-    })
-
-    create_dto = PostCreateDTO(text=create_schema.get("text"))
-
-    post = post_service.user_create_post(current_profile, create_dto)
-
-    return respond(data=PostSchema().dump(post))
-
-@bp.delete('/<int:post_id>', strict_slashes=False)
-@inject
-def delete_post_route(
-    post_id,
-    post_service: PostService = Provide[AppContainer.post_container.post_service]
-):
-    raise NotImplementedError
+bp = Blueprint("posts", __name__, url_prefix="/posts")
+bp.add_url_rule("", methods=["GET"], strict_slashes=False, view_func=get_posts_handler)
+bp.add_url_rule("", methods=["POST"], strict_slashes=False, view_func=create_post_handler)
+bp.add_url_rule("/<int:post_id>", methods=["GET"], view_func=get_post_handler)
+bp.add_url_rule("/<int:post_id>", methods=["DELETE"], view_func=delete_post_handler)
+bp.add_url_rule("/<int:post_id>/likes", methods=["PUT"], view_func=like_post_handler)
+bp.add_url_rule("/<int:post_id>/likes", methods=["DELETE"], view_func=unlike_post_handler)
+bp.add_url_rule("/<int:post_id>/votes", methods=["PATCH"], view_func=vote_post_handler)

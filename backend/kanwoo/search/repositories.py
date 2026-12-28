@@ -45,7 +45,7 @@ class SearchRepository(BaseRepository):
             orm_query = orm_query.filter(
                 exists(
                     select(MangaGenre.genre_id)
-                    .where(MangaGenre.c.manga_id == Manga.id)
+                    .where(MangaGenre.manga_id == Manga.id)
                 ).where(MangaGenre.genre_id.in_(genres) == True)
             )
 

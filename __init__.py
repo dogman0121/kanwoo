@@ -1,6 +1,0 @@
-from .get_posts_handler import get_posts_handler
-from .get_post_handler import get_post_handler
-from .create_post_handler import create_post_handler
-from .delete_post_handler import delete_post_handler
-from .like_post_handler import like_post_handler, unlike_post_handler
-from .vote_post_handler import vote_post_handler

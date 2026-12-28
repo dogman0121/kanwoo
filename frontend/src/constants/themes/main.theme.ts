@@ -195,6 +195,17 @@ const mainTheme = createTheme({
           borderRadius: "12px",
         },
       },
+      defaultProps: {
+        MenuProps: {
+          slotProps: {
+            paper: {
+              sx: {
+                maxHeight: 240,
+              },
+            },
+          },
+        },
+      },
     },
     MuiToolbar: {
       defaultProps: {

@@ -35,7 +35,7 @@ export default function CommentsPreview({
             return
         }
 
-        if (commentsBlock.commentsIds.length == 0 && commentsBlock.hasMore)
+        if (commentsBlock.status === "idle" && commentsBlock.commentsIds.length == 0 && commentsBlock.hasMore)
             dispatch(fetchCommentsPreview(chapter.id))
     }, [dispatch, chapter.id, commentsBlock])
 

@@ -18,10 +18,10 @@ export const {
 const {
     slice,
     thunks
-} = makeSlice(
+} = makeSlice<RootState>(
     "reader/comments", 
     adapter,
-    {type: "chapter"}
+    {type: "chapter", selectState: state => state.reader.comments}
 )
 
 export const {

@@ -38,5 +38,5 @@ export function addComments(state: CommentsState, entityId: number | string, com
 
     const commentsIds = comments.map(c => c.id)
 
-    state.entities[blockId].commentsIds.push(...commentsIds)
+    state.entities[blockId].commentsIds = Array.from(new Set([...state.entities[blockId].commentsIds, ...commentsIds]))
 }

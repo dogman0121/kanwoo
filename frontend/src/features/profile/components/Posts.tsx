@@ -1,11 +1,14 @@
 "use client"
 
-import { useCallback, useEffect, useTransition } from "react"
+import { useCallback, useEffect, useState, useTransition } from "react"
 import { Paper, Stack, Typography } from "@mui/material"
 import PostsInput from "@/features/post/components/PostsInput"
 import PostsList from "@/features/post/components/PostsList"
+import PostsCard from "@/features/post/components/PostsCard"
+import PostDiscussion from "@/features/post/components/PostDiscussion"
 import { selectAuthProfile } from "@/features/auth/states/auth-profile"
-import { emptyFeed, fetchPosts, publishPost } from "@/features/post/states/slice"
+import { fetchPosts, publishPost } from "@/features/post/states/thunks"
+import { selectPostsFeed, selectPostPublishing } from "@/features/post/states/selectors"
 import { selectProfile } from "@/lib/state/features/profile-page/page/selectors"
 import { useAppDispatch, useAppSelector } from "@/lib/state/hooks"
 
@@ -15,10 +18,13 @@ export default function Posts() {
     const actor = useAppSelector(selectAuthProfile)
     const slug = profile?.slug
     const key = `${slug}:${actor?.id ?? "guest"}`
-    const feed = useAppSelector(state => state.posts.feeds[key] ?? emptyFeed)
-    const publishing = useAppSelector(state => state.posts.publishing)
+    const state = useAppSelector(rootState => selectPostsFeed(rootState, key))
+    const publishing = useAppSelector(selectPostPublishing)
     const isOwner = actor?.id === profile?.id
     const [isPending, startTransition] = useTransition()
+    const pending = isPending || state.status === "idle"
+    const [selectedPost, setSelectedPost] = useState<{ key: string, id: number } | null>(null)
+    const selectedPostId = selectedPost?.key === key ? selectedPost.id : null
 
     const loadPosts = useCallback((more = false) => {
         if (!slug) return
@@ -28,6 +34,7 @@ export default function Posts() {
     }, [dispatch, key, slug])
 
     useEffect(() => {
+        setSelectedPost(null)
         loadPosts()
     }, [loadPosts])
 
@@ -41,9 +48,36 @@ export default function Posts() {
                     <PostsInput pending={publishing} onSend={async text => { await dispatch(publishPost({ key, text })).unwrap() }} />
                 </Paper>
             )}
-            <PostsList feed={feed} isOwner={isOwner} pending={isPending || feed.status === "idle"}
-                onRetry={() => loadPosts(feed.ids.length > 0)}
-                onLoadMore={() => loadPosts(true)} />
+            <PostsList
+                loading={pending}
+                error={Boolean(state.error)}
+                hasMore={state.hasMore}
+                dataLength={state.ids.length}
+                onLoadMore={() => loadPosts(true)}
+                onRetry={() => loadPosts(state.ids.length > 0)}
+            >
+                {state.ids.map(id => (
+                    <PostsCard
+                        key={id}
+                        id={id}
+                        commentsOpen={selectedPostId === id}
+                        onClickCommentsButton={() => setSelectedPost({ key, id })}
+                    />
+                ))}
+                {state.status === "succeeded" && !state.ids.length && (
+                    <Paper variant="outlined" sx={{ p: 4, textAlign: "center", borderRadius: 2 }}>
+                        <Typography variant="h6">Постов пока нет</Typography>
+                        <Typography color="text.secondary">{isOwner ? "Поделитесь новостями или начните обсуждение." : "Здесь появятся публикации автора."}</Typography>
+                    </Paper>
+                )}
+            </PostsList>
+            {selectedPostId !== null && state.ids.includes(selectedPostId) && (
+                <PostDiscussion 
+                    key={`${key}:${selectedPostId}`} 
+                    postId={selectedPostId} 
+                    onClose={() => setSelectedPost(null)} 
+                />
+            )}
         </Stack>
     )
 }

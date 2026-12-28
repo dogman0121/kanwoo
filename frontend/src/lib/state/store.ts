@@ -19,7 +19,7 @@ import mangaReducer from "@/features/manga/states/manga/slice"
 import { commentsReducer } from "@/features/comment/states/reducer"
 import { authReducer } from '@/features/auth/states/reducer'
 import searchReducer from "@/features/search/states/slice"
-import postsReducer from "@/features/post/states/slice"
+import postsReducer from "@/features/post/states/reducer"
 
 const rootReducers = combineReducers({
   posts: postsReducer,

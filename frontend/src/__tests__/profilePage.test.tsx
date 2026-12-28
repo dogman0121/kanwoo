@@ -39,7 +39,7 @@ test.each([ProfileDesktopPage, ProfileMobilePage])("initializes the page, change
     expect(screen.getByText("Profile posts")).toBeInTheDocument()
     fireEvent.click(screen.getByRole(Component === ProfileDesktopPage ? "button" : "tab", { name: "Коллекции" }))
     expect(store.getState().profilePage.page.ui.section).toBe("collections")
-    fireEvent.click(screen.getByText("показать еще"))
+    fireEvent.click(screen.getByRole("button", { name: "Показать еще" }))
     expect(screen.getByRole("dialog")).toHaveTextContent("About author")
     fireEvent.click(screen.getByRole("dialog").querySelector("button")!)
     expect(store.getState().profilePage.page.ui.infoModalOpen).toBe(false)

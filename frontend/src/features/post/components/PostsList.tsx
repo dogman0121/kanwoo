@@ -1,38 +1,37 @@
 "use client"
 
-import { Alert, Button, Paper, Stack, Typography } from "@mui/material"
-import PostSkeleton from "@/components/skeleton/PostSkeleton"
-import type { Feed } from "../states/slice"
-import PostsCard from "./PostsCard"
+import { Stack } from "@mui/material"
+import type { ReactNode } from "react"
+import InfiniteScroll from "react-infinite-scroll-component"
+import LoadingBox from "@/components/loading/LoadingBox"
 
 interface PostsListProps {
-    feed: Feed,
-    isOwner: boolean,
-    pending: boolean,
+    children: ReactNode,
+    loading: boolean,
+    error: boolean,
+    hasMore: boolean,
+    dataLength: number,
     onLoadMore: () => void,
     onRetry: () => void,
 }
 
-export default function PostsList({ feed, isOwner, pending, onLoadMore, onRetry }: PostsListProps) {
+export default function PostsList({ children, loading, error, hasMore, dataLength, onLoadMore, onRetry }: PostsListProps) {
+    const canLoadMore = hasMore && dataLength > 0 && !loading && !error
     return (
-        <Stack spacing={2}>
-            {feed.ids.map(id => <PostsCard key={id} id={id} />)}
-            {pending && (
-                <Stack spacing={2} role="status" aria-label="Загрузка постов">
-                    <PostSkeleton />
-                    <PostSkeleton />
-                </Stack>
-            )}
-            {!pending && feed.error && <Alert severity="error" action={<Button onClick={onRetry}>Повторить</Button>}>{feed.error}</Alert>}
-            {!pending && feed.status === "succeeded" && !feed.ids.length && (
-                <Paper variant="outlined" sx={{ p: 4, textAlign: "center", borderRadius: 2 }}>
-                    <Typography variant="h6">Постов пока нет</Typography>
-                    <Typography color="text.secondary">{isOwner ? "Поделитесь новостями или начните обсуждение." : "Здесь появятся публикации автора."}</Typography>
-                </Paper>
-            )}
-            {feed.hasMore && feed.ids.length > 0 && !pending && !feed.error && (
-                <Button variant="outlined" onClick={onLoadMore}>Загрузить ещё</Button>
-            )}
-        </Stack>
+        <InfiniteScroll
+            dataLength={dataLength}
+            hasChildren={dataLength > 0}
+            hasMore={canLoadMore}
+            next={() => { if (canLoadMore) onLoadMore() }}
+            loader={null}
+            style={{ overflow: "visible" }}
+        >
+            <Stack spacing={2}>
+                {dataLength > 0 && children}
+                <LoadingBox loading={loading} error={error && !loading} onRetry={onRetry}>
+                    {dataLength === 0 && children}
+                </LoadingBox>
+            </Stack>
+        </InfiniteScroll>
     )
 }

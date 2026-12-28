@@ -156,14 +156,10 @@ export default function ProfileMobilePage({ profile: initialProfile, profileCont
                             <AppTab value={"collections"} label="Коллекции"/>
                         </AppTabList>
                         <AppTabPanel value={"posts"}>
-                            <Container>
-                                <Posts />
-                            </Container>
+                            <Posts />
                         </AppTabPanel>
                         <AppTabPanel value={"collections"}>
-                            <Container>
-                                <Collections />
-                            </Container>
+                            <Collections />
                         </AppTabPanel>
                     </Box>
                 </AppTabContext>

@@ -1,19 +1,14 @@
-import { Typography } from "@mui/material";
+import { Chip } from "@mui/material";
 
 export default function ShowMore({ onClick }: { onClick: () => void }){
     return (
-        <Typography
-            variant="caption"
-            color="primary"
+        <Chip
+            size="small"
+            label="Показать еще"
             onClick={onClick}
             sx={{
-                cursor: "pointer",
-                "&:hover": {
-                    textDecoration: "underline"
-                }
+                alignSelf: "flex-start"
             }}
-        >
-            показать еще
-        </Typography>
+        />
     )
 }

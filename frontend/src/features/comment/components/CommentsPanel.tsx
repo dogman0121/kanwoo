@@ -3,13 +3,15 @@ import { COMMENTS_DRAWER_WIDTH } from "@/constants/chapter-page"
 import CommentInput from "@/features/comment/components/ui/CommentInput"
 import CommentsList from "@/features/comment/components/CommentsList"
 import NoComments from "@/features/comment/components/NoComments"
+import LoadingBox from "@/components/loading/LoadingBox"
 import { selectDeviceType } from "@/features/global/states/app/slice"
 import { useAppDispatch, useAppSelector } from "@/lib/state/hooks"
 import CloseRoundedIcon from "@mui/icons-material/CloseRounded"
-import { Box, Divider, Drawer, IconButton, Paper, Typography } from "@mui/material"
+import { Box, Drawer, IconButton, Paper } from "@mui/material"
 import { selectCommentBlockById, selectInputOpen, selectReplyContext } from "@/features/comment/states/comments/selectors"
-import { addReply, closeInput, openInput, setInputContext, setReplyInputOpen } from "@/features/comment/states/comments/slice"
+import { addReply, closeInput, openInput, setInputContext } from "@/features/comment/states/comments/slice"
 import ThreadComment from "./ThreadComment"
+import { useId } from "react"
 
 export interface CommentsPanelProps {
     commentsIds: number[],
@@ -18,7 +20,10 @@ export interface CommentsPanelProps {
     onClose?: () => void,
     onOpen?: () => void,
     onLoad?: () => void,
-    onSendComment?: (text: string, parentId?: number) => void
+    onSendComment?: (text: string, parentId?: number) => void | Promise<unknown>,
+    loading?: boolean,
+    error?: string | null,
+    onRetry?: () => void,
     
 }
 
@@ -29,9 +34,13 @@ export default function CommentsPanel({
     onLoad,
     onSendComment,
     onOpen,
-    onClose
+    onClose,
+    loading = false,
+    error,
+    onRetry,
 }: CommentsPanelProps) {
     const dispatch = useAppDispatch()
+    const scrollId = useId()
 
     const deviceType = useAppSelector(selectDeviceType)
     const replyContext = useAppSelector(selectReplyContext)
@@ -44,16 +53,16 @@ export default function CommentsPanel({
         return selectCommentBlockById(state, replyContext.commentId)
     })
 
-    const handleAddComment = (text: string) => {
+    const handleAddComment = async (text: string) => {
         const { parentCommentId} = replyContext
         if (replyComment) {
-            dispatch(addReply({
+            await dispatch(addReply({
                 parentCommentId: parentCommentId, 
                 comment: replyComment.comment.data, 
                 text: text
-            }))
+            })).unwrap()
         } else {
-            onSendComment?.(text)
+            await onSendComment?.(text)
         }
 
         dispatch(setInputContext({parentCommentId: null, commentId: null}))
@@ -69,6 +78,7 @@ export default function CommentsPanel({
     const inner = (
         <>
             <BottomPanelHeader
+                component="h2"
                 sx={{
                     display: "flex",
                     justifyContent: "space-between",
@@ -76,15 +86,19 @@ export default function CommentsPanel({
                 }}
             >
                 Комментарии
-                <IconButton onClick={onClose}>
+                <IconButton aria-label="Закрыть комментарии" onClick={onClose}>
                     <CloseRoundedIcon />
                 </IconButton>
             </BottomPanelHeader>
-            <BottomPanelBody
+            <Box
+                id={scrollId}
                 sx={{
+                    px: 3,
+                    py: 2,
                     overflowY: "scroll",
                     scrollbarWidth: "none",
-                    height: "100%",
+                    flex: 1,
+                    minHeight: 0,
                     width: "100%",
 
                     "&::-webkit-scrollbar": {
@@ -92,31 +106,42 @@ export default function CommentsPanel({
                     }
                 }}
             >
-                {!hasMore && commentsIds.length == 0 ?
-                    <NoComments />
-                    :
-                    <CommentsList 
-                        commentsLength={commentsIds.length}
-                        hasMore={hasMore}
-                        onNext={handleLoad}
-                    >
-                        {commentsIds.map(commentId => (
-                            <ThreadComment 
-                                threadId={commentId}
-                                key={`comment_list_${commentId}`}
-                                disableReplyInput
-                            />
-                        ))}
-                    </CommentsList>
-                }
-            </BottomPanelBody>
+                <LoadingBox
+                    loading={loading && commentsIds.length === 0}
+                    error={Boolean(error) && !loading && commentsIds.length === 0}
+                    errorMessage={error ?? undefined}
+                    onRetry={onRetry}
+                >
+                    {!hasMore && commentsIds.length == 0 ?
+                        <NoComments />
+                        :
+                        <CommentsList
+                            scrollableTarget={scrollId}
+                            commentsLength={commentsIds.length}
+                            hasMore={hasMore && !loading && !error}
+                            onNext={handleLoad}
+                        >
+                            {commentsIds.map(commentId => (
+                                <ThreadComment
+                                    threadId={commentId}
+                                    key={`comment_list_${commentId}`}
+                                    disableReplyInput
+                                />
+                            ))}
+                        </CommentsList>
+                    }
+                </LoadingBox>
+                {commentsIds.length > 0 && (loading || error) && (
+                    <LoadingBox loading={loading} error={Boolean(error) && !loading}
+                        errorMessage={error ?? undefined} onRetry={onRetry} />
+                )}
+            </Box>
             <Paper
                 elevation={1}
                 square
                 sx={{
-                    position: "absolute",
-                    bottom: 0,
-
+                    position: "relative",
+                    flexShrink: 0,
                     width: "100%"
                 }}
             >
@@ -164,6 +189,7 @@ export default function CommentsPanel({
                 >
                     <CommentInput 
                         size="small" 
+                        slotProps={{ sendButton: { "aria-label": "Отправить комментарий" } }}
                         onSend={handleAddComment}
                         onOpen={() => dispatch(openInput({
                             parentCommentId: null, 
@@ -187,6 +213,8 @@ export default function CommentsPanel({
                     onClose={onClose}
                     sx={{
                         height: "65%",
+                        display: "flex",
+                        flexDirection: "column",
                         maxWidth: "100vw",
                         overflow: "hidden"
                     }}
@@ -215,6 +243,9 @@ export default function CommentsPanel({
                     <Box
                         sx={{
                             width: `${COMMENTS_DRAWER_WIDTH}px`,
+                            height: "100%",
+                            display: "flex",
+                            flexDirection: "column",
                         }}
                     >
                         {inner}

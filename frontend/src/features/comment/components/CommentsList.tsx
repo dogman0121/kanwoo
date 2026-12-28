@@ -6,7 +6,8 @@ import { Children } from "react"
 export interface CommentsListProps {
     hasMore?: boolean,
     commentsLength: number,
-    onNext?: () => void
+    onNext?: () => void,
+    scrollableTarget?: string,
 }
 
 function NoComments() {
@@ -32,6 +33,7 @@ function NoComments() {
 export default function CommentsList({
     hasMore,
     onNext,
+    scrollableTarget,
     sx,
     commentsLength,
     children,
@@ -43,6 +45,7 @@ export default function CommentsList({
     
     return (
         <InfiniteScroll
+            scrollableTarget={scrollableTarget}
             dataLength={commentsLength}
             hasMore={hasMore || false}
             next={onNext ?? (() => {})}

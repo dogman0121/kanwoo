@@ -1,17 +1,22 @@
 import { createAsyncThunk } from "@reduxjs/toolkit"
-import { CommentsBlock } from "./state"
+import { CommentsBlock, CommentsState, getCommentsBlockId } from "./state"
 import { chapterClientApi } from "@/features/chapter/api/client.api"
 import { mangaClientApi } from "@/lib/fetch/features/manga/client.api"
 import { CursorPagination, SuccessResponse } from "@/lib/fetch/api-response.types"
 import { addComment, addCommentList } from "@/features/comment/states/comments/slice"
 import { Comment, CommentContext } from "@/features/comment/types"
 import { addThread, addThreadsList } from "@/features/comment/states/threads/slice"
+import { commentsClientApi } from "@/features/comment/api/client.api"
 
-export function makeThunks(
+export interface CommentsOptions<State = unknown> {
+    type: "manga" | "chapter" | "post",
+    selectState?: (state: State) => CommentsState,
+    isCurrentContext?: (state: State, block: CommentsBlock) => boolean,
+}
+
+export function makeThunks<State = unknown>(
     sliceName: string, 
-    options: {
-        type: "manga" | "chapter" | "post"
-    }
+    options: CommentsOptions<State>
 ) {
     const fetchCommentsPreview = createAsyncThunk(
         `${sliceName}/fetchPreviewStatus`,
@@ -23,6 +28,9 @@ export function makeThunks(
                     break
                 case "manga":
                     response = await mangaClientApi.getCommentsPreview(entityId as string)
+                    break
+                case "post":
+                    response = await commentsClientApi.getPreview("post", entityId)
                     break
             }
 
@@ -54,10 +62,21 @@ export function makeThunks(
                 case "manga":
                     response = await mangaClientApi.getComments(commentsBlock.entityId as string, commentsBlock.cursor, commentsBlock.limit)
                     break
+                case "post":
+                    response = await commentsClientApi.getComments("post", commentsBlock.entityId, commentsBlock.cursor, commentsBlock.limit)
+                    break
 
             }
 
             if (!response) throw new Error("Failed to fetch comments")
+
+            const state = thunkAPI.getState() as State
+            const blockId = getCommentsBlockId(commentsBlock)
+            const currentBlock = options.selectState?.(state).entities[blockId]
+            if ((options.selectState && currentBlock?.requestId !== thunkAPI.requestId)
+                || (options.isCurrentContext && !options.isCurrentContext(state, commentsBlock))) {
+                return thunkAPI.rejectWithValue("Comments context changed")
+            }
 
             thunkAPI.dispatch(addThreadsList({comments: response.data}))
             thunkAPI.dispatch(addCommentList(
@@ -71,7 +90,8 @@ export function makeThunks(
                 entityId: commentsBlock.entityId,
                 response: response
             }
-        }
+        },
+        { condition: (block, api) => options.selectState?.(api.getState() as State).entities[getCommentsBlockId(block)]?.status !== "loading" }
     )
 
     const sendComment = createAsyncThunk(
@@ -85,6 +105,9 @@ export function makeThunks(
                 case "manga":
                     response = await mangaClientApi.addComment(data.commentsBlock.entityId as string, data.text)
                     break
+                case "post":
+                    response = await commentsClientApi.addComment("post", data.commentsBlock.entityId, data.text)
+                    break
             }
 
             if (!response) throw new Error("Failed to fetch comments")
@@ -92,8 +115,10 @@ export function makeThunks(
             const comment = response.data
             const commentContext = response.context
 
-            thunkAPI.dispatch(addThread({comment: comment}))
-            thunkAPI.dispatch(addComment({data: comment, context: commentContext}))
+            if (!options.isCurrentContext || options.isCurrentContext(thunkAPI.getState() as State, data.commentsBlock)) {
+                thunkAPI.dispatch(addThread({comment: comment}))
+                thunkAPI.dispatch(addComment({data: comment, context: commentContext}))
+            }
 
             return {
                 entityId: data.commentsBlock.entityId,

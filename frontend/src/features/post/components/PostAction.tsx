@@ -1,10 +1,10 @@
 "use client"
 
-import { Box, IconButton, styled, Tooltip, Typography } from "@mui/material"
+import { Box, IconButton, styled, SvgIcon, Tooltip, Typography } from "@mui/material"
 import { FavouriteFilledIcon, FavouriteOutlinedIcon } from "@/components/icons/FavouriteIcons"
 import ThumbDownAltOutlinedIcon from "@mui/icons-material/ThumbDownAltOutlined"
 import ThumbDownAltIcon from "@mui/icons-material/ThumbDownAlt"
-import ReplyRoundedIcon from "@mui/icons-material/ReplyRounded"
+import CommentsIcon from "@/components/icons/CommentsIcon"
 
 export interface PostActionProps {
     userVote: -1 | 1 | null,
@@ -12,12 +12,13 @@ export interface PostActionProps {
     commentsCount: number,
     commentsOpen: boolean,
     pending?: boolean,
+    showComments?: boolean,
     onVoteUp: () => void,
     onVoteDown: () => void,
-    onToggleComments: () => void,
+    onClickCommentsButton: () => void,
 }
 
-const ActionButton = styled(IconButton)({
+const VoteAction = styled(IconButton)({
     width: 32,
     height: 32,
     padding: 4,
@@ -29,16 +30,17 @@ export default function PostAction({
     commentsCount,
     commentsOpen,
     pending = false,
+    showComments = true,
     onVoteUp,
     onVoteDown,
-    onToggleComments,
+    onClickCommentsButton,
 }: PostActionProps) {
     return (
         <Box sx={{ display: "flex", gap: 2, mt: 0.4, ml: -1 }}>
             <Box role="group" aria-label="Лайки поста" sx={{ display: "flex", alignItems: "center" }}>
                 <Tooltip title="Нравится">
                     <span>
-                        <ActionButton
+                        <VoteAction
                             size="small"
                             aria-label={userVote === 1 ? "Убрать лайк" : "Поставить лайк"}
                             aria-pressed={userVote === 1}
@@ -46,37 +48,39 @@ export default function PostAction({
                             onClick={onVoteUp}
                         >
                             {userVote === 1 ? <FavouriteFilledIcon /> : <FavouriteOutlinedIcon />}
-                        </ActionButton>
+                        </VoteAction>
                     </span>
                 </Tooltip>
                 <Typography color="text.secondary" variant="caption">{likesCount}</Typography>
             </Box>
             <Tooltip title="Не нравится">
                 <span>
-                    <ActionButton
+                    <VoteAction
                         size="small"
                         aria-label={userVote === -1 ? "Убрать дизлайк" : "Поставить дизлайк"}
                         aria-pressed={userVote === -1}
                         disabled={pending}
                         onClick={onVoteDown}
                     >
-                        {userVote === -1 ? <ThumbDownAltIcon fontSize="small" /> : <ThumbDownAltOutlinedIcon fontSize="small" />}
-                    </ActionButton>
+                        <SvgIcon fontSize="small">
+                            {userVote === -1 ? <ThumbDownAltIcon /> : <ThumbDownAltOutlinedIcon />}
+                        </SvgIcon>
+                    </VoteAction>
                 </span>
             </Tooltip>
-            <Box role="group" aria-label="Комментарии поста" sx={{ display: "flex", alignItems: "center" }}>
+            {showComments && <Box role="group" aria-label="Комментарии поста" sx={{ display: "flex", alignItems: "center" }}>
                 <Tooltip title="Комментарии">
-                    <ActionButton
+                    <VoteAction
                         size="small"
                         aria-label="Комментарии к посту"
                         aria-expanded={commentsOpen}
-                        onClick={onToggleComments}
+                        onClick={onClickCommentsButton}
                     >
-                        <ReplyRoundedIcon fontSize="small" />
-                    </ActionButton>
+                        <CommentsIcon fontSize="small"/>
+                    </VoteAction>
                 </Tooltip>
                 <Typography color="text.secondary" variant="caption">{commentsCount}</Typography>
-            </Box>
+            </Box>}
         </Box>
     )
 }

@@ -1,36 +1,112 @@
 "use client"
 
 import { useEffect } from "react"
-import { Alert, Box, Button, CircularProgress, Stack, Typography } from "@mui/material"
+import { Stack, Typography } from "@mui/material"
+import LoadingBox from "@/components/loading/LoadingBox"
+import CommentsPanel from "@/features/comment/components/CommentsPanel"
+import CommentsList from "@/features/comment/components/CommentsList"
 import ThreadComment from "@/features/comment/components/ThreadComment"
-import { useAppDispatch, useAppSelector } from "@/lib/state/hooks"
+import CommentInput from "@/features/comment/components/ui/CommentInput"
+import { closeInput, setInputContext } from "@/features/comment/states/comments/slice"
+import { useAppDispatch, useAppSelector, useAppStore } from "@/lib/state/hooks"
 import { selectAuthProfile } from "@/features/auth/states/auth-profile"
-import { emptyFeed, fetchPostComments, publishPostComment } from "../states/slice"
-import PostsInput from "./PostsInput"
+import { selectDeviceType } from "@/features/global/states/app/slice"
+import { addBlock, fetchComments, sendComment } from "../states/comments/slice"
+import { getPostCommentsKey, selectCommentsBlockById } from "../states/comments/selectors"
 
-export default function PostComments({ postId }: { postId: number }) {
+interface PostCommentsProps {
+    postId: number,
+    onClose?: () => void,
+    scrollableTarget?: string,
+}
+
+export function PostCommentInput({ postId }: { postId: number }) {
     const dispatch = useAppDispatch()
-    const actor = useAppSelector(selectAuthProfile)
-    const key = `${postId}:${actor?.id ?? "guest"}`
-    const feed = useAppSelector(state => state.posts.comments[key] ?? emptyFeed)
+    const actorId = useAppSelector(state => selectAuthProfile(state)?.id)
+    const key = getPostCommentsKey(postId, actorId)
+    const block = useAppSelector(state => selectCommentsBlockById(state, key))
+
+    const handleSend = async (text: string) => {
+        if (!block) throw new Error("Comments are not initialized")
+        await dispatch(sendComment({ commentsBlock: block, text })).unwrap()
+    }
+
+    return <CommentInput key={key} size="medium" defaultOpen onSend={handleSend} />
+}
+
+export default function PostComments({ postId, onClose, scrollableTarget }: PostCommentsProps) {
+    const dispatch = useAppDispatch()
+    const store = useAppStore()
+    const deviceType = useAppSelector(selectDeviceType)
+    const actorId = useAppSelector(state => selectAuthProfile(state)?.id)
+    const key = getPostCommentsKey(postId, actorId)
+    const block = useAppSelector(state => selectCommentsBlockById(state, key))
+    const ids = block?.commentsIds ?? []
+    const status = block?.status ?? "idle"
+    const loading = status === "idle" || status === "loading"
+
     useEffect(() => {
-        dispatch(fetchPostComments({ key, postId }))
-    }, [dispatch, key, postId])
+        dispatch(addBlock({ entityId: postId, contextKey: key }))
+        const currentBlock = selectCommentsBlockById(store.getState(), key)
+        if (currentBlock) dispatch(fetchComments(currentBlock))
+    }, [dispatch, store, key, postId])
+
+    useEffect(() => {
+        const resetInput = () => {
+            dispatch(closeInput())
+            dispatch(setInputContext({ parentCommentId: null, commentId: null }))
+        }
+        resetInput()
+        return resetInput
+    }, [dispatch, key])
+
+    const loadComments = () => {
+        if (block) dispatch(fetchComments(block))
+    }
+    const handleSend = async (text: string) => {
+        if (!block) throw new Error("Comments are not initialized")
+        await dispatch(sendComment({ commentsBlock: block, text })).unwrap()
+    }
+
+    if (deviceType === "mobile") {
+        return <CommentsPanel
+            key={key}
+            open
+            onClose={onClose}
+            commentsIds={ids}
+            hasMore={block?.hasMore ?? true}
+            loading={loading}
+            error={block?.error}
+            onRetry={loadComments}
+            onLoad={loadComments}
+            onSendComment={handleSend}
+        />
+    }
 
     return (
-        <Stack spacing={2} sx={{ pt: 2, borderTop: 1, borderColor: "divider" }}>
+        <Stack key={key}>
             <Typography variant="subtitle1" component="h3">Комментарии</Typography>
-            {actor ? (
-                <PostsInput label="Ваш комментарий" buttonLabel="Отправить" onSend={async text => {
-                    await dispatch(publishPostComment({ key, postId, text })).unwrap()
-                }} />
-            ) : <Typography color="text.secondary">Войдите и выберите профиль, чтобы участвовать в обсуждении.</Typography>}
-            {feed.ids.map(id => <ThreadComment key={id} threadId={id} />)}
-            {feed.status === "loading" && <Box role="status" aria-label="Загрузка комментариев"><CircularProgress size={24} /></Box>}
-            {feed.error && <Alert severity="error" action={<Button onClick={() => dispatch(fetchPostComments({ key, postId, more: feed.ids.length > 0 }))}>Повторить</Button>}>{feed.error}</Alert>}
-            {feed.status === "succeeded" && !feed.ids.length && <Typography color="text.secondary">Здесь пока нет комментариев. Начните обсуждение.</Typography>}
-            {feed.hasMore && feed.ids.length > 0 && feed.status !== "loading" && !feed.error && (
-                <Button onClick={() => dispatch(fetchPostComments({ key, postId, more: true }))}>Ещё комментарии</Button>
+            <LoadingBox
+                loading={loading && ids.length === 0}
+                error={Boolean(block?.error) && !loading && ids.length === 0}
+                errorMessage={block?.error ?? undefined}
+                onRetry={loadComments}
+                sx={{
+                    mt: 2
+                }}
+            >
+                <CommentsList
+                    scrollableTarget={scrollableTarget}
+                    commentsLength={ids.length}
+                    hasMore={Boolean(block?.hasMore && !loading && !block?.error)}
+                    onNext={loadComments}
+                >
+                    {ids.map(id => <ThreadComment key={id} threadId={id} />)}
+                </CommentsList>
+            </LoadingBox>
+            {ids.length > 0 && (loading || block?.error) && (
+                <LoadingBox loading={loading} error={Boolean(block?.error) && !loading}
+                    errorMessage={block?.error ?? undefined} onRetry={loadComments} />
             )}
         </Stack>
     )

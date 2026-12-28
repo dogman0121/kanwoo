@@ -13,7 +13,8 @@ export default function LinkBlock({
             component={Link}
             target="_blank"
             href={link.link}
-            clickable                
+            clickable   
+            size="small"             
             icon={
                 <LinkImage link={link.link}/>
             } 

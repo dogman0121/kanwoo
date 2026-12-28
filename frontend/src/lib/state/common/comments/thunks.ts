@@ -48,7 +48,8 @@ export function makeThunks<State = unknown>(
                 entityId: entityId,
                 response: response
             }
-        }
+        },
+        { condition: (entityId, api) => options.selectState?.(api.getState() as State).entities[entityId]?.status !== "loading" }
     )
 
     const fetchComments = createAsyncThunk(

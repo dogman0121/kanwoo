@@ -10,7 +10,12 @@ const nextConfig: NextConfig = {
       {
         protocol: "https",
         hostname: "storage.yandexcloud.net",
-        pathname: "/kanwoo-media-prod/manga/**",
+        pathname: "/kanwoo-media-prod/**",
+      },
+      {
+        protocol: "https",
+        hostname: "storage.yandexcloud.net",
+        pathname: "/kanwoo-media-test/**",
       },
     ],
   },

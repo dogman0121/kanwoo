@@ -1,3 +1,4 @@
+import argparse
 import os
 import signal
 import subprocess
@@ -97,7 +98,28 @@ def _shutdown_signals():
     return sigs
 
 
-def main():
+def main(argv=None):
+    parser = argparse.ArgumentParser(description="Run the development stack")
+    parser.add_argument(
+        "--disable-postgres", action="store_true",
+        help="Skip the Docker PostgreSQL service; use the configured database",
+    )
+    parser.add_argument(
+        "--disable-redis", action="store_true",
+        help="Skip the Docker Redis service; use the configured Redis",
+    )
+    parser.add_argument(
+        "--disable-seed", action="store_true",
+        help="Skip database seeding; migrations still run",
+    )
+    args = parser.parse_args(argv)
+    services = tuple(
+        name for name, disabled in (
+            ("postgresql", args.disable_postgres),
+            ("redis", args.disable_redis),
+        ) if not disabled
+    )
+
     def handle_graceful_down(*_args, **_kwargs):
         # Не вызываем compose_down здесь — просто разворачиваем стек,
         # а cleanup сделает `finally` ниже (иначе compose_down вызовется дважды).
@@ -111,11 +133,12 @@ def main():
             # зарегистрировать нельзя, просто пропускаем.
             pass
 
-    up_process = compose_up(COMPOSE_FILE)
+    if services:
+        up_process = compose_up(COMPOSE_FILE, *services)
 
-    if up_process.returncode != 0:
-        compose_down(COMPOSE_FILE)
-        raise BrokenPipeError("Не получилось запустить Docker контейнер.")
+        if up_process.returncode != 0:
+            compose_down(COMPOSE_FILE, *services)
+            raise BrokenPipeError("Не получилось запустить Docker контейнер.")
 
     try:
         upgrade_process = upgrade_database()
@@ -123,8 +146,10 @@ def main():
         if upgrade_process.returncode != 0:
             raise BrokenPipeError("Невозможно применить миграции")
 
-        seed_database()
+        if not args.disable_seed:
+            seed_database()
 
         return _run_dev_processes()
     finally:
-        compose_down(COMPOSE_FILE)
+        if services:
+            compose_down(COMPOSE_FILE, *services)

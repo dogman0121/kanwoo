@@ -132,7 +132,8 @@ function MangaScreenDesktop({
                     left: "50%",
                     transform: "translateX(-50%)",
                     bottom: "20px",
-                    maxHeight: "50%",
+                    height: "50%",
+                    width: "80%",
 
                     display: "flex",
                     flexDirection: "column",
@@ -144,7 +145,7 @@ function MangaScreenDesktop({
                     src={detail.name} 
                     style={{
                         minHeight: 0,
-                        maxWidth: "100%",
+                        width: "100%",
                         objectFit: "contain",
                         flex: "1 1 0",
                     }}      
@@ -155,6 +156,7 @@ function MangaScreenDesktop({
                     variant="contained"
                     color="primary"
                     sx={{
+                        width: "250px",
                         flexShrink: 0
                     }}
                 >

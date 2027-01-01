@@ -2,9 +2,9 @@
 
 import { useCallback, useEffect, useState, useTransition } from "react"
 import { Paper, Stack, Typography } from "@mui/material"
-import PostsInput from "@/features/post/components/PostsInput"
+import PostInput from "@/features/post/components/PostInput"
 import PostsList from "@/features/post/components/PostsList"
-import PostsCard from "@/features/post/components/PostsCard"
+import PostCard from "@/features/post/components/PostCard"
 import PostDiscussion from "@/features/post/components/PostDiscussion"
 import { selectAuthProfile } from "@/features/auth/states/auth-profile"
 import { fetchPosts, publishPost } from "@/features/post/states/thunks"
@@ -23,8 +23,8 @@ export default function Posts() {
     const isOwner = actor?.id === profile?.id
     const [isPending, startTransition] = useTransition()
     const pending = isPending || state.status === "idle"
-    const [selectedPost, setSelectedPost] = useState<{ key: string, id: number } | null>(null)
-    const selectedPostId = selectedPost?.key === key ? selectedPost.id : null
+    const [selectedPost, setSelectedPost] = useState<{ key: string, postId: number } | null>(null)
+    const selectedPostId = selectedPost?.key === key ? selectedPost.postId : null
 
     const loadPosts = useCallback((more = false) => {
         if (!slug) return
@@ -45,7 +45,7 @@ export default function Posts() {
             {isOwner && (
                 <Paper variant="outlined" sx={{ p: { xs: 2, sm: 3 }, borderRadius: 2 }}>
                     <Typography component="h2" variant="h6" sx={{ mb: 2 }}>Новый пост</Typography>
-                    <PostsInput pending={publishing} onSend={async text => { await dispatch(publishPost({ key, text })).unwrap() }} />
+                    <PostInput pending={publishing} onSend={async text => { await dispatch(publishPost({ key, text })).unwrap() }} />
                 </Paper>
             )}
             <PostsList
@@ -56,12 +56,12 @@ export default function Posts() {
                 onLoadMore={() => loadPosts(true)}
                 onRetry={() => loadPosts(state.ids.length > 0)}
             >
-                {state.ids.map(id => (
-                    <PostsCard
-                        key={id}
-                        id={id}
-                        commentsOpen={selectedPostId === id}
-                        onClickCommentsButton={() => setSelectedPost({ key, id })}
+                {state.ids.map(postId => (
+                    <PostCard
+                        key={postId}
+                        postId={postId}
+                        commentsOpen={selectedPostId === postId}
+                        onOpenComments={() => setSelectedPost({ key, postId })}
                     />
                 ))}
                 {state.status === "succeeded" && !state.ids.length && (

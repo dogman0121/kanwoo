@@ -1,4 +1,4 @@
-import { Manga, MangaContext, MangaMetadata } from "@/types/manga"
+import { Manga, MangaContext, MangaMetadata } from "../types"
 import { MangaPageContext, MangaPageData, MangaPageMetadata } from "./types"
 import { Translation, TranslationContext } from "@/types/translation"
 import { Comment, CommentContext } from "@/features/comment/types"

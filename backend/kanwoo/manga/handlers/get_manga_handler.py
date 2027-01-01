@@ -4,7 +4,7 @@ from marshmallow.experimental.context import Context
 from kanwoo import AppContainer, respond
 from kanwoo.logs import log_runtime
 from kanwoo.profile.middleware import profile_required
-from kanwoo.manga.services import MangaService, MangaPublicService, MangaContextService, MangaStatService
+from kanwoo.manga.services import MangaPublicService, MangaContextService, MangaStatService
 from kanwoo.manga.schemas import GetMangaContextSchema, GetMangaSchemaFull
 
 @log_runtime

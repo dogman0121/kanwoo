@@ -3,7 +3,6 @@ from dependency_injector.wiring import inject, Provide
 
 from kanwoo import respond, AppContainer
 from kanwoo.profile.middleware import profile_required
-from kanwoo.manga.services import MangaService
 from kanwoo.translation.services import MangaTranslationService, TranslationService
 from kanwoo.translation.schemas import GetTranslationSchemaFull, GetTranslationContextSchema
 

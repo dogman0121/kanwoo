@@ -1,9 +1,8 @@
 import { createAsyncThunk, createSlice, PayloadAction } from "@reduxjs/toolkit";
 import { initialState, MangaEntity, MangaState } from "./state";
-import { Manga, MangaContext, MangaMetadata } from "@/types/manga";
 import { mangaAdapter } from "./adapters";
 import { addMangaIntoCollection, removeMangaFromCollection } from "@/features/collection/states/lib/thunks";
-import { mangaClientApi } from "@/lib/fetch/features/manga/client.api";
+import { mangaClientApi } from "../../api/client.api";
 
 
 export const fetchManga = createAsyncThunk(
@@ -45,7 +44,7 @@ export const mangaSlice = createSlice({
         .addCase(addMangaIntoCollection.fulfilled, 
             (state, action) => {
                 const manga = state.entities[action.meta.arg.mangaId]
-                if (!manga) return
+                if (!manga?.manga.context?.viewer) return
 
                 manga.manga.context!.viewer.collections.push(action.meta.arg.collectionId)
             }
@@ -55,7 +54,7 @@ export const mangaSlice = createSlice({
                 const {mangaId, collectionId} = action.payload!
 
                 const manga = state.entities[mangaId]
-                if (!manga) return
+                if (!manga?.manga.context?.viewer) return
 
                 manga.manga.context!.viewer.collections = manga.manga.context!.viewer.collections.filter(cId => cId != collectionId)
             }

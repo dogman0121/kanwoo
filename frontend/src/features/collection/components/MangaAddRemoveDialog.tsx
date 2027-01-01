@@ -36,7 +36,7 @@ export default function MangaAddRemoveDialog({
     const isMangaInCollection = (manga: MangaEntity | null, collectionId: number) => {
         if (!manga) return
         
-        return manga.context!.viewer.collections.findIndex(cId => cId == collectionId) != -1
+        return manga.context?.viewer?.collections.includes(collectionId) ?? false
     }
 
     const removeManga = async (collection: Collection) => {

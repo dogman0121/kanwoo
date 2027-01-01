@@ -5,18 +5,27 @@ from kanwoo.chapter.models import Chapter
 from kanwoo.manga.models import Manga
 from .entities import HeroBlockType, HomeBlockType
 
+@dataclass
+class HeroMangaDetailDTO:
+    link: str
+    logo_url: str
+    background_url: str
+    name_url: str
 
 @dataclass
-class HeroMangaDataDTO:
-    slug: str
-    logo: str
-    background: str
-    name: str
+class HeroProgressDetailDTO:
+    pass
+
+@dataclass
+class HeroAdDetailDTO:
+    pass
+
+type HeroBlockDetail = HeroMangaDetailDTO | HeroProgressDetailDTO | HeroAdDetailDTO
 
 @dataclass
 class HeroBlockDTO:
     type: HeroBlockType
-    data: Union[HeroMangaDataDTO]
+    detail: HeroBlockDetail
 
 @dataclass
 class ReadingProgressDTO:

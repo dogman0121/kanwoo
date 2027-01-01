@@ -17,6 +17,6 @@ def get_home_block_handler(
     home_service: HomeService = Provide[AppContainer.home_container.home_service]
 ):
 
-    type_, data = home_service.user_get_block_by_hash(current_profile, hash)
+    type_, data = home_service.get_block_by_hash(current_profile, hash)
 
     return respond(data=GetHomeBlockSchema().dump((type_, data)))

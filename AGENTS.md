@@ -14,6 +14,8 @@
 
 - [Бэкенд Flask](backend/AGENTS.md)
 - [Фронтенд Next.js](frontend/AGENTS.md)
+- [Общие правила и примеры тестов](docs/testing.md)
+- [Каталог переиспользуемого UI фронтенда](frontend/DESIGN.md)
 
 На фронтенде все запросы, затрагивающие бизнес-логику, выполняются через `createAsyncThunk`.
 

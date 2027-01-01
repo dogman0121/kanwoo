@@ -4,9 +4,8 @@ from dependency_injector.wiring import inject, Provide
 from kanwoo import AppContainer
 from kanwoo.utils import respond
 from kanwoo.profile.middleware import profile_required
-from kanwoo.chapter.services.chapter import ChapterService
+from kanwoo.chapter.services.chapter_public import ChapterPublicService
 from kanwoo.chapter.schemas import GetChapterSchemaFull
-from kanwoo.manga.services import MangaService
 
 from .services import TranslationService
 from .schemas import (
@@ -58,12 +57,12 @@ def get_translation_permissions_route(
 def get_translation_chapters_route(
     current_profile, 
     translation_id,
-    chapter_service: ChapterService = Provide[AppContainer.chapter_container.chapter_service],
+    chapter_public_service: ChapterPublicService = Provide[AppContainer.chapter_container.chapter_public_service],
     translation_service: TranslationService = Provide[AppContainer.translation_container.translation_service]
 ):
     translation = translation_service.user_get_translation_by_id(current_profile, translation_id)
 
-    chapters = chapter_service.user_get_translation_chapters(current_profile, translation)
+    chapters = chapter_public_service.get_translation_chapters(translation.id)
 
     return respond(data=GetChapterSchemaFull().dump(chapters, many=True))
 

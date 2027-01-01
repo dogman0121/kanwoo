@@ -7,6 +7,8 @@ from kanwoo.entities import Privacy
 from kanwoo.models import cursor_paginate
 from kanwoo.repositories import BaseRepository
 from kanwoo.translation.models import Translation
+from kanwoo.manga.models import Manga
+from kanwoo.moderation.entity import ModerationStatus
 from kanwoo.translation.entities import ReadingModeEnum
 
 from .exceptions import ChapterWithNumberAlreadyExists
@@ -170,9 +172,21 @@ class ChapterRepository(BaseRepository):
     def delete_chapter(self, chapter: Chapter):
         self.db_session.delete(chapter)
 
-    def get_last_added_chapters(self, actor, cursor):
+    def get_last_added_chapters(self, cursor):
 
-        q = select(Chapter).order_by(Chapter.created_at.desc())
+        q = (
+            select(Chapter)
+            .join(Translation, Chapter.translation_id == Translation.id)
+            .join(Manga, Translation.manga_id == Manga.id)
+            .where(
+                Chapter.privacy_id == Privacy.PUBLIC.value,
+                Translation.privacy_id == Privacy.PUBLIC.value,
+                Manga.privacy_id == Privacy.PUBLIC.value,
+                Manga.moderation_status_type_id == ModerationStatus.APPROVED.value,
+            )
+            .options(joinedload(Chapter.translation).joinedload(Translation.manga))
+            .order_by(Chapter.created_at.desc())
+        )
 
         return cursor_paginate(
             Chapter,

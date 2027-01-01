@@ -13,7 +13,6 @@ import Poster from "@/features/manga/components/ui/Poster";
 import WrappedText from "@/components/WrapperTypography";
 import CloseRoundedIcon from "@mui/icons-material/CloseRounded"
 import { selectDeviceType } from "@/features/global/states/app/slice";
-import { HomeProgresses } from "@/features/home/types/hero";
 import { ProgressSave } from "@/features/home/types/progress";
 
 

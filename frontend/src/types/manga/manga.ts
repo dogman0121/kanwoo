@@ -41,16 +41,7 @@ export type Stats = {
     comments: number
 }
 
-export type MangaShort = {
-    id: number,
-    slug: string,
-    name: string,
-    poster: Poster,
-    type: Type,
-    year: number,
-    status: Status,
-    adult: Adult
-}
+export type MangaShort = import("@/features/manga/types").MangaShort
 
 export type Manga = MangaShort & {
     name_translations: NameTranslation[],

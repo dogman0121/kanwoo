@@ -7,13 +7,12 @@ import MoreVertIcon from "@mui/icons-material/MoreVert"
 import Confirmation from "@/components/Confirmation"
 import { useAppDispatch, useAppSelector } from "@/lib/state/hooks"
 import { deletePost } from "../states/thunks"
-import { selectPostById, selectPostBusy } from "../states/selectors"
+import { selectPostById } from "../states/selectors"
 
-export default function PostOptions({ id }: { id: number }) {
+export default function PostOptions({ postId }: { postId: number }) {
     const menuId = useId()
     const dispatch = useAppDispatch()
-    const block = useAppSelector(state => selectPostById(state, id))
-    const busy = useAppSelector(state => selectPostBusy(state, id))
+    const block = useAppSelector(state => selectPostById(state, postId))
     const [optionsMenuOpen, setOptionsMenuOpen] = useState(false)
     const optionsButtonRef = useRef<HTMLButtonElement>(null)
 
@@ -27,7 +26,6 @@ export default function PostOptions({ id }: { id: number }) {
                 aria-haspopup="menu"
                 aria-controls={optionsMenuOpen ? menuId : undefined}
                 aria-expanded={optionsMenuOpen}
-                disabled={busy}
                 onClick={() => setOptionsMenuOpen(true)}
                 size="small"
             >
@@ -41,9 +39,9 @@ export default function PostOptions({ id }: { id: number }) {
             >
                 <Confirmation message="Удалить пост? Пост и его обсуждение исчезнут из профиля." onConfirm={() => {
                     setOptionsMenuOpen(false)
-                    dispatch(deletePost(id))
+                    dispatch(deletePost(postId))
                 }}>
-                    <MenuItem disabled={busy}>
+                    <MenuItem>
                         <ListItemIcon><DeleteOutlineRounded /></ListItemIcon>
                         <ListItemText>Удалить</ListItemText>
                     </MenuItem>

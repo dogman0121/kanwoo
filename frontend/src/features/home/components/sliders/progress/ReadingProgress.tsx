@@ -9,15 +9,15 @@ import "swiper/css/free-mode"
 import "swiper/css/mousewheel"
 import "swiper/css/navigation"
 import "swiper/css/free-mode"
-import MangaCarousel from "../../ui/MangaCarousel";
-import MangaCarouselTitle from "../../ui/MangaCarouselTitle";
+import Carousel from "@/features/home/ui/Carousel";
+import CarouselTitle from "@/features/home/ui/CarouselTitle";
 import useSwitchButtons from "../../../hooks/use-switch-buttons";
 import ReadingProgressItem from "./ReadingProgressItem";
 import { Container, Stack } from "@mui/material";
 import { deleteReadingProgress, loadBlocks, selectBlockByHash } from "@/features/home/states/home-page/slice";
-import { ProgressSave } from "@/features/home/types/progress";
 import { range } from "lodash";
 import ReadingProgressSkeleton from "./ReadingProgressSkeleton";
+import { ReadingProgressesBlock } from "@/features/home/types/hero";
 
 
 export default function ReadingProgress({ hash }: { hash: string }) {
@@ -27,29 +27,31 @@ export default function ReadingProgress({ hash }: { hash: string }) {
     } = useSwitchButtons()
 
     const dispatch = useAppDispatch()
-    const profileId = useAppSelector(state => selectAuthProfile(state)?.id)
+    const profileId = useAppSelector(selectAuthProfile)?.id
+
     const block = useAppSelector(state => selectBlockByHash(state, hash))
+
     const status = block?.status
-    const progresses = (block?.data as ProgressSave[] | undefined) ?? []
+
+    const progresses = (block?.data as ReadingProgressesBlock | undefined)?.data ?? []
 
     useEffect(() => {
-        if (profileId != null && status === "idle") {
-            dispatch(loadBlocks([hash]))
-        }
+        if (profileId === undefined || status !== "idle") return
+        dispatch(loadBlocks([hash]))
     }, [dispatch, hash, profileId, status])
 
-    if (profileId == null || (status === "loaded" && progresses.length === 0))
+    if (profileId === undefined || (status === "loaded" && progresses.length === 0))
         return null
 
     return (
         <Container maxWidth="lg">
-            <MangaCarousel>
-                <MangaCarouselTitle
+            <Carousel>
+                <CarouselTitle
                     prevButtonRef={prevButton}
                     nextButtonRef={nextButton}
                 >
                     Продолжить чтение
-                </MangaCarouselTitle>
+                </CarouselTitle>
                 <Swiper
                     modules={[FreeMode, Navigation]}
                     spaceBetween={15}
@@ -110,7 +112,7 @@ export default function ReadingProgress({ hash }: { hash: string }) {
                         }
                     </Stack>
                 </Swiper>
-            </MangaCarousel>
+            </Carousel>
         </Container>
     )
 }

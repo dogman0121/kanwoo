@@ -14,11 +14,11 @@ class MangaPolicy:
         return creator_profile.id == author_profile.id
 
     def can_edit(self, profile, manga: Manga):
+        if profile is None or profile.id is None:
+            return False
+
         if profile.role >= Role.ADMIN:
             return True
-        
-        if profile is None:
-            return False
         
         return profile.id == manga.creator_id
     

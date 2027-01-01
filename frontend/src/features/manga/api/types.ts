@@ -1,4 +1,4 @@
-import { Manga, MangaContext, MangaMetadata } from "@/types/manga"
+import { Manga, MangaContext, MangaMetadata } from "../types"
 import { ReadingProgress, ReadingProgressContext, ReadingProgressMetadata } from "@/types/reading-progress"
 
 export type MangaPageData = {

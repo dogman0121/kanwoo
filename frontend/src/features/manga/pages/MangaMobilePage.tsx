@@ -7,18 +7,17 @@ import { openCollectionDialog } from "@/features/global/states/app/slice";
 import Poster from "@/features/manga/components/ui/Poster";
 import Stats from "@/features/manga/components/ui/Stats";
 import Metadata from "@/features/manga/components/ui/Metadata";
-import { Manga } from "@/types/manga";
 import Header from "../components/mobile/Header";
 import ReadingButton from "../components/ReadingButton";
 import MobileSections from "../components/mobile/MobileSections";
 import { Entity } from "@/lib/types/Entity.type";
-import { MangaContext, MangaPermission } from "../types";
+import { Manga, MangaContext, MangaPermission } from "../types";
 import { ReadingProgress, ReadingProgressContext } from "@/types/reading-progress";
 import { useAppDispatch } from "@/lib/state/hooks";
 import { useEffect } from "react";
 import { addManga } from "../states/manga/slice";
 import { initializeMangaPage } from "../states/manga-page/page/slice";
-import { initializeTranslations, setTranslations } from "../states/manga-page/translations/slice";
+import { initializeTranslations } from "../states/manga-page/translations/slice";
 
 
 export default function MangaMobilePage({
@@ -47,7 +46,7 @@ export default function MangaMobilePage({
         navigator.sendBeacon(`/api/manga/${manga.data.slug}/views`)
     }, [manga])
 
-    const backgroundURL = manga.data?.background ?? manga.data.poster?.medium 
+    const backgroundURL = manga.data.background_url ?? manga.data.poster?.medium
     const backgroundColor = theme.vars?.palette.background.defaultChannel
 
     return (
@@ -117,8 +116,8 @@ export default function MangaMobilePage({
                         </Typography>
                     </Box>
                     <Stats 
-                        views={manga.data.stats.views} 
-                        saves={manga.data.stats.saves} 
+                        views={manga.data.stats?.views ?? 0}
+                        saves={manga.data.stats?.saves ?? 0}
                         size="small" 
                     />
                 </Box>

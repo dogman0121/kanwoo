@@ -81,7 +81,7 @@ def get_manga_suggestions(
     elif resolved_str == "false":
         resolved = False
         
-    manga_suggestions = manga_suggestion_service.user_get_suggestions(current_profile, resolved)
+    manga_suggestions = manga_suggestion_service.get_suggestions(current_profile, resolved)
 
     return respond(data=AdminMangaSuggestionSchema().dump(manga_suggestions, many=True))
 
@@ -93,9 +93,9 @@ def resolve_manga_suggestions(
     suggestion_id,
     manga_suggestion_service: MangaSuggestionService = Provide[AppContainer.manga_container.manga_suggestion_service]
 ):
-    manga_suggestion = manga_suggestion_service.user_get_suggestion_by_id(suggestion_id)
+    manga_suggestion = manga_suggestion_service.get_suggestion_by_id(current_profile, suggestion_id)
 
-    updated_manga_suggestion = manga_suggestion_service.user_resolve_suggestion(current_profile, manga_suggestion)
+    updated_manga_suggestion = manga_suggestion_service.resolve_suggestion(current_profile, manga_suggestion)
 
     return respond(data=AdminMangaSuggestionSchema().load(updated_manga_suggestion, many=True))
 

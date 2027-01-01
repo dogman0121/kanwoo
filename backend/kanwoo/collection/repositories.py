@@ -2,11 +2,42 @@ from sqlalchemy import select, delete, update, exists, or_
 from sqlalchemy.orm import selectinload
 
 from kanwoo.entities import Privacy
+from kanwoo.manga.models import Manga
+from kanwoo.moderation.entity import ModerationStatus
 from kanwoo.repositories import BaseRepository
 from kanwoo.collection.models import Collection, CollectionManga, CollectionSave, CatalogTopic
 
 class CollectionRepository(BaseRepository):
     model = Collection
+
+    def get_public_collections(self, limit=16):
+        return self.db_session.execute(
+            select(Collection)
+            .where(Collection.privacy_id == Privacy.PUBLIC.value)
+            .order_by(Collection.id.desc())
+            .limit(limit)
+            .options(selectinload(Collection.manga), selectinload(Collection.creator), selectinload(Collection.privacy))
+        ).scalars().all()
+
+    def get_public_collection_manga(self, collection_id: int):
+        stmt = (
+            select(Manga)
+            .join(CollectionManga, CollectionManga.manga_id == Manga.id)
+            .join(Collection, Collection.id == CollectionManga.collection_id)
+            .where(
+                Collection.id == collection_id,
+                Collection.privacy_id == Privacy.PUBLIC.value,
+                Manga.privacy_id == Privacy.PUBLIC.value,
+                Manga.moderation_status_type_id == ModerationStatus.APPROVED.value,
+            )
+            .options(
+                selectinload(Manga.poster), selectinload(Manga.status),
+                selectinload(Manga.type), selectinload(Manga.adult),
+            )
+            .order_by(Manga.id.asc())
+        )
+        # A collection missing from a development database is an empty selection.
+        return self.db_session.execute(stmt).unique().scalars().all()
 
     def get_collection_by_id_from_user(self, profile_id, collection_id, by_link=False):
         return self.db_session.execute(

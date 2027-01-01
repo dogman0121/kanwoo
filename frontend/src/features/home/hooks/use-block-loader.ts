@@ -26,7 +26,7 @@ export default function useBlockLoader() {
         //console.log(blocks)
         if (Object.keys(blocks).length == 0) return
 
-        if (blocks[hash].status == "idle") {
+        if (blocks[hash]?.status == "idle") {
             requestedBlocksRef.current[hash] = 1
         }
 

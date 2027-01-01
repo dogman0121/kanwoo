@@ -2,17 +2,17 @@
 
 import useBlockLoader from "@/features/home/hooks/use-block-loader"
 import { Container } from "@mui/material"
-import MangaCarousel from "../../ui/MangaCarousel"
-import MangaCarouselTitle from "../../ui/MangaCarouselTitle"
+import Carousel from "@/features/home/ui/Carousel"
+import CarouselTitle from "@/features/home/ui/CarouselTitle"
 import useSwitchButtons from "@/features/home/hooks/use-switch-buttons"
-import MangaCarouselList from "../../ui/MangaCarouselList"
+import CarouselList from "@/features/home/ui/CarouselList"
 import { MangaShort } from "@/types/manga"
 import { MangaItemSquare, MangaItemSquareSkeleton } from "@/features/manga/components/MangaItem"
-import MangaListSkeleton, { MangaSkeleton } from "./MangaListSkeleton"
 import { range } from "lodash"
 import { useAppDispatch, useAppSelector } from "@/lib/state/hooks"
 import { RefObject, useEffect } from "react"
 import { selectBlockByHash } from "@/features/home/states/home-page/slice"
+import { MangaListBlock } from "@/features/home/types/hero"
 
 export default function MangaList({
     hash,
@@ -27,36 +27,33 @@ export default function MangaList({
 
     const block = useAppSelector(state => selectBlockByHash(state, hash))
 
+    const mangaList = (block?.data as MangaListBlock | undefined)?.data ?? []
+
     return (
         <Container maxWidth="lg" ref={ref}>
-            <MangaCarousel>
-                <MangaCarouselTitle
+            <Carousel>
+                <CarouselTitle
                     prevButtonRef={prevButton}
                     nextButtonRef={nextButton}
                 >
                     {title}
-                </MangaCarouselTitle>
-                {block?.status != "loaded" ? 
-                    <MangaCarouselList
-                        nextButtonRef={nextButton}
-                        prevButtonRef={prevButton}
-                    >
-                        {range(0, 16).map((idx) => <MangaItemSquareSkeleton key={`manga_carousel_item_${idx}_${Math.random()}`}/>)}
-                    </MangaCarouselList>
-                    :
-                    <MangaCarouselList 
-                        nextButtonRef={nextButton}
-                        prevButtonRef={prevButton}
-                    >
-                        {(block.data as MangaShort[]).map(manga => (
+                </CarouselTitle>
+                <CarouselList
+                    nextButtonRef={nextButton}
+                    prevButtonRef={prevButton}
+                >
+                    {block?.status != "loaded" ? 
+                        range(0, 16).map((idx) => <MangaItemSquareSkeleton key={`manga_carousel_item_${idx}_${Math.random()}`}/>)
+                        :
+                        mangaList.map(manga => (
                             <MangaItemSquare
                                 key={`home_page_${hash}_${manga.id}`}
                                 manga={manga}
                             />
-                        ))}
-                    </MangaCarouselList>
-                }
-            </MangaCarousel>
+                        ))
+                    }
+                </CarouselList>
+            </Carousel>
         </Container>
     )
 }

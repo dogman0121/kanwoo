@@ -5,9 +5,9 @@ import { Avatar, Box, Dialog, DialogContent, DialogTitle, Divider, IconButton, S
 import { selectDeviceType } from "@/features/global/states/app/slice"
 import { useAppDispatch, useAppSelector } from "@/lib/state/hooks"
 import PostComments, { PostCommentInput } from "./PostComments"
-import PostAction from "./PostAction"
+import PostActions from "./PostActions"
 import PostOptions from "./PostOptions"
-import { selectPostById, selectPostBusy } from "../states/selectors"
+import { selectPostById, selectPostVoting } from "../states/selectors"
 import { setPostVote } from "../states/thunks"
 import { useId } from "react"
 import Link from "next/link"
@@ -15,12 +15,11 @@ import { routes, toHref } from "@/constants/routes/main.routes"
 import getPassedDateString from "@/lib/getPassedDateString"
 
 export default function PostDiscussion({ postId, onClose }: { postId: number, onClose: () => void }) {
-    const scrollId = useId()
     const titleId = useId()
     const dispatch = useAppDispatch()
     const deviceType = useAppSelector(selectDeviceType)
     const block = useAppSelector(state => selectPostById(state, postId))
-    const busy = useAppSelector(state => selectPostBusy(state, postId))
+    const voting = useAppSelector(state => selectPostVoting(state, postId))
     if (!block) return null
 
     if (deviceType === "mobile") {
@@ -37,72 +36,75 @@ export default function PostDiscussion({ postId, onClose }: { postId: number, on
                     width: 640,
                 },
             } }}>
-            <DialogTitle 
-                id={`${titleId}-header`} 
+            <DialogTitle
+                id={`${titleId}-header`}
             >
-                <Box 
-                    sx={{ 
-                        display: "flex", 
-                        alignItems: "center", 
-                        gap: 1.5 
+                <Box
+                    sx={{
+                        display: "flex",
+                        alignItems: "center",
+                        gap: 1.5
                     }}
                 >
-                    <Avatar 
-                        src={post.creator.avatar} 
-                        alt={post.creator.name} 
+                    <Avatar
+                        src={post.creator.avatar}
+                        alt={post.creator.name}
                     />
-                    <Box 
-                        sx={{ 
-                            flex: 1, 
-                            minWidth: 0 
+                    <Box
+                        sx={{
+                            flex: 1,
+                            minWidth: 0
                         }}
                     >
-                        <Typography 
-                            id={titleId} 
-                            component={Link} 
+                        <Typography
+                            id={titleId}
+                            component={Link}
                             href={authorHref}
-                            sx={{ 
-                                color: "text.primary", 
-                                fontWeight: 600, 
-                                textDecoration: "none", 
+                            sx={{
+                                color: "text.primary",
+                                fontWeight: 600,
+                                textDecoration: "none",
                             }}
                         >
                             {post.creator.name}
                         </Typography>
-                        <Typography 
-                            component="time" 
-                            dateTime={post.created_at} 
-                            variant="caption" 
-                            color="textSecondary" 
+                        <Typography
+                            component="time"
+                            dateTime={post.created_at}
+                            variant="caption"
+                            color="textSecondary"
                             sx={{ display: "block" }}
                         >
                             {getPassedDateString(post.created_at)}
                         </Typography>
                     </Box>
-                    <PostOptions id={postId} />
+                    <PostOptions postId={postId} />
                     <IconButton aria-label="Закрыть комментарии" onClick={onClose}>
                         <CloseRoundedIcon />
                     </IconButton>
                 </Box>
             </DialogTitle>
-            <DialogContent sx={{ display: "flex", flexDirection: "column", overflow: "hidden", minHeight: 0 }}>
-                <Box id={scrollId} sx={{ overflowY: "auto", flex: 1, minHeight: 0 }}>
+            <DialogContent
+                sx={{
+                    display: "flex",
+                    flexDirection: "column",
+                    overflow: "hidden",
+                    minHeight: 0
+                }}
+            >
+                <Box sx={{ overflowY: "auto", flex: 1, minHeight: 0 }}>
                     <Stack>
                         <Typography sx={{ whiteSpace: "pre-wrap", overflowWrap: "anywhere" }}>{post.text}</Typography>
-                        <PostAction
+                        <PostActions
                             userVote={context.vote}
                             likesCount={post.likes_count}
-                            commentsCount={post.comments_count}
-                            commentsOpen
-                            showComments={false}
-                            pending={busy}
-                            onVoteUp={() => dispatch(setPostVote({ id: postId, vote: 1 }))}
-                            onVoteDown={() => dispatch(setPostVote({ id: postId, vote: -1 }))}
-                            onClickCommentsButton={onClose}
+                            voting={voting}
+                            onVoteUp={() => dispatch(setPostVote({ postId, vote: 1 }))}
+                            onVoteDown={() => dispatch(setPostVote({ postId, vote: -1 }))}
                         />
                     </Stack>
                     <Divider sx={{my: 1}}/>
-                    <PostComments postId={postId} scrollableTarget={scrollId} />
+                    <PostComments postId={postId} />
                 </Box>
                 <Box component="footer" sx={{ flexShrink: 0, mt: 2 }}>
                     <PostCommentInput postId={postId} />

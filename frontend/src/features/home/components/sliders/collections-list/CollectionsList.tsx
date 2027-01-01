@@ -9,9 +9,9 @@ import useSwitchButtons from "@/features/home/hooks/use-switch-buttons"
 import { selectBlockByHash } from "@/features/home/states/home-page/slice"
 import type { CollectionsListBlock } from "@/features/home/types"
 import { useAppSelector } from "@/lib/state/hooks"
-import Carousel from "@/features/home/ui/Carousel"
-import CarouselTitle from "@/features/home/ui/CarouselTitle"
-import CarouselList from "@/features/home/ui/CarouselList"
+import Carousel from "@/features/home/components/ui/Carousel"
+import CarouselTitle from "@/features/home/components/ui/CarouselTitle"
+import CarouselList from "@/features/home/components/ui/CarouselList"
 
 const breakpoints = {
     0: { slidesPerView: 1.2, spaceBetween: 10 },

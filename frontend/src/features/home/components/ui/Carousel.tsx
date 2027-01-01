@@ -11,7 +11,7 @@ export default function Carousel({
             sx={{
                 display: "flex",
                 flexDirection: "column",
-                rowGap: "10px"
+                rowGap: 1
             }}
         >
             {Children.map(children, c => c)}

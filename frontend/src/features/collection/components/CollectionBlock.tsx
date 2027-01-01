@@ -71,7 +71,8 @@ export default function CollectionBlock({
                         "&:hover": {
                             cursor: "pointer"
                         },
-                        height: "210px"
+                        height: "210px",
+                        position: "relative"
                     },
                     (theme) => theme.applyStyles("light", {
                         backgroundColor: "rgba(255, 255, 255, 0.65)"
@@ -102,14 +103,15 @@ export default function CollectionBlock({
                 <Paper
                     elevation={3}
                     sx={{
-                        height: "40%",
-
                         display: "flex",
                         justifyContent: "center",
                         alignItems: "center",
                         flexDirection: 'column',
 
-                        position: "relative",
+                        position: "absolute",
+                        bottom: 0,
+                        left: 0,
+                        right: 0,
                         zIndex: 100,
 
                         borderRadius: 0,

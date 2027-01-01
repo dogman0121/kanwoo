@@ -103,6 +103,8 @@ export default function CollectionBlock({
                 <Paper
                     elevation={3}
                     sx={{
+                        height: "40%",
+
                         display: "flex",
                         justifyContent: "center",
                         alignItems: "center",

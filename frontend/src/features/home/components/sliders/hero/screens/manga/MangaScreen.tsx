@@ -2,6 +2,8 @@ import { HeroBlockMangaDetail } from "@/features/home/types/hero";
 import { Box, Button, useTheme } from "@mui/material";
 import { useRouter } from "next/navigation";
 import useMainColor from "./useMainColor.hook";
+import Link from "next/link";
+import { routes, toHref } from "@/constants/routes/main.routes";
 
 function MangaScreenMobile({
     detail
@@ -68,6 +70,7 @@ function MangaScreenMobile({
             >
                 <Button 
                     variant="contained"
+                    color="primary"
                     sx={{
                         width: "100%",
                         height: "35px"
@@ -123,17 +126,41 @@ function MangaScreenDesktop({
                 }}
             >
             </Box>  
-            <img
-                alt=""
-                src={detail.name} 
-                style={{
+            <Box
+                sx={{
                     position: "absolute",
                     left: "50%",
                     transform: "translateX(-50%)",
                     bottom: "20px",
-                    maxHeight: "50%"
+                    maxHeight: "50%",
+
+                    display: "flex",
+                    flexDirection: "column",
+                    alignItems: "center"
                 }}
-            />
+            >
+                <img
+                    alt=""
+                    src={detail.name} 
+                    style={{
+                        minHeight: 0,
+                        maxWidth: "100%",
+                        objectFit: "contain",
+                        flex: "1 1 0",
+                    }}      
+                />
+                <Button
+                    LinkComponent={Link}
+                    href={toHref(routes.manga.item, {slug: detail.slug})}
+                    variant="contained"
+                    color="primary"
+                    sx={{
+                        flexShrink: 0
+                    }}
+                >
+                    Читать
+                </Button>
+            </Box>
         </Box>
     )
 }

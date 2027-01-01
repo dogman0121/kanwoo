@@ -2,6 +2,7 @@
 
 import Link from "next/link"
 import { Avatar, Box, Paper, Stack, Typography } from "@mui/material"
+import type { PaperProps } from "@mui/material"
 import { useAppDispatch, useAppSelector } from "@/lib/state/hooks"
 import { setPostVote } from "../states/thunks"
 import { selectPostById, selectPostVoting } from "../states/selectors"
@@ -12,11 +13,12 @@ import getPassedDateString from "@/lib/getPassedDateString"
 
 interface PostCardProps {
     postId: number,
+    variant?: PaperProps["variant"],
     commentsOpen?: boolean,
     onOpenComments?: () => void,
 }
 
-export default function PostCard({ postId, commentsOpen = false, onOpenComments }: PostCardProps) {
+export default function PostCard({ postId, variant = "elevation", commentsOpen = false, onOpenComments }: PostCardProps) {
     const dispatch = useAppDispatch()
     const block = useAppSelector(state => selectPostById(state, postId))
 
@@ -29,6 +31,7 @@ export default function PostCard({ postId, commentsOpen = false, onOpenComments 
     return (
         <Paper
             component="article"
+            variant={variant}
             sx={{
                 position: "relative",
                 p: {

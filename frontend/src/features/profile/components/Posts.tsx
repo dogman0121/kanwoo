@@ -60,6 +60,7 @@ export default function Posts() {
                     <PostCard
                         key={postId}
                         postId={postId}
+                        variant="outlined"
                         commentsOpen={selectedPostId === postId}
                         onOpenComments={() => setSelectedPost({ key, postId })}
                     />

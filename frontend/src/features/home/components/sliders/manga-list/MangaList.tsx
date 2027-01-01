@@ -2,10 +2,10 @@
 
 import useBlockLoader from "@/features/home/hooks/use-block-loader"
 import { Container } from "@mui/material"
-import Carousel from "@/features/home/ui/Carousel"
-import CarouselTitle from "@/features/home/ui/CarouselTitle"
+import Carousel from "@/features/home/components/ui/Carousel"
+import CarouselTitle from "@/features/home/components/ui/CarouselTitle"
 import useSwitchButtons from "@/features/home/hooks/use-switch-buttons"
-import CarouselList from "@/features/home/ui/CarouselList"
+import CarouselList from "@/features/home/components/ui/CarouselList"
 import { MangaShort } from "@/types/manga"
 import { MangaItemSquare, MangaItemSquareSkeleton } from "@/features/manga/components/MangaItem"
 import { range } from "lodash"

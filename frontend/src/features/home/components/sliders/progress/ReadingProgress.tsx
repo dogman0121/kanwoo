@@ -9,8 +9,8 @@ import "swiper/css/free-mode"
 import "swiper/css/mousewheel"
 import "swiper/css/navigation"
 import "swiper/css/free-mode"
-import Carousel from "@/features/home/ui/Carousel";
-import CarouselTitle from "@/features/home/ui/CarouselTitle";
+import Carousel from "@/features/home/components/ui/Carousel";
+import CarouselTitle from "@/features/home/components/ui/CarouselTitle";
 import useSwitchButtons from "../../../hooks/use-switch-buttons";
 import ReadingProgressItem from "./ReadingProgressItem";
 import { Container, Stack } from "@mui/material";

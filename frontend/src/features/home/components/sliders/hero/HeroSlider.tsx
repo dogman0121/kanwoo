@@ -49,7 +49,6 @@ export default function HeroSlider({
         <Paper ref={ref}>
             <Box
                 component={Swiper}
-                style={{ height: "100%" }}
                 modules={[Navigation, EffectFade, Pagination, Autoplay]}
                 pagination={{ 
                     clickable: true 
@@ -62,6 +61,8 @@ export default function HeroSlider({
                 autoplay={{ delay: 5000 }}
                 sx={[
                     (theme) => ({
+                        height: "100%",
+
                         "& .swiper-pagination-bullet": {
                             bgcolor: `${theme.palette.secondary.main}`,
                             opacity: "1",
@@ -74,18 +75,19 @@ export default function HeroSlider({
                             width: "40px"
                         },
                     }),
-                    (theme) => ({
+                    {
                         ...(mobile && {
                             position: "relative",
                             maxWidth: "100vw",
+                            paddingBottom: "30px",
 
                             "& .swiper-pagination-bullets": {
                                 width: "100%",
                                 bottom: "0",
                             },
                         })
-                    }),
-                    (theme) => ({
+                    },
+                    {
                         ...(!mobile && {
                             position: "relative",
                             width :"100%",
@@ -99,7 +101,7 @@ export default function HeroSlider({
                                 right: "10%"
                             },
                         })
-                    })
+                    }
                 ]}
             >
                 <Swiper

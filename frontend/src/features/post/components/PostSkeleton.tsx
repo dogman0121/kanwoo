@@ -1,8 +1,13 @@
 import { Box, Paper, Skeleton, Stack } from "@mui/material"
+import type { PaperProps } from "@mui/material"
 
-export default function PostSkeleton() {
+interface PostSkeletonProps {
+    variant?: PaperProps["variant"],
+}
+
+export default function PostSkeleton({ variant = "elevation" }: PostSkeletonProps) {
     return (
-        <Paper aria-hidden="true" sx={{ p: { xs: 2, sm: 3 }, borderRadius: 2, minWidth: 0 }}>
+        <Paper variant={variant} aria-hidden="true" sx={{ p: { xs: 2, sm: 3 }, borderRadius: 2, minWidth: 0 }}>
             <Stack spacing={2}>
                 <Stack direction="row" spacing={1.5}>
                     <Skeleton variant="circular" width={40} height={40} sx={{ flexShrink: 0 }} />

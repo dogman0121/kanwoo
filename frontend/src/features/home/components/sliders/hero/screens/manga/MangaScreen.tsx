@@ -145,7 +145,6 @@ function MangaScreenDesktop({
                     src={detail.name} 
                     style={{
                         minHeight: 0,
-                        width: "100%",
                         flex: "1 1 0",
                     }}      
                 />

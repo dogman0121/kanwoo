@@ -1,4 +1,4 @@
-import { Manga, MangaContext, MangaMetadata } from "@/types/manga"
+import { Manga, MangaContext, MangaMetadata } from "../types"
 import { MangaPageContext, MangaPageData, MangaPageMetadata } from "./types"
 import { serverFetch } from "@/lib/fetch/server-fetch.util"
 import { PageMetadata } from "@/lib/types/PageMetadata.type"

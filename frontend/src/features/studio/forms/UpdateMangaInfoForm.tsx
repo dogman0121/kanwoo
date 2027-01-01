@@ -37,10 +37,10 @@ const convertDataIntoForm = (manga?: StudioManga | null) => {
         statusId: manga?.status?.id || 1,
         nameTranslations: manga?.name_translations.map(nt => ({lang_id: nt.lang.id, name: nt.name})) || [],
         poster: manga?.poster?.medium || null,
-        background: manga?.background || null,
-        promoName: manga?.promo_name || null,
-        promoBackground: manga?.promo_background || null,
-        promoLogo: manga?.promo_logo || null
+        background: manga?.background_url || null,
+        promoName: manga?.promo_name_url || null,
+        promoBackground: manga?.promo_background_url || null,
+        promoLogo: manga?.promo_logo_url || null
     }
 }
 

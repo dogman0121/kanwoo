@@ -1,10 +1,8 @@
-import { homeClientAPI } from "@/features/home/api/client.api";
-import { Chapter, ChapterContext } from "@/types/chapter";
 import { Box, Button, Container, Divider, Paper, Stack, Typography } from "@mui/material";
-import { RefObject, useEffect, useRef, useState, useTransition } from "react";
+import { RefObject, useEffect, useState, useTransition } from "react";
 import ChapterItem from "./ChapterItem";
-import { useAppSelector } from "@/lib/state/hooks";
-import { selectBlockByHash } from "@/features/home/states/home-page/slice";
+import { useAppDispatch, useAppSelector } from "@/lib/state/hooks";
+import { loadLastAddedChapters, selectBlockByHash } from "@/features/home/states/home-page/slice";
 import LastAddedChaptersSkeleton from "./LastAddedChaptersSkeleton";
 import { range } from "lodash";
 import { selectDeviceType } from "@/features/global/states/app/slice";
@@ -17,6 +15,7 @@ export default function LastAddedChapters({
     hash: string,
     ref?: RefObject<HTMLDivElement | null>
 }) {
+    const dispatch = useAppDispatch()
     const deviceType = useAppSelector(selectDeviceType)
 
     const block = useAppSelector(state => selectBlockByHash(state, hash))
@@ -24,12 +23,14 @@ export default function LastAddedChapters({
     const [isLoading, setIsLoading] = useTransition()
 
     const [results, setResults] = useState<HomeChapter[]>([])
-    const [cursor, setCursor] = useState<Record<string, unknown>>({})
+    const [cursor, setCursor] = useState<Record<string, unknown> | null>(null)
     const [hasMore, setHasMore] = useState(false)
 
     const loadChapters = async () => {
         setIsLoading(async () => {
-            const response = await homeClientAPI.getLastAddedChapters(cursor)
+            const action = await dispatch(loadLastAddedChapters(cursor))
+            if (!loadLastAddedChapters.fulfilled.match(action)) return
+            const response = action.payload
 
             setResults(prev => [...prev, ...response.data])
             setCursor(response.pagination.cursor)
@@ -40,9 +41,10 @@ export default function LastAddedChapters({
     useEffect(() => {
         if (!block?.data) return
 
-        setResults((block.data as LastAddedChaptersBlock).chapters)
-        setCursor((block.data as LastAddedChaptersBlock).pagination.cursor)
-        setHasMore((block.data as LastAddedChaptersBlock).pagination.has_more)
+        const { chapters, pagination } = (block.data as LastAddedChaptersBlock).data
+        setResults(chapters)
+        setCursor(pagination.cursor)
+        setHasMore(pagination.has_more)
     }, [block])
 
     return (

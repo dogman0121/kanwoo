@@ -29,6 +29,12 @@ class CollectionService:
         self.collection_repo = collection_repo
         self.db_transaction = db_transaction
 
+    def get_public_collections(self, limit=16):
+        return self.collection_repo.get_public_collections(limit=limit)
+
+    def get_public_collection_manga(self, collection_id: int):
+        return self.collection_repo.get_public_collection_manga(collection_id)
+
     def get_collection_by_id(self, collection_id):
         return self.collection_repo.get_by_id(collection_id)
 

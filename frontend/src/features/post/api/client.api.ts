@@ -16,12 +16,8 @@ export const postsClientApi = {
     create: (text: string) => clientFetch.post<Post, null, PostContext>("/posts", {
         body: JSON.stringify({ text }),
     }, { use_json: true }),
-    remove: (id: number) => clientFetch.delete(`/posts/${id}`),
-    setVote: (id: number, vote: -1 | 1) => clientFetch.patch<Post, null, PostContext>(`/posts/${id}/votes`, {
+    remove: (postId: number) => clientFetch.delete(`/posts/${postId}`),
+    setVote: (postId: number, vote: -1 | 1) => clientFetch.patch<Post, null, PostContext>(`/posts/${postId}/votes`, {
         body: JSON.stringify({ vote }),
     }, { use_json: true }),
-    setLike: async (id: number, liked: boolean) => {
-        if (liked) return clientFetch.put<Post, null, PostContext>(`/posts/${id}/likes`)
-        return clientFetch.delete<Post, null, PostContext>(`/posts/${id}/likes`)
-    },
 }

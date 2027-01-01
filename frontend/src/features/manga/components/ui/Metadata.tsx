@@ -1,4 +1,4 @@
-import { Status, Type } from "@/types/manga/manga";
+import type { MangaShort } from "@/features/manga/types";
 import { Breadcrumbs, styled, Typography } from "@mui/material";
 
 const BreadCrumbsText = styled(Typography)({
@@ -10,15 +10,15 @@ export default function Metadata({
     year,
     status
 }: {
-    type: Type,
-    year: number,
-    status: Status
+    type: MangaShort["type"],
+    year: MangaShort["year"],
+    status: MangaShort["status"]
 }) {
     return (
         <Breadcrumbs>
-            <BreadCrumbsText sx={{lineHeight: "1.2"}}>{type.name}</BreadCrumbsText>
-            <BreadCrumbsText sx={{lineHeight: "1.2"}}>{year}</BreadCrumbsText>
-            <BreadCrumbsText sx={{lineHeight: "1.2"}}>{status.name}</BreadCrumbsText>
+            {type && <BreadCrumbsText sx={{lineHeight: "1.2"}}>{type.name}</BreadCrumbsText>}
+            {year !== null && <BreadCrumbsText sx={{lineHeight: "1.2"}}>{year}</BreadCrumbsText>}
+            {status && <BreadCrumbsText sx={{lineHeight: "1.2"}}>{status.name}</BreadCrumbsText>}
         </Breadcrumbs>
     )
 }

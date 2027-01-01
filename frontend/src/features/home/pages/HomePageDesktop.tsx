@@ -6,7 +6,7 @@ import Footer from "@/app/(default-layout)/_layouts/Footer";
 import HomeBlock from "../components/HomeBlock";
 import useBlockLoader from "../hooks/use-block-loader";
 import { useAppDispatch } from "@/lib/state/hooks";
-import { useEffect, useRef } from "react";
+import { useEffect } from "react";
 import { initializeMap } from "../states/home-page/slice";
 
 export default function HomePageDesktop({
@@ -32,11 +32,11 @@ export default function HomePageDesktop({
             >
                 {map.map(item => (
                     <HomeBlock 
+                        item={item} 
+                        key={`home_page_${item.hash}`}
                         onLoad={() => {
                             loadBlock(item.hash)
                         }}
-                        item={item} 
-                        key={`home_page_${item.hash}`}
                     />
                 ))}
             </Box>

@@ -1,18 +1,24 @@
-import { HomePageItem } from "../types/hero"
+import { HomeMapItem, HomeMapItemType } from "../types/hero"
 import HeroSlider from "./sliders/hero/HeroSlider"
 import LastAddedChapters from "./sliders/last-added-chapters/LastAddedChapters"
 import MangaList from "./sliders/manga-list/MangaList"
+import CollectionsList from "./sliders/collections-list/CollectionsList"
+import PostsList from "./sliders/posts-list/PostsList"
 import ReadingProgress from "./sliders/progress/ReadingProgress"
 import { useEffect, useRef } from "react"
+import { useAppSelector } from "@/lib/state/hooks"
 
 export default function HomeBlock({
     item,
     onLoad
 }: {
-    item: HomePageItem,
+    item: HomeMapItem,
     onLoad: () => void
 }) {
 
+    const postsProfileId = useAppSelector(state =>
+        item.type === HomeMapItemType.POSTS_LIST ? state.homePage.page.profileId : null
+    )
     const blockRef = useRef<HTMLDivElement>(null);
     const intersectionObserverRef = useRef<IntersectionObserver>(null)
     const intersectionLocked = useRef(false)
@@ -24,8 +30,10 @@ export default function HomeBlock({
     }, [onLoad])
 
     useEffect(() => {
-        if (item.type === "reading_progresses" || !blockRef.current) return
+        if (!blockRef.current) 
+            return
 
+        intersectionLocked.current = false
         intersectionObserverRef.current = new IntersectionObserver(([entries]) => {
             if (!entries.isIntersecting)
                 return intersectionLocked.current = false
@@ -41,20 +49,26 @@ export default function HomeBlock({
         return () => {
             intersectionObserverRef.current?.disconnect()
         }
-    }, [blockRef.current, item.type])
+    }, [blockRef.current, item.type, postsProfileId])
 
     return (
         <>
-            {item.type == "hero" && (
+            {item.type == HomeMapItemType.HERO && (
                 <HeroSlider hash={item.hash} ref={blockRef}/>
             )}
-            {item.type == "reading_progresses" && (
+            {item.type == HomeMapItemType.READING_PROGRESSES && (
                 <ReadingProgress hash={item.hash}/>
             )}
-            {item.type == "manga_list" && (
+            {item.type == HomeMapItemType.MANGA_LIST && (
                 <MangaList title={item.title} hash={item.hash} ref={blockRef}/>
             )}
-            {item.type == "last_added_chapters" && (
+            {item.type == HomeMapItemType.COLLECTIONS_LIST && (
+                <CollectionsList title={item.title} hash={item.hash} ref={blockRef}/>
+            )}
+            {item.type == HomeMapItemType.POSTS_LIST && (
+                <PostsList title={item.title} hash={item.hash} ref={blockRef}/>
+            )}
+            {item.type == HomeMapItemType.LAST_ADDED_CHAPTERS && (
                 <LastAddedChapters hash={item.hash} ref={blockRef}/>
             )}
         </>

@@ -42,7 +42,7 @@ from .dto import (
 from .repositories import (
     MangaRepository, 
     MangaSuggestionRepository, 
-    MangaStatsRepository,
+    MangaCategoryRepository,
     MangaStatRepository
 )
 from .exceptions import MangaNotFoundException, MangaDeleteNotAllowedException, MangaInvalidData
@@ -324,90 +324,12 @@ class MangaCRUDService:
             self.manga_repo.delete_manga(manga)
 
 
-class MangaService:
-
-    def __init__(
-        self, 
-        manga_repo: MangaRepository,
-        manga_policy: MangaPolicy,
-        manga_crud_service: MangaCRUDService,
-        collection_service: CollectionService,
-        db_transaction: DBTransaction
-    ):
-        self.manga_repo = manga_repo
-        self.manga_policy = manga_policy
-        self.manga_crud_service = manga_crud_service
-        self.collection_service = collection_service
-        self.db_transaction = db_transaction
-
-    def user_get_manga_by_id(self, profile, manga_id):
-        if isinstance(profile, AnonymousProfile):
-            manga = self.manga_repo.get_manga_by_id_from_user(None, manga_id)
-        else:
-            manga = self.manga_repo.get_manga_by_id_from_user(profile, manga_id)
-
-        if manga is None:
-            raise MangaNotFoundException
-
-        return manga
-    
-    def user_get_manga_by_slug(self, profile, slug, by_link=False):
-        
-        manga = self.manga_repo.get_manga_by_slug_from_user(profile, slug, by_link=by_link)
-
-        if manga is None:
-            raise MangaNotFoundException()
-
-        return manga
-    
-    def system_get_manga_by_slug(self, slug):
-        manga = self.manga_repo.get_manga_by_slug_from_system(slug)
-
-        if manga is None:
-            raise MangaNotFoundException
-
-        return manga
-    
-    def system_delete_manga(self, manga: Manga):
-        self.manga_crud_service.delete(manga)
-
-    def user_delete_manga(self, profile, manga: Manga):
-        if not self.manga_policy.can_delete(profile, manga):
-            raise MangaDeleteNotAllowedException()
-        self.manga_crud_service.delete(manga)
-
-    def user_get_profile_manga(self, actor, profile):
-        return self.manga_repo.get_profile_manga(actor, profile.id)
-
-    def user_get_manga_edit_form(self, profile, manga: Manga):
-        """ Returns edit form data and blocked fields """
-        
-        return manga, []
-
-    def user_add_manga_view(self, manga, profile):
-        with self.db_transaction:
-            manga.update({
-                "views": manga.views + 1
-            })
-
-    def user_get_manga_context(self, actor, manga):
-        context = MangaContextDTO(
-            viewer=None
-        )
-
-        if not isinstance(actor, AnonymousProfile):
-            collections = self.collection_service.user_get_collections_with_manga(actor, manga.id)
-            context.viewer = MangaViewerContextDTO(
-                collections=[c.id for c in collections]
-            )
-        return context
-
 class MangaSuggestionService:
 
     def __init__(self, manga_suggestion_repo: MangaSuggestionRepository):
         self.manga_suggestion_repo = manga_suggestion_repo
 
-    def user_create_suggestion(self, profile, data: MangaSuggestionCreateDTO):
+    def create_suggestion(self, actor, data: MangaSuggestionCreateDTO):
         suggestion = MangaSuggestion(
             name=data.name,
             link=data.link,
@@ -419,36 +341,35 @@ class MangaSuggestionService:
         
         return self.manga_suggestion_repo.create_suggestion(suggestion)
         
-    def user_get_suggestion_by_id(self, profile, suggestion_id):
+    def get_suggestion_by_id(self, actor, suggestion_id):
         return self.manga_suggestion_repo.get_suggestion_by_id(suggestion_id)
 
-    def user_get_suggestions(self, profile, resolved=None):
+    def get_suggestions(self, actor, resolved=None):
         return self.manga_suggestion_repo.get_suggestions(resolved=resolved)
 
-    def user_resolve_suggestion(self, profile, suggestion):
+    def resolve_suggestion(self, actor, suggestion):
         return self.manga_suggestion_repo.update_suggestion(suggestion, {"resolved_at": datetime.now()})
     
-    def user_get_unresolved_suggestions_count(self, profile):
+    def get_unresolved_suggestions_count(self, actor):
         return self.manga_suggestion_repo.get_active_suggestions_count()
 
-class MangaStatsService:
-    def __init__(
-        self, 
-        manga_stats_repo: MangaStatsRepository
-    ):
-        self.manga_stats_repo = manga_stats_repo
+class MangaCategoryService:
+    """System-defined selections, independent of user collections."""
 
-    def user_get_most_viewed_manga(self):
-        return self.manga_stats_repo.get_most_viewed_manga()
+    def __init__(self, manga_category_repo: MangaCategoryRepository):
+        self.manga_category_repo = manga_category_repo
 
-    def user_get_ended_manga(self):
-        return self.manga_stats_repo.get_ended_manga()
+    def get_under_100_chapters_manga(self):
+        return self.manga_category_repo.get_under_100_chapters_manga()
 
-    def user_get_newest_manga(self):
-        return self.manga_stats_repo.get_newest_manga()
+    def get_newest_manga(self):
+        return self.manga_category_repo.get_newest_manga()
 
-    def user_get_manga_with_promo(self):
-        return self.manga_stats_repo.get_manga_with_promo()
+    def get_ended_manga(self):
+        return self.manga_category_repo.get_ended_manga()
+
+    def get_most_viewed_manga(self):
+        return self.manga_category_repo.get_most_viewed_manga()
 
 
 class MangaStatService:
@@ -513,6 +434,15 @@ class MangaPublicService:
             raise MangaNotFoundException()
 
         return manga
+
+    def get_manga_by_slug_for_actor(self, actor, slug: str, *, by_link=False):
+        manga = self.manga_repo.get_manga_by_slug_from_user(actor, slug, by_link=by_link)
+        if manga is None:
+            raise MangaNotFoundException()
+        return manga
+
+    def get_profile_manga(self, actor, profile):
+        return self.manga_repo.get_profile_manga(actor, profile.id)
         
 
 class MangaFrontendMetadataService(FrontendMetadataServiceMixin):
@@ -541,3 +471,17 @@ class MangaFrontendMetadataService(FrontendMetadataServiceMixin):
             metadata.image = str(manga.poster.medium)
 
         return metadata
+
+class MangaPromoService:
+
+    def __init__(self, manga_category_repo: MangaCategoryRepository):
+        self.manga_category_repo = manga_category_repo
+
+    def get_manga_with_promo(self, page=1, per_page=10, page_size=None):
+        """Return (manga, total_count); page_size overrides per_page, -1 returns all."""
+        size = per_page if page_size is None else page_size
+        if not isinstance(page, int) or isinstance(page, bool) or page < 1:
+            raise MangaInvalidData(detail={"page": ["Must be a positive integer."]})
+        if not isinstance(size, int) or isinstance(size, bool) or (size != -1 and size < 1):
+            raise MangaInvalidData(detail={"page_size": ["Must be positive or -1."]})
+        return self.manga_category_repo.get_manga_with_promo(page=page, per_page=size)

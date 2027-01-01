@@ -2,6 +2,9 @@
 .env
 .DS_Store
 *.patch
+.uv-cache
+.tmp
+.vscode
 
 # Для backend
 /backend/**/.env

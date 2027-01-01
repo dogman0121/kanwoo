@@ -2,7 +2,7 @@ from flask import request
 from dependency_injector.wiring import Provide, inject
 
 from kanwoo import AppContainer
-from kanwoo.chapter.services.chapter import ChapterService
+from kanwoo.chapter.services.chapter_public import ChapterPublicService
 from kanwoo.database import DBTransaction
 from kanwoo.utils import respond
 from kanwoo.profile.middleware import profile_required
@@ -15,7 +15,7 @@ from kanwoo.reading_progress.dto import UpdateReadingSessionDTO
 def patch_reading_session_handler(
     current_profile,
     session_id,
-    chapter_service: ChapterService = Provide[AppContainer.chapter_container.chapter_service],
+    chapter_public_service: ChapterPublicService = Provide[AppContainer.chapter_container.chapter_public_service],
     bookmark_service: ReadingBookmarkService = Provide[AppContainer.reading_progress_container.reading_bookmark_service],
     session_service: ReadingSessionService = Provide[AppContainer.reading_progress_container.reading_session_service],
     db_transaction: DBTransaction = Provide[AppContainer.db_transaction]
@@ -30,7 +30,7 @@ def patch_reading_session_handler(
         chapter_id = update_data.get("chapter_id")
         is_finished = update_data.get('is_finished')
 
-        chapter = chapter_service.user_get_chapter_by_id(current_profile, chapter_id, by_link=True)
+        chapter = chapter_public_service.get_chapter_by_id_for_actor(current_profile, chapter_id, by_link=True)
 
         if procent is None:
             procent = page / chapter.pages_count

@@ -14,5 +14,5 @@ const { slice, thunks } = makeSlice<State>("posts/comments", adapter, {
 })
 
 export const { addBlock } = slice.actions
-export const { fetchComments, fetchCommentsPreview, sendComment } = thunks
+export const { fetchComments, sendComment } = thunks
 export default slice.reducer

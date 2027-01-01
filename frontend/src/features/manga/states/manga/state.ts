@@ -1,6 +1,6 @@
 "use client"
 
-import { Manga, MangaContext, MangaMetadata, MangaPermission } from "@/types/manga"
+import { Manga, MangaContext, MangaPermission } from "../../types"
 import { mangaAdapter } from "./adapters"
 import { Entity } from "@/lib/types/Entity.type"
 

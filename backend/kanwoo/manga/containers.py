@@ -3,15 +3,15 @@ from dependency_injector import containers, providers
 from .repositories import (
     MangaRepository, 
     MangaSuggestionRepository, 
-    MangaStatsRepository,
+    MangaCategoryRepository,
     MangaStatRepository
 )
 from .services import (
     MangaCRUDService,
     MangaMediaService, 
-    MangaService,
     MangaSuggestionService, 
-    MangaStatsService,
+    MangaCategoryService,
+    MangaPromoService,
     MangaPublicService,
     MangaContextService,
     MangaFrontendMetadataService,
@@ -35,8 +35,8 @@ class MangaContainer(containers.DeclarativeContainer):
         MangaRepository,
         db_session=db_session
     )
-    manga_stats_repo = providers.Singleton(
-        MangaStatsRepository,
+    manga_category_repo = providers.Singleton(
+        MangaCategoryRepository,
         db_session=db_session
     )
     manga_suggestion_repo = providers.Singleton(
@@ -63,18 +63,14 @@ class MangaContainer(containers.DeclarativeContainer):
         db_transaction=db_transaction,
     )
 
-    manga_service = providers.Factory(
-        MangaService,
-        manga_repo=manga_repo,
-        manga_policy=manga_policy,
-        manga_crud_service=manga_crud_service,
-        collection_service=collection_service,
-        db_transaction=db_transaction,
+    manga_category_service = providers.Factory(
+        MangaCategoryService,
+        manga_category_repo=manga_category_repo
     )
 
-    manga_stats_service = providers.Factory(
-        MangaStatsService,
-        manga_stats_repo=manga_stats_repo
+    manga_promo_service = providers.Factory(
+        MangaPromoService,
+        manga_category_repo=manga_category_repo
     )
 
     manga_suggestion_service = providers.Factory(

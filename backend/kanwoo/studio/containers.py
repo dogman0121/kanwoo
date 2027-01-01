@@ -64,11 +64,11 @@ class StudioContainer(containers.DeclarativeContainer):
     studio_chapter_service = providers.Factory(
         StudioChapterService,
         chapter_repo=chapter_container.chapter_repo,
+        chapter_crud_service=chapter_container.chapter_crud_service,
         chapter_policy=chapter_policy,
         translation_policy=translation_policy,
         unit_of_work=unit_of_work,
         file_storage=file_storage,
-        optimization_service=chapter_container.chapter_pages_optimization_service,
     )
 
     studio_translation_service = providers.Factory(

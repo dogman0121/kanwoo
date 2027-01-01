@@ -110,8 +110,8 @@ function MangaDetailsMobile({
                         </Typography>
                         {manga ? 
                             <Stats
-                                views={manga.data.stats.views} 
-                                saves={manga.data.stats.saves} 
+                                views={manga.data.stats?.views ?? 0}
+                                saves={manga.data.stats?.saves ?? 0}
                                 size="small"
                             />
                             :
@@ -260,13 +260,13 @@ function MangaDetailsDesktop({
                 <Box>
                     <Breadcrumbs>
                         <Typography>
-                            {shortData.type.name}
+                            {shortData.type?.name}
                         </Typography>
                         <Typography>
                             {shortData.year}
                         </Typography>
                         <Typography>
-                            {shortData.status.name}
+                            {shortData.status?.name}
                         </Typography>
                     </Breadcrumbs>
                     <Typography 
@@ -276,8 +276,8 @@ function MangaDetailsDesktop({
                     </Typography>
                     {manga ? 
                         <Stats
-                            views={manga.data.stats.views} 
-                            saves={manga.data.stats.saves} 
+                            views={manga.data.stats?.views ?? 0}
+                            saves={manga.data.stats?.saves ?? 0}
                             size="medium"
                         />
                         :

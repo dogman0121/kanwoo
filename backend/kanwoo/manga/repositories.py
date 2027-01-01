@@ -7,8 +7,11 @@ from kanwoo.entities import Privacy
 from kanwoo.moderation.entity import ModerationStatus
 from kanwoo.repositories import BaseRepository
 from kanwoo.comment.models import MangaComment
+from kanwoo.chapter.models import Chapter
+from kanwoo.translation.models import Translation
 from kanwoo.collection.models import CollectionManga
-from .models import Manga, MangaSuggestion, Genre, MangaView
+from .models import Manga, MangaSuggestion, Genre, MangaView, Status
+from kanwoo.models import page_paginate
 
 class MangaRepository(BaseRepository):
 
@@ -191,35 +194,76 @@ class MangaSuggestionRepository(BaseRepository):
             .where(MangaSuggestion.resolved_at == None)
         ).scalar()
 
-class MangaStatsRepository(BaseRepository):
-    
-    def get_manga_with_promo(self):
-        featured_manga = self.db_session.execute(
-            select(Manga)
-            .filter(
-                Manga.promo_background_uuid != None, 
-                Manga.promo_logo_uuid != None,
-                Manga.promo_name_uuid != None        
+class MangaCategoryRepository(BaseRepository):
+    """Queries for system-defined manga selections."""
+
+    def _public_manga(self):
+        return select(Manga).where(
+            Manga.privacy_id == Privacy.PUBLIC.value,
+            Manga.moderation_status_type_id == ModerationStatus.APPROVED.value,
+        ).options(
+            selectinload(Manga.poster),
+            joinedload(Manga.status),
+            joinedload(Manga.type),
+            joinedload(Manga.adult),
+        )
+
+    def get_manga_with_promo(self, page=1, per_page=10):
+        stmt = self._public_manga().where(
+            Manga.promo_background.has(),
+            Manga.promo_logo.has(),
+            Manga.promo_name.has(),
+        ).options(
+            joinedload(Manga.promo_background),
+            joinedload(Manga.promo_logo),
+            joinedload(Manga.promo_name),
+        ).order_by(Manga.created_at.desc(), Manga.id.desc())
+        if per_page == -1:
+            manga = self.db_session.execute(stmt).unique().scalars().all()
+            return manga, len(manga)
+        return page_paginate(self.db_session, stmt, page, per_page)
+
+    def get_under_100_chapters_manga(self, limit=10):
+        # Count each chapter/extra once even when several translations publish it.
+        published_chapters = (
+            select(Translation.manga_id, Chapter.chapter, Chapter.extra_number)
+            .join(Chapter, Chapter.translation_id == Translation.id)
+            .where(
+                Translation.privacy_id == Privacy.PUBLIC.value,
+                Chapter.privacy_id == Privacy.PUBLIC.value,
             )
-        ).scalars().all()
-        
-        return featured_manga
+            .distinct()
+            .subquery()
+        )
+        chapter_counts = (
+            select(published_chapters.c.manga_id, func.count().label("chapter_count"))
+            .group_by(published_chapters.c.manga_id)
+            .subquery()
+        )
+        stmt = (
+            self._public_manga()
+            .join(chapter_counts, chapter_counts.c.manga_id == Manga.id)
+            .where(chapter_counts.c.chapter_count.between(1, 100))
+            .order_by(Manga.created_at.desc(), Manga.id.desc())
+            .limit(limit)
+        )
+        return self.db_session.execute(stmt).unique().scalars().all()
 
-    def get_newest_manga(self):
-        return self.db_session.execute(
-            select(Manga).order_by(Manga.created_at.desc()).limit(10)
-        ).scalars().all()
+    def get_newest_manga(self, limit=10):
+        stmt = self._public_manga().order_by(Manga.created_at.desc(), Manga.id.desc())
+        return self.db_session.execute(stmt.limit(limit)).unique().scalars().all()
 
-    def get_ended_manga(self):
-        return self.db_session.execute(
-            select(Manga).order_by(Manga.type_id).limit(10)
-        ).scalars().all()
-    
-    def get_most_viewed_manga(self):
-        return self.db_session.execute(
-            select(Manga)
-            .join(MangaView, Manga.id == MangaView.manga_id).order_by(MangaView.views).limit(10)
-        ).scalars().all()
+    def get_ended_manga(self, limit=10):
+        stmt = self._public_manga().where(
+            Manga.status.has(Status.name == "завершено")
+        ).order_by(Manga.created_at.desc(), Manga.id.desc())
+        return self.db_session.execute(stmt.limit(limit)).unique().scalars().all()
+
+    def get_most_viewed_manga(self, limit=10):
+        stmt = self._public_manga().outerjoin(
+            MangaView, Manga.id == MangaView.manga_id
+        ).order_by(func.coalesce(MangaView.views, 0).desc(), Manga.id.desc())
+        return self.db_session.execute(stmt.limit(limit)).unique().scalars().all()
 
 class MangaStatRepository(BaseRepository):
 

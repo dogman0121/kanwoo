@@ -4,11 +4,13 @@ import { ApiError } from "@/lib/fetch/api-response.types";
 import { openSnackbar } from "@/features/global/states/app/slice";
 import { setAuthProfile } from "@/features/auth/states/auth-profile/auth-profile.slice";
 import { progressClientAPI } from "@/features/progress/api/client.api";
-import { HomeBlockData, HomePageItem, HomePageMap, HomeProgresses } from "../../types/hero";
+import { receiveHomePosts } from "@/features/post/states/slice";
+import type { PostsListBlock } from "../../types/hero";
+import { HomeBlockData, HomeMapItem, HomeMapItemType, HomePageMap, ReadingProgressesBlock } from "../../types/hero";
 
 export interface HomeBlockState {
     hash: string,
-    type: HomePageItem["type"],
+    type: HomeMapItem["type"],
     data?: HomeBlockData,
     status: "idle" | "loading" | "loaded" | "error",
     requestId?: string
@@ -28,7 +30,14 @@ export const loadBlocks = createAsyncThunk<{ data: HomeBlockData[] }, string[], 
     "homePage/loadBlockStatus",
     async (blocks, { dispatch, getState, requestId }) => {
         try {
-            return await homeClientAPI.getHomeBlocks(blocks)
+            const response = await homeClientAPI.getHomeBlocks(blocks)
+            const entities = getState().homePage.page.entities
+            blocks.forEach((hash, index) => {
+                if (entities[hash]?.type === HomeMapItemType.POSTS_LIST && entities[hash]?.requestId === requestId) {
+                    dispatch(receiveHomePosts((response.data[index] as PostsListBlock).data))
+                }
+            })
+            return response
         } catch (e) {
             const entities = getState().homePage.page.entities
             if (blocks.some(hash => entities[hash]?.requestId === requestId)) {
@@ -44,6 +53,18 @@ export const loadBlocks = createAsyncThunk<{ data: HomeBlockData[] }, string[], 
         condition: (blocks, { getState }) => {
             const entities = getState().homePage.page.entities
             return blocks.some(hash => entities[hash]?.status === "idle")
+        }
+    }
+)
+
+export const loadLastAddedChapters = createAsyncThunk(
+    "homePage/loadLastAddedChapters",
+    async (cursor: Record<string, unknown> | null, { dispatch }) => {
+        try {
+            return await homeClientAPI.getLastAddedChapters(cursor)
+        } catch (error) {
+            dispatch(openSnackbar({ type: "error", message: "Не удалось загрузить главы. Попробуйте позже." }))
+            throw error
         }
     }
 )
@@ -81,7 +102,7 @@ export const homePageSlice = createSlice({
             state.profileId = profileId
             for (const hash of state.ids) {
                 const block = state.entities[hash]
-                if (block.type !== "reading_progresses") continue
+                if (block.type !== HomeMapItemType.READING_PROGRESSES && block.type !== HomeMapItemType.POSTS_LIST) continue
 
                 block.status = "idle"
                 block.data = undefined
@@ -89,8 +110,11 @@ export const homePageSlice = createSlice({
             }
         })
         .addCase(loadBlocks.pending, (state, action) => {
+
             for (const hash of action.meta.arg) {
+                
                 const block = state.entities[hash]
+
                 if (block?.status !== "idle") continue
 
                 block.status = "loading"
@@ -99,6 +123,7 @@ export const homePageSlice = createSlice({
         })
         .addCase(loadBlocks.fulfilled, (state, action) => {
             for (const [index, hash] of action.meta.arg.entries()) {
+
                 const block = state.entities[hash]
                 if (block?.requestId !== action.meta.requestId) continue
 
@@ -115,10 +140,16 @@ export const homePageSlice = createSlice({
         .addCase(deleteReadingProgress.fulfilled, (state, action) => {
             const { hash, progressId } = action.meta.arg
             const block = state.entities[hash]
-            if (block?.type !== "reading_progresses" || block.requestId !== action.payload) return
 
-            const progresses = block.data as HomeProgresses[] | undefined
-            block.data = progresses?.filter(progress => progress.id !== progressId)
+            if (block?.type !== HomeMapItemType.READING_PROGRESSES || 
+                block.requestId !== action.payload
+            ) return
+
+            const progressBlock = block.data as ReadingProgressesBlock | undefined
+
+            if (!progressBlock) return
+
+            progressBlock.data = progressBlock.data.filter(progress => progress.id !== progressId)
         })
     )
 })

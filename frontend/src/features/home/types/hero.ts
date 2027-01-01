@@ -1,42 +1,85 @@
-import { Chapter } from "@/features/chapter/types/chapter.type"
-import { CursorPagination } from "@/lib/fetch/api-response.types"
-import { ChapterShort } from "@/types/chapter"
-import { MangaShort } from "@/types/manga"
+import type { Collection } from "@/types/collection"
+import type { Post, PostContext } from "@/types/post/post"
+import type { ChapterShort } from "@/features/chapter/types/chapter.type"
+import type { MangaShort } from "@/features/manga/types"
 
-type HeroManga = {
+export type HeroBlockMangaDetail = {
     slug: string
     logo: string,
     name: string,
     background: string,
 }
 
-export type Hero = {
-    type: "add" | "manga",
-    data: HeroManga
+export enum HeroBlockType {
+    MANGA = "manga",
+    READING_PROGRESS = "progress",
+    AD = "ad",
+    MESSAGE = "message"
 }
 
-export type HomeProgresses = {
-    id: number,
-    page: number,
-    chapter: ChapterShort,
+export type HeroBlockManga = {
+    type: HeroBlockType.MANGA,
+    detail: HeroBlockMangaDetail
+}
+
+export type HeroBlockData = HeroBlockManga
+
+export type HeroBlock = {
+    data: HeroBlockData[]
+}
+
+export type CollectionsListBlock = { data: Collection[] }
+export type PostsListBlock = { data: { data: Post, context: PostContext }[] }
+
+export type MangaListBlock = {
+    data: MangaShort[]
+}
+
+export type ReadingProgressesBlock = {
+    data: {
+        id: number,
+        page: number,
+        procent: number,
+        chapter: HomeChapterMini,
+        manga: MangaShort
+    }[]
+}
+
+export type HomeChapterMini = Pick<ChapterShort, "id" | "name" | "chapter" | "created_at">
+
+export type HomeChapter = HomeChapterMini & {
     manga: MangaShort
 }
 
-export type HomeChapter = Chapter & {
-    manga: MangaShort
+export type LastAddedChaptersPagination = {
+    cursor: Record<string, unknown> | null,
+    has_more: boolean
+}
+
+export type LastAddedChaptersData = {
+    chapters: HomeChapter[],
+    pagination: LastAddedChaptersPagination
 }
 
 export type LastAddedChaptersBlock = {
-    chapters : HomeChapter[], 
-    pagination: CursorPagination
+    data: LastAddedChaptersData
 }
 
-export type HomeBlockData = Hero[] | HomeProgresses[] | MangaShort[] | LastAddedChaptersBlock
+export type HomeBlockData = HeroBlock | ReadingProgressesBlock | MangaListBlock | LastAddedChaptersBlock | CollectionsListBlock | PostsListBlock
 
-export type HomePageItem = {
-    type: "manga_list" | "hero" | "reading_progresses" | "last_added_chapters",
+export enum HomeMapItemType {
+    MANGA_LIST = "manga_list",
+    HERO = "hero",
+    READING_PROGRESSES = "reading_progresses",
+    LAST_ADDED_CHAPTERS = "last_added_chapters",
+    POSTS_LIST = "posts_list",
+    COLLECTIONS_LIST = "collections_list"
+}
+
+export type HomeMapItem = {
+    type: HomeMapItemType,
     hash: string,
     title: string
 }
 
-export type HomePageMap = HomePageItem[]
+export type HomePageMap = HomeMapItem[]

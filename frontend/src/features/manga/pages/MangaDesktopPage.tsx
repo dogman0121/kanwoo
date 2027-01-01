@@ -6,7 +6,6 @@ import { Box, Button, Container, Grid, Typography, useTheme } from "@mui/materia
 import Stats from "@/features/manga/components/ui/Stats";
 import { initializeMangaPage, selectSection, setSection } from "@/features/manga/states/manga-page/page/slice";
 import { AppTab, AppTabContext, AppTabList, AppTabPanel } from "@/components/app/AppTabs";
-import { Manga } from "@/types/manga";
 import { openCollectionDialog, openReportDialog } from "@/features/global/states/app/slice";
 import Metadata from "@/features/manga/components/ui/Metadata";
 import Description from "@/features/manga/components/ui/Description";
@@ -17,12 +16,11 @@ import ChaptersSection from "../components/ChapterSection";
 import CommentsSection from "../components/desktop/CommentSection";
 import SimilarManga from "../components/SimilarManga";
 import { Entity } from "@/lib/types/Entity.type";
-import { MangaContext, MangaPermission } from "../types";
+import { Manga, MangaContext, MangaPermission } from "../types";
 import { ReadingProgress, ReadingProgressContext } from "@/types/reading-progress";
 import { useEffect } from "react";
 import { addManga } from "../states/manga/slice";
 import { initializeTranslations } from "../states/manga-page/translations/slice";
-import { mangaClientApi } from "../api/client.api";
 
 
 export default function MangaDesktopPage({
@@ -61,7 +59,7 @@ export default function MangaDesktopPage({
     if (!manga) 
         return null;
 
-    const backgroundURL = manga.data.background ?? manga.data.poster?.medium 
+    const backgroundURL = manga.data.background_url ?? manga.data.poster?.medium
     const backgroundColor = theme.vars?.palette.background.defaultChannel
 
     return (
@@ -160,8 +158,8 @@ export default function MangaDesktopPage({
                             <Grid size={12}>
                                 <Stats 
                                     size="medium" 
-                                    views={manga.data.stats.views}
-                                    saves={manga.data.stats.saves} 
+                                    views={manga.data.stats?.views ?? 0}
+                                    saves={manga.data.stats?.saves ?? 0}
                                     sx={{mt: 1}}
                                 />
                                 <Box

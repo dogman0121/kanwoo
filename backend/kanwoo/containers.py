@@ -166,12 +166,22 @@ class AppContainer(containers.DeclarativeContainer):
         manga_translation_service=translation_container.manga_translation_service
     )
 
+    post_container = providers.Container(
+        PostContainer,
+        db_session=db_session,
+        db_transaction=db_transaction
+    )
+
     home_container = providers.Container(
         HomeContainer,
         db_session=db_session,
         reading_bookmark_service=reading_progress_container.reading_bookmark_service,
-        chapter_service=chapter_container.chapter_service,
-        manga_stats_service=manga_container.manga_stats_service
+        chapter_public_service=chapter_container.chapter_public_service,
+        manga_category_service=manga_container.manga_category_service,
+        collection_service=collection_container.collection_service,
+        post_public_service=post_container.post_public_service,
+        post_context_service=post_container.post_context_service,
+        manga_promo_service=manga_container.manga_promo_service
     )
 
     report_container = providers.Container(
@@ -199,10 +209,4 @@ class AppContainer(containers.DeclarativeContainer):
 
     settings_container = providers.Container(
         SettingsContainer
-    )
-
-    post_container = providers.Container(
-        PostContainer,
-        db_session=db_session,
-        db_transaction=db_transaction
     )

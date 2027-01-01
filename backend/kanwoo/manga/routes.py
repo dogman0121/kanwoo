@@ -16,8 +16,8 @@ from .schemas import (
     CreateMangaSuggestionSchema,
     GetMangaSuggestionSchema,
 )
-from .exceptions import MangaNotFoundException
-from .services import MangaService, MangaSuggestionService
+from .exceptions import MangaNotFoundException, MangaDeleteNotAllowedException
+from .services import MangaCRUDService, MangaPublicService, MangaSuggestionService
 from .dto import MangaSuggestionCreateDTO
 
 from .handlers import (
@@ -40,11 +40,15 @@ bp.add_url_rule("/<manga_slug>/views", methods=["POST"], view_func=add_view_hand
 def delete_manga_route(
     current_profile, 
     manga_slug,
-    manga_service: MangaService = Provide[AppContainer.manga_container.manga_service]
+    manga_public_service: MangaPublicService = Provide[AppContainer.manga_container.manga_public_service],
+    manga_crud_service: MangaCRUDService = Provide[AppContainer.manga_container.manga_crud_service],
+    manga_policy: MangaPolicy = Provide[AppContainer.manga_container.manga_policy],
 ):
-    manga = manga_service.user_get_manga_by_slug(current_profile, manga_slug, by_link=True)
+    manga = manga_public_service.get_manga_by_slug_for_actor(current_profile, manga_slug, by_link=True)
 
-    manga_service.user_delete_manga(current_profile, manga)
+    if not manga_policy.can_delete(current_profile, manga):
+        raise MangaDeleteNotAllowedException()
+    manga_crud_service.delete(manga)
 
     return respond(data={"success": True})
 
@@ -55,9 +59,9 @@ def get_manga_permissions_route(
     current_profile, 
     manga_slug,
     manga_policy: MangaPolicy = Provide[AppContainer.manga_container.manga_policy],
-    manga_service: MangaService = Provide[AppContainer.manga_container.manga_service]
+    manga_public_service: MangaPublicService = Provide[AppContainer.manga_container.manga_public_service]
 ):
-    manga = manga_service.user_get_manga_by_slug(current_profile, manga_slug)
+    manga = manga_public_service.get_manga_by_slug_for_actor(current_profile, manga_slug)
 
     permission_schema = GetMangaPermissionSchema()
 
@@ -73,10 +77,10 @@ def get_manga_permissions_route(
 def create_report_route(
     current_profile,
     manga_slug,
-    manga_service: MangaService = Provide[AppContainer.manga_container.manga_service],
+    manga_public_service: MangaPublicService = Provide[AppContainer.manga_container.manga_public_service],
     report_service: ReportService = Provide[AppContainer.report_container.report_service]
 ):
-    manga = manga_service.user_get_manga_by_slug(current_profile, manga_slug) 
+    manga = manga_public_service.get_manga_by_slug_for_actor(current_profile, manga_slug)
     
     report_data = ReportCreateSchema().load(request.json)
 
@@ -105,19 +109,19 @@ def suggest_manga_route(
         creator_id=current_profile.id if current_profile else None
     )
 
-    suggestion = manga_suggestion_service.user_create_suggestion(current_profile, create_dto)
+    suggestion = manga_suggestion_service.create_suggestion(current_profile, create_dto)
 
     return respond(data=GetMangaSuggestionSchema().dump(suggestion))
 
 @bp.route("/check_slug", methods=["GET"])
 @inject
 def check_slug_route(
-    manga_service: MangaService = Provide[AppContainer.manga_container.manga_service]
+    manga_crud_service: MangaCRUDService = Provide[AppContainer.manga_container.manga_crud_service]
 ):
     slug = request.args.get("slug")
 
     try:
-        manga_service.system_get_manga_by_slug(slug)
+        manga_crud_service.get(slug=slug, system=True)
 
         return respond(data={"available": False})
     except MangaNotFoundException:

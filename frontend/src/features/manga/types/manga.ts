@@ -45,24 +45,24 @@ export type MangaShort = {
     id: number,
     slug: string,
     name: string,
-    poster: Poster,
-    type: Type,
-    year: number,
-    status: Status,
-    adult: Adult
+    poster: Poster | null,
+    type: Type | null,
+    year: number | null,
+    status: Status | null,
+    adult: Adult | null
 }
 
 export type Manga = MangaShort & {
     name_translations: NameTranslation[],
     description: string,
-    background: string,
+    background_url: string | null,
     genres: Genre[]
-    promo_name: string,
-    promo_logo: string,
-    promo_background: string,
+    promo_name_url: string | null,
+    promo_logo_url: string | null,
+    promo_background_url: string | null,
     privacy: Privacy,
-    stats: Stats
+    stats: Stats | null,
     creator: Profile,
+    author: Profile | null,
     created_at: string,
-    updated_ad: string,
 }

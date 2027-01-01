@@ -1,8 +1,7 @@
 import { clientFetch } from "@/lib/fetch/client-fetch.util"
-import { HomeBlockData, HomeChapter, HomeProgresses } from "../types/hero"
+import { HomeBlockData, HomeChapter } from "../types/hero"
 import { ReadingProgress, ReadingProgressContext } from "@/types/reading-progress"
-import { Chapter, ChapterContext } from "@/types/chapter"
-import { CursorPagination } from "@/lib/fetch/api-response.types"
+import type { LastAddedChaptersContext, LastAddedChaptersResponsePagination } from "./types"
 import encodeCursor from "@/lib/fetch/encode-cursor.util"
 
 export const homeClientAPI = {
@@ -18,11 +17,11 @@ export const homeClientAPI = {
         return clientFetch.get<ReadingProgress[], null, ReadingProgressContext[]>('/progresses')
     },
 
-    getLastAddedChapters: async (cursor?: Record<string, unknown>) => {
+    getLastAddedChapters: async (cursor?: Record<string, unknown> | null) => {
         const urlParams = new URLSearchParams()
         if (cursor)
             urlParams.set("cursor", encodeCursor(cursor))
 
-        return clientFetch.get<HomeChapter[], null, null, CursorPagination>('/chapters/last-added?' + urlParams.toString())
+        return clientFetch.get<HomeChapter[], null, LastAddedChaptersContext, LastAddedChaptersResponsePagination>('/chapters/last-added?' + urlParams.toString())
     },
 }

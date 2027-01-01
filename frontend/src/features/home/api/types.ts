@@ -1,15 +1,10 @@
-import { MangaShort } from "@/types/manga"
-import { ReadingProgress, ReadingProgressContext } from "@/types/reading-progress"
-import { Hero } from "../types"
+import type { Context as ChapterContext } from "@/features/chapter/types/chapter.type"
+import type { HomePageMap, LastAddedChaptersPagination } from "../types"
 
-export type GetHomeData = {
-    progress: ReadingProgress[],
-    hero: Hero[],
-    newest: MangaShort[],
-    most_viewed: MangaShort[],
-    ended: MangaShort[],
-}
+export type GetHomeData = HomePageMap
+export type GetHomeContext = null
 
-export type GetHomeContext = {
-    progress: ReadingProgressContext[]
+export type LastAddedChaptersContext = Pick<ChapterContext, "manga" | "translation">[]
+export type LastAddedChaptersResponsePagination = LastAddedChaptersPagination & {
+    limit: null
 }

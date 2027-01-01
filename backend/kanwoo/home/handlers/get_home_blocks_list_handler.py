@@ -16,7 +16,7 @@ def get_home_blocks_list_handler(
 
     data = []
     for b_hash in blocks_hash:
-        type_, block_data = home_service.user_get_block_by_hash(current_profile, b_hash)
+        type_, block_data = home_service.get_block_by_hash(current_profile, b_hash)
         data.append((type_, block_data))
 
     return respond(data=GetHomeBlockSchema(many=True).dump(data))

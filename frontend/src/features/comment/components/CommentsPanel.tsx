@@ -11,7 +11,6 @@ import { Box, Drawer, IconButton, Paper } from "@mui/material"
 import { selectCommentBlockById, selectInputOpen, selectReplyContext } from "@/features/comment/states/comments/selectors"
 import { addReply, closeInput, openInput, setInputContext } from "@/features/comment/states/comments/slice"
 import ThreadComment from "./ThreadComment"
-import { useId } from "react"
 
 export interface CommentsPanelProps {
     commentsIds: number[],
@@ -40,7 +39,6 @@ export default function CommentsPanel({
     onRetry,
 }: CommentsPanelProps) {
     const dispatch = useAppDispatch()
-    const scrollId = useId()
 
     const deviceType = useAppSelector(selectDeviceType)
     const replyContext = useAppSelector(selectReplyContext)
@@ -91,7 +89,6 @@ export default function CommentsPanel({
                 </IconButton>
             </BottomPanelHeader>
             <Box
-                id={scrollId}
                 sx={{
                     px: 3,
                     py: 2,
@@ -116,9 +113,8 @@ export default function CommentsPanel({
                         <NoComments />
                         :
                         <CommentsList
-                            scrollableTarget={scrollId}
                             commentsLength={commentsIds.length}
-                            hasMore={hasMore && !loading && !error}
+                            hasMore={open && hasMore && !loading && !error}
                             onNext={handleLoad}
                         >
                             {commentsIds.map(commentId => (

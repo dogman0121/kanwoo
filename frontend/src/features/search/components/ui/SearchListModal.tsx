@@ -3,7 +3,6 @@ import SearchContext from "../../context/SearchContext";
 import { Box, ListItemButton, SxProps, Typography } from "@mui/material";
 import SearchList from "./SearchList";
 import Poster from "@/features/manga/components/ui/Poster";
-import { Manga } from "@/types/manga";
 import Link from "next/link";
 import { routes, toHref } from "@/constants/routes/main.routes";
 import { MangaShort } from "@/features/manga/types";
@@ -13,7 +12,7 @@ function MangaItem({
     item,
     onClick 
 }: { 
-    item: Manga,
+    item: MangaShort,
     onClick?: () => void
 }) {
 
@@ -43,7 +42,7 @@ function MangaItem({
                 <Typography sx={{fontWeight: 600}}>{item.name}</Typography>
                 <Box>
                     <Typography variant="caption" color="textSecondary">
-                        {item.type.name}
+                        {item.type?.name}
                     </Typography>
                     <Typography variant="caption" color="textSecondary" sx={{ml: 2}}>
                         {item.year}
@@ -73,7 +72,7 @@ function SearchListModal({ sx, onChoose }: {
                     ...sx
                 }}
             >
-                {(results.slice(0, 10) as Manga[]).map((result: Manga) => 
+                {results.slice(0, 10).map(result =>
                     <MangaItem 
                         item={result} 
                         key={result.id}

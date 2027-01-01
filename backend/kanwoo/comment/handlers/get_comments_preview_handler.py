@@ -2,8 +2,8 @@ from dependency_injector.wiring import Provide, inject
 from flask import request
 
 from kanwoo import AppContainer, respond
-from kanwoo.manga.services import MangaService
-from kanwoo.chapter.services.chapter import ChapterService
+from kanwoo.manga.services import MangaPublicService
+from kanwoo.chapter.services.chapter_public import ChapterPublicService
 from kanwoo.profile.middleware import profile_required
 from kanwoo.comment.services import CommentService
 from kanwoo.comment.schemas import GetCommentSchema, GetCommentContextSchema
@@ -14,18 +14,18 @@ from kanwoo.exceptions import ApiBadRequest
 @inject
 def get_comments_preview_handler(
     current_profile,
-    chapter_service: ChapterService = Provide[AppContainer.chapter_container.chapter_service],
+    chapter_public_service: ChapterPublicService = Provide[AppContainer.chapter_container.chapter_public_service],
     comment_service: CommentService = Provide[AppContainer.comment_container.comment_service],
-    manga_service: MangaService = Provide[AppContainer.manga_container.manga_service],
+    manga_public_service: MangaPublicService = Provide[AppContainer.manga_container.manga_public_service],
     post_service: PostPublicService = Provide[AppContainer.post_container.post_public_service],
 ):
     comments = []
     if "manga_id" in request.args:
-        manga = manga_service.user_get_manga_by_slug(current_profile, request.args.get("manga_id"))
+        manga = manga_public_service.get_manga_by_slug_for_actor(current_profile, request.args.get("manga_id"))
 
         comments, new_cursor, has_more, total_count = comment_service.user_get_manga_comments_preview(current_profile, manga)
     elif "chapter_id" in request.args:
-        chapter = chapter_service.user_get_chapter_by_id(current_profile, request.args.get("chapter_id", type=int))
+        chapter = chapter_public_service.get_chapter_by_id_for_actor(current_profile, request.args.get("chapter_id", type=int))
 
         comments, new_cursor, has_more, total_count = comment_service.user_get_chapter_comments_preview(current_profile, chapter)
     elif "post_id" in request.args:

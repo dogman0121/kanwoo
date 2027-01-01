@@ -1,3 +1,6 @@
+import os
+
+
 class TestConfig:
     SECRET_KEY = "1234567890"
     SQLALCHEMY_DATABASE_URI = "postgresql+psycopg2://postgres:12345678@localhost:5432/test"
@@ -22,7 +25,7 @@ class TestConfig:
     MAIL_USE_TLS = True
     MAIL_USERNAME = 'giachetti101@gmail.com'
     MAIL_DEFAULT_SENDER = 'giachetti101@gmail.com'
-    MAIL_PASSWORD = 'dcnm jflp femx yuev'
+    MAIL_PASSWORD = os.environ.get("TEST_MAIL_PASSWORD", "")
 
     SERVER_NAME = "localhost:5000"
     USE_SSL = False

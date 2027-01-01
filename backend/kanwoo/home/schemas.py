@@ -1,8 +1,10 @@
-from marshmallow import Schema, fields, pre_dump
+from marshmallow import Schema, fields
 from collections.abc import Sequence
 
 from kanwoo.manga.schemas import GetMangaSchemaMini
 from kanwoo.chapter.schemas import GetChapterSchemaMini
+from kanwoo.collection.schemas import GetCollectionSchema
+from kanwoo.post.schemas import PostSchema, PostContextSchema
 from .entities import HeroBlockType, HomeBlockType
 from .dto import HeroBlockDTO, ReadingProgressDTO
 
@@ -16,17 +18,19 @@ class GetHeroBlockManga(GetHeroBlockData):
     name = fields.String()
 
 class GetHeroBlockSchema(Schema):
-    type = fields.Enum(HeroBlockType, by_value=True)
-    data = fields.Raw()
 
-    @pre_dump
-    def f(self, obj, *args, many=False, **kwargs):
+    type = fields.Enum(HeroBlockType, by_value=True)
+    detail = fields.Method("get_data")
+
+    def get_data(self, obj):
         if obj.type == HeroBlockType.MANGA:
-            obj.data = GetHeroBlockManga().dump(obj.data, *args, **kwargs)
-        else:
-            raise ValueError('Invalid hero block type')
-        
-        return obj
+            return GetHeroBlockManga().dump({
+                "slug": obj.detail.link.removeprefix("/manga/"),
+                "logo": obj.detail.logo_url,
+                "background": obj.detail.background_url,
+                "name": obj.detail.name_url,
+            })
+        raise ValueError('Invalid hero block type')
 
 
 class GetReadingProgressSchema(Schema):
@@ -45,7 +49,7 @@ class GetHomeBlocksListSchema(Schema):
     blocks_hash = fields.List(fields.String())
 
 class GetLastAddedChaptersPaginationSchema(Schema):
-    cursor = fields.Dict()
+    cursor = fields.Dict(allow_none=True)
     has_more = fields.Boolean()
 
 class GetHomeChapterSchema(GetChapterSchemaMini):
@@ -55,14 +59,26 @@ class GetLastAddedChaptersSchema(Schema):
     chapters = fields.List(fields.Nested(GetHomeChapterSchema))
     pagination = fields.Nested("GetLastAddedChaptersPaginationSchema")
 
+class GetHomePostSchema(Schema):
+    data = fields.Nested("PostSchema")
+    context = fields.Nested("PostContextSchema")
+
+
 class GetHomeBlockSchema(Schema):
     # Маппинг: HomeBlockType -> Класс схемы marshmallow
     TYPE_MAPPING = {
+        HomeBlockType.COLLECTIONS_LIST: GetCollectionSchema,
+        HomeBlockType.POSTS_LIST: GetHomePostSchema,
         HomeBlockType.HERO: GetHeroBlockSchema,
         HomeBlockType.READING_PROGRESSES: GetReadingProgressSchema,
         HomeBlockType.MANGA_LIST: GetMangaSchemaMini,
         HomeBlockType.LAST_ADDED_CHAPTERS: GetLastAddedChaptersSchema,
     }
+
+    data = fields.Method("get_data")
+
+    def get_data(self, obj):
+        return self.serialize_data(obj)
 
     def _serialize_block(self, block_type, block_data):
         schema_cls = self.TYPE_MAPPING.get(block_type)
@@ -78,19 +94,9 @@ class GetHomeBlockSchema(Schema):
 
         return schema_cls().dump(block_data, many=is_collection)
 
-    def _serialize(self, obj, *, many=False, **kwargs):
+    def serialize_data(self, obj):
         if obj is None:
             return None
 
-        if many:
-            return [self._serialize_block(block_type, block_data) for block_type, block_data in obj]
-        else:
-            block_type, data = obj
-
-            if not obj:
-                return None
-            
-            return self._serialize_block(block_type, data)
-        
-
-        
+        block_type, data = obj
+        return self._serialize_block(block_type, data)

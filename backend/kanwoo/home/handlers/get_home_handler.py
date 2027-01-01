@@ -14,6 +14,6 @@ def get_home_handler(
     home_service: HomeService = Provide[AppContainer.home_container.home_service]
 ):
 
-    home_map = home_service.user_get_home_map(current_profile)
+    home_map = home_service.get_home_map(current_profile)
 
     return respond(data=GetHomeMapItemSchema().dump(home_map, many=True))

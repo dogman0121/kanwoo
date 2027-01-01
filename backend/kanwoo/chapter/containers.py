@@ -4,7 +4,7 @@ from .repositories import ChapterRepository
 from kanwoo.chapter.services.chapter_pages_optimization import ChapterPagesOptimizationService
 from kanwoo.chapter.services.chapter_dynamic_light import ChapterDynamicLightService
 from kanwoo.chapter.services.chapter_dynamic_light_job import ChapterDynamicLightJobService
-from kanwoo.chapter.services.chapter import ChapterService
+from kanwoo.chapter.services.chapter_crud import ChapterCRUDService
 from kanwoo.chapter.services.chapter_context import ChapterContextService
 from kanwoo.chapter.services.chapter_public import ChapterPublicService
 from kanwoo.chapter.services.chapter_frontend_metadata import ChapterFrontendMetadataService
@@ -53,18 +53,17 @@ class ChapterContainer(containers.DeclarativeContainer):
     )
 
 
-    chapter_service = providers.Factory(
-        ChapterService,
+    chapter_crud_service = providers.Factory(
+        ChapterCRUDService,
         chapter_repo=chapter_repo,
-        chapter_policy=chapter_policy,
-        db_transaction=db_transaction,
         unit_of_work=unit_of_work,
-        pages_optimization_service=chapter_pages_optimization_service,
     )
 
     chapter_public_service = providers.Factory(
         ChapterPublicService,
-        chapter_repo=chapter_repo
+        chapter_repo=chapter_repo,
+        chapter_crud_service=chapter_crud_service,
+        chapter_policy=chapter_policy,
     )
 
     chapter_frontend_metadata_service = providers.Factory(
